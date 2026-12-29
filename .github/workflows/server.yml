@@ -1,0 +1,41 @@
+name: Server
+on:
+  pull_request:
+    paths: [server/**, .github/workflows/server.yml]
+  push:
+    branches: [main]
+    paths: [server/**, .github/workflows/server.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t frapelago server
+      - name: Take the game server out of the image, to test exactly what goes live
+        run: docker create --name image frapelago && docker cp image:/archipelago "$RUNNER_TEMP/live"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Create a test game
+        run: |
+          version=$(sed -n 's/^ARG ARCHIPELAGO=//p' server/Dockerfile)
+          git clone -q --depth 1 --branch "$version" https://github.com/ArchipelagoMW/Archipelago "$RUNNER_TEMP/full"
+          cd "$RUNNER_TEMP/full"
+          pip install -q -r <(grep -vi '^kivy' requirements.txt) 'setuptools<81' requests
+          mkdir "$RUNNER_TEMP/in" "$RUNNER_TEMP/out"
+          cp "$GITHUB_WORKSPACE/server/tests/players.yaml" "$RUNNER_TEMP/in/"
+          python Generate.py --player_files_path "$RUNNER_TEMP/in" --outputpath "$RUNNER_TEMP/out" --seed 1 </dev/null
+        env: { SKIP_REQUIREMENTS_UPDATE: "1" }
+      - name: Test
+        working-directory: server
+        run: |
+          pip install -q -r requirements.txt pytest pytest-asyncio
+          FRAPELAGO_TEST_GAME=$(ls "$RUNNER_TEMP"/out/*.zip) ARCHIPELAGO_DIR="$RUNNER_TEMP/live" python -m pytest -v
+      - name: Start the image
+        run: |
+          mkdir data && sudo chown 1000:1000 data
+          docker run -d --name live --user 1000:1000 -p 8788:8788 -v "$PWD/data:/data" frapelago
+          curl -sf --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8788/health || { docker logs live; exit 1; }

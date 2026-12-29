@@ -1,0 +1,11 @@
+name: FreeFriend
+game: APQuest
+APQuest: {}
+---
+name: PcFriend
+game: TUNIC
+TUNIC: {}
+---
+name: ConsoleFriend
+game: Pokemon Emerald
+Pokemon Emerald: {}

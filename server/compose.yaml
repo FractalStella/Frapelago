@@ -1,0 +1,20 @@
+services:
+  frapelago:
+    build: .
+    container_name: frapelago
+    restart: unless-stopped
+    init: true
+    user: "1000:1000"
+    stop_grace_period: 30s  # games save on the way down
+    mem_limit: ${FRAPELAGO_MEMORY:-4g}
+    ports:
+      - "127.0.0.1:${PORT:-8788}:8788"  # lobby: loopback only, Caddy serves it over HTTPS
+      - "38300-38349:38300-38349"       # games: friends connect to these directly, open them in the firewall
+    env_file: .env
+    environment:
+      PORT: "8788"
+    volumes:
+      - ./data:/data
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }

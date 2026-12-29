@@ -1,0 +1,5 @@
+.env
+deploy.env
+data/
+tests/
+**/__pycache__/

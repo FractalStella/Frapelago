@@ -1,0 +1,434 @@
+"""Frapelago server: invite lobbies, and the Archipelago games they turn into.
+
+A lobby is where friends gather and pick games. The host's app then creates the shared game on the host's PC and
+uploads it to /start, and this server runs it. Community add-ons never run here: only the finished game file does,
+and Archipelago reads that with a restricted loader.
+"""
+from __future__ import annotations
+
+import asyncio
+import collections
+import hashlib
+import html
+import io
+import json
+import logging
+import os
+import re
+import resource
+import secrets
+import shutil
+import sqlite3
+import sys
+import time
+import zipfile
+import zlib
+from pathlib import Path
+
+from aiohttp import web
+
+log = logging.getLogger("frapelago")
+
+CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # no 0/O, 1/I/L: codes get read out loud
+NAME_RE = re.compile(r"\w(?:[\w -]{0,14}[\w-])?")  # Archipelago allows 16 characters
+PATCH_RE = re.compile(r"_P\d+_(.+)\.[A-Za-z0-9]+$")
+MAX_UPLOAD = 64 * 1024 * 1024
+MAX_UNPACKED = 256 * 1024 * 1024
+MAX_OPTIONS = 64 * 1024
+
+
+def env_int(name: str, default: int) -> int:
+    return int(os.environ.get(name) or default)
+
+
+class Config:
+    def __init__(self, **over):
+        self.data = Path(os.environ.get("FRAPELAGO_DATA", "data"))
+        self.archipelago = Path(os.environ.get("ARCHIPELAGO_DIR", "archipelago"))
+        self.game_host = os.environ.get("FRAPELAGO_GAME_HOST", "localhost")
+        self.download_url = os.environ.get("FRAPELAGO_DOWNLOAD_URL",
+                                           "https://github.com/FractalStella/Frapelago/releases/latest")
+        self.port_first = env_int("FRAPELAGO_PORT_FIRST", 38300)
+        self.port_last = env_int("FRAPELAGO_PORT_LAST", 38349)
+        self.idle_seconds = env_int("FRAPELAGO_IDLE_SECONDS", 2 * 3600)  # a quiet game sleeps, its save stays
+        self.keep_days = env_int("FRAPELAGO_KEEP_DAYS", 60)  # unused lobbies and their saves are deleted after this
+        self.max_lobbies = env_int("FRAPELAGO_MAX_LOBBIES", 1000)
+        self.max_players = env_int("FRAPELAGO_MAX_PLAYERS", 30)
+        self.game_memory_mb = env_int("FRAPELAGO_GAME_MEMORY_MB", 1024)
+        self.creates_per_hour = env_int("FRAPELAGO_CREATES_PER_HOUR", 20)
+        self.joins_per_hour = env_int("FRAPELAGO_JOINS_PER_HOUR", 200)
+        self.__dict__.update(over)
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS lobby (
+    code TEXT PRIMARY KEY, state TEXT NOT NULL DEFAULT 'open', port INTEGER, used REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS player (
+    id INTEGER PRIMARY KEY, code TEXT NOT NULL REFERENCES lobby(code) ON DELETE CASCADE,
+    name TEXT NOT NULL, slug TEXT NOT NULL, token TEXT NOT NULL UNIQUE, host INTEGER NOT NULL,
+    game TEXT, options TEXT NOT NULL DEFAULT '{}', ready INTEGER NOT NULL DEFAULT 0, UNIQUE (code, slug));
+"""
+
+
+def fail(status: type[web.HTTPException], message: str) -> web.HTTPException:
+    return status(text=json.dumps({"error": message}), content_type="application/json")
+
+
+def slug(name: str) -> str:
+    return name.replace(" ", "_").casefold()
+
+
+def digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class Server:
+    def __init__(self, config: Config):
+        self.config = config
+        self.rooms = config.data / "rooms"
+        self.rooms.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(config.data / "frapelago.db", isolation_level=None)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA foreign_keys = ON")
+        self.db.executescript(SCHEMA)
+        self.games: dict[str, tuple[asyncio.subprocess.Process, int]] = {}
+        self.locks: dict[str, asyncio.Lock] = collections.defaultdict(asyncio.Lock)
+        self.hits: dict[tuple[str, str], collections.deque] = {}
+
+    # ---- helpers
+
+    def limit(self, request: web.Request, what: str, per_hour: int) -> None:
+        # Only Caddy can reach this server, and it appends the real caller as the last entry.
+        caller = request.headers.get("X-Forwarded-For", request.remote or "").split(",")[-1].strip()
+        now = time.monotonic()
+        hits = self.hits.setdefault((what, caller), collections.deque())
+        while hits and hits[0] < now - 3600:
+            hits.popleft()
+        if len(hits) >= per_hour:
+            raise fail(web.HTTPTooManyRequests, "Too many tries. Please wait a while and try again.")
+        hits.append(now)
+
+    def lobby(self, request: web.Request) -> sqlite3.Row:
+        code = request.match_info["code"].upper()
+        row = self.db.execute("SELECT * FROM lobby WHERE code = ?", (code,)).fetchone()
+        if not row:
+            raise fail(web.HTTPNotFound, "This invite doesn't exist or has expired.")
+        return row
+
+    def me(self, request: web.Request, lobby: sqlite3.Row, host: bool = False) -> sqlite3.Row:
+        token = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        row = self.db.execute("SELECT * FROM player WHERE code = ? AND token = ?",
+                              (lobby["code"], digest(token))).fetchone()
+        if not row:
+            raise fail(web.HTTPUnauthorized, "You are not in this lobby.")
+        if host and not row["host"]:
+            raise fail(web.HTTPForbidden, "Only the host can do that.")
+        self.db.execute("UPDATE lobby SET used = ? WHERE code = ?", (time.time(), lobby["code"]))
+        return row
+
+    @staticmethod
+    async def body(request: web.Request) -> dict:
+        raw = await request.content.read(MAX_OPTIONS * 2 + 1)
+        if len(raw) > MAX_OPTIONS * 2:
+            raise fail(web.HTTPBadRequest, "That is too much data.")
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            raise fail(web.HTTPBadRequest, "Expected a JSON object.")
+        return data
+
+    def add_player(self, code: str, name: object, host: bool) -> str:
+        name = " ".join(name.split()) if isinstance(name, str) else ""
+        if not NAME_RE.fullmatch(name) or name.casefold() == "archipelago":
+            raise fail(web.HTTPBadRequest, "Names can be 1 to 16 letters, numbers, spaces, - or _.")
+        token = secrets.token_urlsafe(24)
+        try:
+            self.db.execute("INSERT INTO player (code, name, slug, token, host) VALUES (?, ?, ?, ?, ?)",
+                            (code, name, slug(name), digest(token), host))
+        except sqlite3.IntegrityError:
+            raise fail(web.HTTPConflict, "Someone in this lobby already has that name.") from None
+        return token
+
+    def players(self, code: str) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM player WHERE code = ? ORDER BY id", (code,)).fetchall()
+
+    def view(self, code: str, me: sqlite3.Row) -> dict:
+        lobby = self.db.execute("SELECT * FROM lobby WHERE code = ?", (code,)).fetchone()
+        players = []
+        for p in self.players(code):
+            entry = {"name": p["name"], "game": p["game"], "ready": bool(p["ready"]), "host": bool(p["host"])}
+            if me["host"]:  # the host's app needs everyone's settings to create the game
+                entry["options"] = json.loads(p["options"])
+            players.append(entry)
+        return {"code": code, "state": lobby["state"], "you": me["name"], "players": players,
+                "has_patch": self.patch(code, me["slug"]) is not None}
+
+    def patch(self, code: str, player_slug: str) -> Path | None:
+        return next(iter((self.rooms / code / "patches" / digest(player_slug)[:16]).glob("*")), None)
+
+    # ---- lobby
+
+    async def create(self, request: web.Request) -> web.Response:
+        self.limit(request, "create", self.config.creates_per_hour)
+        data = await self.body(request)
+        if self.db.execute("SELECT count(*) FROM lobby").fetchone()[0] >= self.config.max_lobbies:
+            raise fail(web.HTTPServiceUnavailable, "The server is full right now. Please try again later.")
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
+        self.db.execute("INSERT INTO lobby (code, used) VALUES (?, ?)", (code, time.time()))
+        try:
+            token = self.add_player(code, data.get("name"), host=True)
+        except web.HTTPException:
+            self.db.execute("DELETE FROM lobby WHERE code = ?", (code,))
+            raise
+        return web.json_response({"code": code, "token": token}, status=201)
+
+    async def join(self, request: web.Request) -> web.Response:
+        self.limit(request, "join", self.config.joins_per_hour)
+        data = await self.body(request)
+        lobby = self.lobby(request)
+        if lobby["state"] != "open":
+            raise fail(web.HTTPConflict, "This game has already started.")
+        if len(self.players(lobby["code"])) >= self.config.max_players:
+            raise fail(web.HTTPConflict, "This lobby is full.")
+        return web.json_response({"code": lobby["code"], "token": self.add_player(lobby["code"], data.get("name"), False)},
+                                 status=201)
+
+    async def show(self, request: web.Request) -> web.Response:
+        lobby = self.lobby(request)
+        return web.json_response(self.view(lobby["code"], self.me(request, lobby)))
+
+    async def choose(self, request: web.Request) -> web.Response:
+        data = await self.body(request)
+        lobby = self.lobby(request)
+        me = self.me(request, lobby)
+        if lobby["state"] != "open":
+            raise fail(web.HTTPConflict, "This game has already started.")
+        game, options, ready = data.get("game"), data.get("options", {}), data.get("ready", False)
+        if not isinstance(game, str) or not 1 <= len(game) <= 100:
+            raise fail(web.HTTPBadRequest, "Pick a game first.")
+        if not isinstance(options, dict) or len(packed := json.dumps(options)) > MAX_OPTIONS:
+            raise fail(web.HTTPBadRequest, "Those game settings can't be used.")
+        self.db.execute("UPDATE player SET game = ?, options = ?, ready = ? WHERE id = ?",
+                        (game, packed, ready is True, me["id"]))
+        return web.json_response(self.view(lobby["code"], self.me(request, lobby)))
+
+    async def leave(self, request: web.Request) -> web.Response:
+        """Leave the lobby, or as the host remove someone else with ?name=."""
+        lobby = self.lobby(request)
+        me = self.me(request, lobby)
+        if lobby["state"] != "open":
+            raise fail(web.HTTPConflict, "This game has already started.")
+        name = request.query.get("name", me["name"])
+        if slug(name) != me["slug"]:
+            self.me(request, lobby, host=True)
+            self.db.execute("DELETE FROM player WHERE code = ? AND slug = ?", (lobby["code"], slug(name)))
+        elif me["host"]:
+            self.db.execute("DELETE FROM lobby WHERE code = ?", (lobby["code"],))
+        else:
+            self.db.execute("DELETE FROM player WHERE id = ?", (me["id"],))
+        return web.json_response({"ok": True})
+
+    # ---- game
+
+    async def start(self, request: web.Request) -> web.Response:
+        lobby = self.lobby(request)
+        self.me(request, lobby, host=True)
+        code = lobby["code"]
+        async with self.locks[code]:
+            if self.lobby(request)["state"] != "open":
+                raise fail(web.HTTPConflict, "This game has already started.")
+            raw = bytearray()
+            async for chunk in request.content.iter_chunked(1 << 16):
+                raw += chunk
+                if len(raw) > MAX_UPLOAD:
+                    raise fail(web.HTTPRequestEntityTooLarge, "The created game is too large.")
+            room = self.rooms / code
+            shutil.rmtree(room, ignore_errors=True)
+            try:
+                await asyncio.to_thread(unpack, bytes(raw), room, {p["slug"] for p in self.players(code)})
+                # Closed before the game runs, so nobody joins a game that was created without them.
+                self.db.execute("UPDATE lobby SET state = 'started' WHERE code = ?", (code,))
+                port = await self.run(code)
+            except Exception as error:
+                self.db.execute("UPDATE lobby SET state = 'open' WHERE code = ?", (code,))
+                shutil.rmtree(room, ignore_errors=True)
+                if isinstance(error, (ValueError, zipfile.BadZipFile)):
+                    log.warning("bad upload for %s: %s", code, error)
+                    raise fail(web.HTTPBadRequest, "The created game file is damaged.") from error
+                raise
+        return web.json_response({"address": f"{self.config.game_host}:{port}"})
+
+    async def connect(self, request: web.Request) -> web.Response:
+        """Where to connect. Wakes the game up if it went to sleep."""
+        lobby = self.lobby(request)
+        me = self.me(request, lobby)
+        if lobby["state"] != "started":
+            raise fail(web.HTTPConflict, "The host hasn't started the game yet.")
+        async with self.locks[lobby["code"]]:
+            port = await self.run(lobby["code"])
+        return web.json_response({"address": f"{self.config.game_host}:{port}", "name": me["name"], "game": me["game"]})
+
+    async def get_patch(self, request: web.Request) -> web.StreamResponse:
+        lobby = self.lobby(request)
+        path = self.patch(lobby["code"], self.me(request, lobby)["slug"])
+        if not path:
+            raise fail(web.HTTPNotFound, "Your game doesn't need a file.")
+        return web.FileResponse(path, headers={"Content-Type": "application/octet-stream",
+                                               "X-Patch-Suffix": path.suffix})
+
+    async def run(self, code: str) -> int:
+        """Start the lobby's game server unless it is already up. Call with the lobby's lock held."""
+        running = self.games.get(code)
+        if running and running[0].returncode is None:
+            return running[1]
+        self.games.pop(code, None)
+        taken = {port for _, port in self.games.values()}
+        ports = [p for p in range(self.config.port_first, self.config.port_last + 1) if p not in taken]
+        if not ports:
+            raise fail(web.HTTPServiceUnavailable, "Too many games are running right now. Please try again later.")
+        last = self.db.execute("SELECT port FROM lobby WHERE code = ?", (code,)).fetchone()["port"]
+        port = last if last in ports else ports[0]
+        room = (self.rooms / code).resolve()
+        memory = self.config.game_memory_mb * 1024 * 1024
+        with open(room / "server.log", "wb") as out:
+            process = await asyncio.create_subprocess_exec(
+                sys.executable, "MultiServer.py", str(room / "game.archipelago"), "--host", "0.0.0.0",
+                "--port", str(port), "--savefile", str(room / "game.apsave"), "--use_embedded_options",
+                "--auto_shutdown", str(self.config.idle_seconds),
+                cwd=self.config.archipelago, stdin=asyncio.subprocess.DEVNULL, stdout=out, stderr=out,
+                env={**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1"},
+                preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_AS, (memory, memory)))
+        self.games[code] = (process, port)
+        for _ in range(300):
+            if process.returncode is not None:
+                break
+            try:
+                _, writer = await asyncio.open_connection("127.0.0.1", port)
+                writer.close()
+                self.db.execute("UPDATE lobby SET port = ? WHERE code = ?", (port, code))
+                return port
+            except OSError:
+                await asyncio.sleep(0.1)
+        await self.stop(code)
+        log.error("game %s did not start, see %s", code, room / "server.log")
+        raise fail(web.HTTPInternalServerError, "The game couldn't be started.")
+
+    async def stop(self, code: str) -> None:
+        process, _ = self.games.pop(code, (None, None))
+        if process and process.returncode is None:
+            process.send_signal(2)  # Archipelago saves on the way out of an interrupt
+            try:
+                await asyncio.wait_for(process.wait(), 10)
+            except asyncio.TimeoutError:
+                process.kill()
+                await process.wait()
+
+    async def clean(self) -> None:
+        now = time.time()
+        for (row,) in self.db.execute("SELECT code FROM lobby WHERE used < ?",
+                                      (now - self.config.keep_days * 86400,)).fetchall():
+            async with self.locks[row]:
+                game = self.games.get(row)
+                if game and game[0].returncode is None:  # people play without asking us for anything
+                    self.db.execute("UPDATE lobby SET used = ? WHERE code = ?", (now, row))
+                    continue
+                self.db.execute("DELETE FROM lobby WHERE code = ?", (row,))
+                shutil.rmtree(self.rooms / row, ignore_errors=True)
+            self.locks.pop(row, None)
+        cutoff = time.monotonic() - 3600
+        self.hits = {k: v for k, v in self.hits.items() if v and v[-1] > cutoff}
+
+    # ---- pages
+
+    async def invite(self, request: web.Request) -> web.Response:
+        lobby = self.lobby(request)
+        host = html.escape(next((p["name"] for p in self.players(lobby["code"]) if p["host"]), "A friend"))
+        page = INVITE.format(host=host, code=lobby["code"], download=html.escape(self.config.download_url))
+        return web.Response(text=page, content_type="text/html", headers={
+            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
+
+    async def health(self, _: web.Request) -> web.Response:
+        return web.json_response({"ok": True, "games": sum(p.returncode is None for p, _ in self.games.values())})
+
+
+INVITE = """<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width"><title>{host} invited you to play</title>
+<style>body{{font:18px system-ui;max-width:26rem;margin:15vh auto;padding:0 1rem;text-align:center}}
+a{{display:block;margin:1rem 0;padding:1rem;border-radius:.7rem;border:2px solid #5b4bdb;color:#5b4bdb;
+text-decoration:none;font-weight:600}}a.main{{background:#5b4bdb;color:#fff}}</style>
+<h1>{host} invited you to play</h1>
+<a class="main" href="frapelago://join/{code}">Join the game</a>
+<p>Nothing happened? Get Frapelago first, then come back and press Join.</p>
+<a href="{download}">Get Frapelago</a><p>Invite code: <b>{code}</b></p></html>"""
+
+
+def unpack(raw: bytes, room: Path, slugs: set[str]) -> None:
+    """Keep the game file and each player's patch from an Archipelago output zip. The spoiler log is dropped."""
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        files = [i for i in archive.infolist() if not i.is_dir()]
+        if len(files) > 200 or sum(i.file_size for i in files) > MAX_UNPACKED:
+            raise ValueError("archive too large")
+        games = [i for i in files if i.filename.endswith(".archipelago")]
+        if len(games) != 1:
+            raise ValueError(f"expected one game file, found {len(games)}")
+        data = archive.read(games[0])
+        try:
+            inflate = zlib.decompressobj()
+            inflate.decompress(data[1:], MAX_UNPACKED)
+        except zlib.error as error:
+            raise ValueError("game file is not readable") from error
+        if not inflate.eof:
+            raise ValueError("game file is cut short or too large")
+        room.mkdir(parents=True)
+        (room / "game.archipelago").write_bytes(data)
+        for info in files:
+            match = PATCH_RE.search(info.filename)
+            if match and slug(match[1]) in slugs and info is not games[0]:
+                folder = room / "patches" / digest(slug(match[1]))[:16]
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / ("patch." + info.filename.rsplit(".", 1)[1])).write_bytes(archive.read(info))
+
+
+SERVER = web.AppKey("server", Server)
+
+
+def make_app(config: Config) -> web.Application:
+    server = Server(config)
+    app = web.Application()
+    app[SERVER] = server
+    app.add_routes([
+        web.get("/health", server.health),
+        web.get("/j/{code}", server.invite),
+        web.post("/api/lobbies", server.create),
+        web.get("/api/lobbies/{code}", server.show),
+        web.post("/api/lobbies/{code}/join", server.join),
+        web.put("/api/lobbies/{code}/me", server.choose),
+        web.delete("/api/lobbies/{code}/me", server.leave),
+        web.post("/api/lobbies/{code}/start", server.start),
+        web.get("/api/lobbies/{code}/connect", server.connect),
+        web.get("/api/lobbies/{code}/patch", server.get_patch),
+    ])
+
+    async def background(_: web.Application):
+        async def loop():
+            while True:
+                try:
+                    await server.clean()
+                except Exception:
+                    log.exception("cleaning failed")
+                await asyncio.sleep(3600)
+        task = asyncio.create_task(loop())
+        yield
+        task.cancel()
+        await asyncio.gather(*(server.stop(code) for code in list(server.games)))
+        server.db.close()
+
+    app.cleanup_ctx.append(background)
+    return app
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    web.run_app(make_app(Config()), port=env_int("PORT", 8788))
