@@ -15,7 +15,7 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-function show(...nodes) { screen.replaceChildren(...nodes.filter(Boolean)); }
+function show(className, ...nodes) { screen.className = className; screen.replaceChildren(...nodes.filter(Boolean)); }
 function say(error) { errorBox.textContent = typeof error === "string" ? error : "Something went wrong. Please try again."; errorBox.hidden = !error; }
 
 /** A button that shows what it's doing and can't be pressed twice. */
@@ -33,19 +33,24 @@ async function home() {
   clearInterval(timer); current = null;
   const saved = await invoke("saved");
   const name = el("input", { value: saved.name, maxLength: 16, autocomplete: "off", spellcheck: false });
-  const invite = el("input", { placeholder: "Paste the invite link here", autocomplete: "off", spellcheck: false, "aria-label": "Invite link" });
+  const invite = el("input", { placeholder: "Paste the link here", autocomplete: "off", spellcheck: false, "aria-label": "Invite link" });
   const joinButton = action("Join", "Joining…", async () => lobby(await invoke("join", { invite: invite.value, name: name.value })));
   invite.addEventListener("keydown", e => { if (e.key === "Enter") joinButton.click(); });
-  show(
-    el("h1", {}, "Play together"),
-    el("p", { className: "soft" }, "Everyone plays their own game. The things you find help your friends in theirs."),
+  show("home", el("div", { className: "words" },
+    el("h1", { className: "logo" }, "Frapelago"),
+    el("p", {}, "Everyone plays their own game. The things you find help your friends in theirs."),
     el("label", {}, "Your name", name),
-    action("New game", "Making your game…", async () => lobby(await invoke("new_game", { name: name.value })), "main big"),
+    action("New game", "Making your game…", async () => lobby(await invoke("new_game", { name: name.value })), "main"),
     el("h2", {}, "Got an invite?"), el("div", { className: "row" }, invite, joinButton),
     saved.seats.length > 0 && el("h2", {}, "Your games"),
     saved.seats.length > 0 && el("ul", { className: "list" }, ...saved.seats.map(seat =>
-      el("li", {}, el("span", { className: "grow" }, `Game ${seat.code}`), action("Open", "Opening…", () => lobby(seat.code))))),
-  );
+      el("li", {}, el("span", { className: "code" }, seat.code), action("Open", "Opening…", () => lobby(seat.code)))))),
+  star(bigStar(COLORS.slice(0, 6))));
+}
+
+/** The white star whose points take the given colours, in turn. */
+function bigStar(colors) {
+  return { depth: 4, points: [0, 1, 2, 3, 4, 5].map(i => colors[i % colors.length]) };
 }
 
 async function joinScreen(link) {
@@ -54,10 +59,11 @@ async function joinScreen(link) {
   const code = link.replace(/\/+$/, "").split("/").pop().toUpperCase();
   if (saved.seats.some(s => s.code === code)) return lobby(code);
   const name = el("input", { value: saved.name, maxLength: 16, autocomplete: "off", spellcheck: false });
-  const join = action("Join", "Joining…", async () => lobby(await invoke("join", { invite: link, name: name.value })), "main big");
+  const join = action("Join", "Joining…", async () => lobby(await invoke("join", { invite: link, name: name.value })), "main");
   name.addEventListener("keydown", e => { if (e.key === "Enter") join.click(); });
-  show(el("h1", {}, "You're invited"), el("p", { className: "soft" }, "Pick a name your friends will recognise."),
-    el("label", {}, "Your name", name), join, el("button", { className: "link", onclick: home }, "Not now"));
+  show("home", el("div", { className: "words" }, el("h1", {}, "You're invited"), el("p", {}, "Pick a name your friends will recognise."),
+    el("label", {}, "Your name", name), join, el("div", {}, el("button", { className: "link", onclick: home }, "Not now"))),
+  star(bigStar(COLORS.slice(0, 6))));
   name.focus();
 }
 
@@ -75,50 +81,58 @@ async function lobby(code) {
   timer = setInterval(() => refresh().then(() => say(""), say), 2000);
 }
 
-function people(data) {
-  return el("ul", { className: "list" }, ...data.players.map(p => el("li", {},
-    el("span", { className: "grow" }, el("b", {}, p.name), p.name === data.you ? " (you)" : "",
-      el("span", { className: "soft" }, p.game ? ` · ${p.game}` : " · picking a game")),
-    data.state === "open" && (p.ready ? el("span", { className: "good" }, "✓ Ready") : el("span", { className: "soft" }, "Not ready")))));
+/** Everyone in the lobby has a star. It's an outline until they're ready. */
+function crew(data) {
+  return el("ul", { className: data.players.length > 5 ? "crew many" : "crew" }, ...data.players.map((p, i) => el("li", {},
+    star({ id: `${data.code} ${p.name}`, core: p.ready ? COLORS[i % 8] : "#a8c8b0", depth: p.ready ? 3 : 0, wire: !p.ready, turn: i * .5 }, p.ready ? "" : "wait"),
+    el("div", { className: p.ready ? "tag" : "tag wait" }, p.name, p.name === data.you ? " (you)" : "",
+      el("small", {}, p.game || "picking a game…", p.ready && " ", p.ready && el("span", { className: "good" }, "✓ Ready"))))));
 }
 
 function gathering(data, link, refresh) {
   const me = data.players.find(p => p.name === data.you);
   const waiting = data.players.filter(p => !p.ready).map(p => p.name);
-  const invite = el("input", { value: link, readOnly: true, "aria-label": "Invite link", onfocus: e => e.target.select() });
+  const invite = el("input", { value: link.replace("https://", ""), readOnly: true, "aria-label": "Invite link", onfocus: e => e.target.select() });
   const copy = el("button", { type: "button" }, "Copy");
   copy.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(link); } catch { invite.select(); document.execCommand("copy"); }
     copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 1500);
   });
-  const start = action("Start", "Creating your game. This can take a minute…", async () => { await invoke("start", { code: data.code }); await refresh(); }, "main big");
+  const start = action("Start", "Creating your game. This can take a minute…", async () => { await invoke("start", { code: data.code }); await refresh(); }, "main");
   if (waiting.length) { start.disabled = true; start.textContent = !me.ready ? "Pick your game first" : `Waiting for ${waiting.length === 1 ? waiting[0] : waiting.length + " players"}`; }
-  show(
-    el("h1", {}, me.host ? "Invite your friends" : "You're in"),
-    me.host ? el("p", { className: "soft" }, "Send them this link. They'll show up below.") : el("p", { className: "soft" }, "Pick your game. The host starts when everyone is ready."),
-    me.host && el("div", { className: "row" }, invite, copy),
+  show("lobby",
+    el("div", { className: "top" }, el("h1", {}, me.host ? "Invite your friends" : "You're in"),
+      me.host ? el("div", { className: "row" }, invite, copy) : el("p", {}, "Pick your game. It starts when everyone is ready.")),
+    crew(data),
     el("h2", {}, "Your game"),
     el("div", { className: "games" }, ...games.map(g => {
       const pick = el("button", { type: "button", className: "game", "aria-pressed": String(me.game === g.game) },
-        el("b", {}, g.title), el("span", { className: "soft" }, g.about),
-        !g.stable && el("span", { className: "warn" }, "Still rough: it may break partway through."));
+        g.title, el("small", {}, g.about),
+        !g.stable && el("small", { className: "warn" }, "Still rough: it may break partway through."));
       pick.addEventListener("click", async () => {
         say("");
         try { await invoke("choose", { code: data.code, game: g.game, ready: true }); await refresh(); } catch (error) { say(error); }
       });
       return pick;
     })),
-    el("h2", {}, "Players"), people(data),
-    el("div", { className: "actions" }, me.host && start, leave(data, me.host ? "Close this game" : "Leave")),
+    me.host && start,
+    el("div", { className: "actions" }, ...leave(data, me.host ? "Close this game" : "Leave")),
   );
 }
 
 function started(data) {
   const me = data.players.find(p => p.name === data.you);
-  show(
-    el("h1", {}, "Ready to play"), el("p", { className: "soft" }, `You're playing ${me.game}. Your progress is saved, so come back any time.`),
-    action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main big"),
-    el("h2", {}, "Players"), people(data), el("button", { className: "link", onclick: home }, "Back"),
+  const name = (p, i) => {
+    const tag = el("div", { className: "tag" }, p.name, el("small", {}, p.game));
+    tag.style.color = NAMES[i % 8];
+    return [i, tag];
+  };
+  const names = data.players.map(name), side = odd => el("div", { className: "side" }, ...names.filter(([i]) => i % 2 === odd).map(([, tag]) => tag));
+  show("ready",
+    el("div", { className: "together" }, side(0), star({ ...bigStar(data.players.map((_, i) => COLORS[i % 8])), glow: COLORS[0] }), side(1)),
+    el("h1", {}, "Ready to play"), el("p", {}, `You're playing ${me.game}. Your progress is saved, so come back any time.`),
+    action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main"),
+    el("div", { className: "actions" }, el("button", { className: "link", onclick: home }, "Back")),
   );
 }
 
@@ -129,7 +143,7 @@ function leave(data, label) {
     if (!sure) { sure = true; button.textContent = `${label}? Press again to confirm`; return; }
     try { await invoke("leave", { code: data.code }); await home(); } catch (error) { say(error); }
   });
-  return el("div", {}, el("button", { className: "link", type: "button", onclick: home }, "Back"), " ", button);
+  return [el("button", { className: "link", type: "button", onclick: home }, "Back"), button];
 }
 
 async function openInvite() {
