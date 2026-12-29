@@ -70,6 +70,7 @@ pub struct Console {
 pub fn hook(name: &str) -> Option<&'static str> {
     match name {
         "cave_story" => Some(include_str!("../../hooks/cave_story.py")),
+        "wizard" => Some(include_str!("../../hooks/wizard.py")),
         "bizhawk" => Some(include_str!("../../hooks/bizhawk.py")),
         _ => None,
     }

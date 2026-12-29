@@ -4,7 +4,7 @@
 use std::sync::Mutex;
 
 use frapelago_core::{archipelago::Archipelago, games::{self, Game, Play}, lobby::{clean_code, Lobby, Server}, store::{Saved, Store}, Error, Result};
-use serde_json::json;
+use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
 
@@ -62,8 +62,25 @@ async fn lobby(app: State<'_, App>, code: String) -> Result<Lobby> {
 }
 
 #[tauri::command]
-async fn choose(app: State<'_, App>, code: String, game: String, ready: bool) -> Result<Lobby> {
-    app.server.choose(&app.store.seat(&code)?, &games::find(&game)?.game, &json!({}), ready).await
+async fn choose(app: State<'_, App>, code: String, game: String, options: Value, ready: bool) -> Result<Lobby> {
+    app.server.choose(&app.store.seat(&code)?, &games::find(&game)?.game, &options, ready).await
+}
+
+#[tauri::command]
+async fn settings(app: State<'_, App>, game: String) -> Result<Value> {
+    let _turn = app.busy.lock().await;
+    app.archipelago.settings(&games::find(&game)?).await
+}
+
+#[tauri::command]
+async fn checks(app: State<'_, App>, game: String, options: Value) -> Result<Option<u64>> {
+    app.archipelago.checks(&games::find(&game)?, &options).await
+}
+
+#[tauri::command]
+async fn close_settings(app: State<'_, App>) -> Result<()> {
+    app.archipelago.close_settings().await;
+    Ok(())
 }
 
 #[tauri::command]
@@ -152,7 +169,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, leave, start, play
+            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, play
         ])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");

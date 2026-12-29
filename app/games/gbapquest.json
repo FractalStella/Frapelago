@@ -4,6 +4,6 @@
   "title": "GBAPQuest",
   "about": "APQuest as a Game Boy Advance game. Free, and set up for you.",
   "stable": false,
-  "addon": { "repo": "Meliacci/Archipelago", "file": "gbapquest\\.apworld" },
-  "play": { "console": { "rom": { "repo": "Meliacci/GBAPquest", "file": ".*\\.gba" }, "setting": "gbapquest_options.rom_file" } }
+  "addon": { "repo": "Meliacci/Archipelago", "file": "(?i)gbapquest.*\\.apworld" },
+  "play": { "console": { "rom": { "repo": "Meliacci/GBAPquest", "file": "(?i).*\\.gba" }, "setting": "gbapquest_options.rom_file" } }
 }

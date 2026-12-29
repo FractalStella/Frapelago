@@ -5,8 +5,9 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use serde::Deserialize;
-use serde_json::json;
-use tokio::process::{Child, Command};
+use serde_json::{json, Value};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
 use crate::games::{self, Files, Game, Play, Release};
 use crate::lobby::{Connection, Patch, Player};
@@ -25,11 +26,22 @@ pub struct Archipelago {
     /// Unpacked somewhere writable: Archipelago keeps its settings and add-ons next to its code.
     home: PathBuf,
     github: String,
+    wizard: tokio::sync::Mutex<Option<Wizard>>,
+}
+
+/// Archipelago, loaded and waiting for questions about one game's settings. See `hooks/wizard.py`.
+struct Wizard {
+    game: String,
+    _process: Child, // closed when this is dropped
+    ask: ChildStdin,
+    answers: Lines<BufReader<ChildStdout>>,
 }
 
 #[derive(Deserialize)]
-struct LatestRelease {
+struct Published {
     tag_name: String,
+    #[serde(default)]
+    prerelease: bool,
     zipball_url: String,
     assets: Vec<Asset>,
 }
@@ -50,6 +62,7 @@ impl Archipelago {
             python: data.join("runtime").join(python),
             home: data.join("runtime/archipelago"),
             github: std::env::var("FRAPELAGO_GITHUB").unwrap_or_else(|_| "https://api.github.com".into()),
+            wizard: tokio::sync::Mutex::new(None),
         }
     }
 
@@ -119,10 +132,54 @@ impl Archipelago {
         }
     }
 
+    /// Some projects publish several things in one place, and some only ever publish previews. So this looks for the
+    /// newest release that has the file, and only takes a preview if nothing else does.
     async fn newest_asset(&self, release: &Release) -> Result<Asset> {
         let pattern = regex::Regex::new(&format!("^(?:{})$", release.file)).or_say(BROKEN)?;
-        let latest = self.newest(&release.repo).await?;
-        latest.assets.into_iter().find(|a| pattern.is_match(&a.name) && !a.name.contains(['/', '\\'])).or_say(DOWNLOAD)
+        let url = format!("{}/repos/{}/releases?per_page=50", self.github, release.repo);
+        let mut found: Vec<Published> = serde_json::from_slice(&download(&url).await?).or_say(DOWNLOAD)?;
+        found.sort_by_key(|r| r.prerelease); // keeps newest first within each kind
+        let names: Vec<_> = found.iter().flat_map(|r| &r.assets).map(|a| a.name.clone()).collect();
+        found.into_iter().flat_map(|r| r.assets).find(|a| pattern.is_match(&a.name) && !a.name.contains(['/', '\\']))
+            .ok_or_else(|| format!("no {} in {}: {names:?}", release.file, release.repo)).or_say(DOWNLOAD)
+    }
+
+    /// The settings a game has, for the wizard to ask about.
+    pub async fn settings(&self, game: &Game) -> Result<Value> {
+        self.install_addon(game).await?;
+        *self.wizard.lock().await = None; // the add-on may just have been updated
+        self.ask(game, json!({ "ask": "questions" })).await
+    }
+
+    /// How many checks a game has with these settings. None if its add-on can't tell without creating a real game.
+    pub async fn checks(&self, game: &Game, options: &Value) -> Result<Option<u64>> {
+        Ok(self.ask(game, json!({ "ask": "checks", "options": options })).await.ok().and_then(|a| a["checks"].as_u64()))
+    }
+
+    async fn ask(&self, game: &Game, question: Value) -> Result<Value> {
+        const FAILED: &str = "Couldn't read this game's settings. You can still play with the defaults.";
+        let mut open = self.wizard.lock().await;
+        let mut wizard = match open.take() {
+            Some(wizard) if wizard.game == game.game => wizard,
+            _ => {
+                let log = std::fs::File::create(self.data.join("wizard.log")).or_say(DISK)?;
+                let mut process = self.hook("wizard")?.arg(&game.game).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(log)
+                    .kill_on_drop(true).spawn().or_say(BROKEN)?;
+                let (ask, answers) = (process.stdin.take().or_say(FAILED)?, process.stdout.take().or_say(FAILED)?);
+                let mut wizard = Wizard { game: game.game.clone(), _process: process, ask, answers: BufReader::new(answers).lines() };
+                wizard.answer(120).await.or_say(FAILED)?;
+                wizard
+            }
+        };
+        wizard.ask.write_all(format!("{question}\n").as_bytes()).await.or_say(FAILED)?;
+        let answer = wizard.answer(60).await.or_say(FAILED)?;
+        *open = Some(wizard); // only kept if it answered, so a stuck one is replaced
+        if answer["error"] == true { Err(Error(FAILED.into())) } else { Ok(answer) }
+    }
+
+    /// Let go of the memory the wizard uses.
+    pub async fn close_settings(&self) {
+        *self.wizard.lock().await = None;
     }
 
     /// Create the shared game. Answers with the zip the lobby server wants.
@@ -161,7 +218,7 @@ impl Archipelago {
         Ok(bytes)
     }
 
-    async fn newest(&self, repo: &str) -> Result<LatestRelease> {
+    async fn newest(&self, repo: &str) -> Result<Published> {
         let url = format!("{}/repos/{repo}/releases/latest", self.github);
         serde_json::from_slice(&download(&url).await?).or_say(DOWNLOAD)
     }
@@ -294,6 +351,13 @@ impl Archipelago {
     /// Forget the files of a shared game the player left.
     pub fn forget(&self, code: &str) {
         let _ = std::fs::remove_dir_all(self.data.join("play").join(code));
+    }
+}
+
+impl Wizard {
+    async fn answer(&mut self, seconds: u64) -> Option<Value> {
+        let line = tokio::time::timeout(Duration::from_secs(seconds), self.answers.next_line()).await.ok()?.ok()??;
+        serde_json::from_str(&line).ok()
     }
 }
 

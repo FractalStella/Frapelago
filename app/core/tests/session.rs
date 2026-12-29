@@ -83,3 +83,21 @@ async fn a_game_is_created() {
     let log = std::fs::read(data.path().join("create.log")).unwrap_or_default();
     assert!(made.is_ok_and(|zip| zip.starts_with(b"PK")), "{}", String::from_utf8_lossy(&log));
 }
+
+/// The settings wizard works on Windows too, and keeps working after an answer it can't give.
+#[tokio::test]
+async fn settings_and_checks() {
+    let Ok(runtime) = std::env::var("FRAPELAGO_RUNTIME") else {
+        eprintln!("skipped: FRAPELAGO_RUNTIME is not set");
+        return;
+    };
+    let data = tempfile::tempdir().unwrap();
+    let ap = Archipelago::new(runtime.as_ref(), data.path());
+    let game = games::find("APQuest").unwrap();
+    let settings = ap.settings(&game).await.unwrap();
+    assert_eq!(settings["pages"][0]["questions"][0]["name"], "hard_mode");
+    assert_eq!(settings["presets"][1]["title"], "The True Way To Play");
+    assert_eq!(ap.checks(&game, &json!({})).await.unwrap(), Some(6));
+    assert_eq!(ap.checks(&game, &json!({ "trap_chance": "nonsense" })).await.unwrap(), None);
+    assert_eq!(ap.checks(&game, &settings["presets"][1]["options"]).await.unwrap(), Some(7));
+}

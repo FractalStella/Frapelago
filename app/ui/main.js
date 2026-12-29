@@ -111,10 +111,13 @@ function gathering(data, link, refresh) {
         !g.stable && el("small", { className: "warn" }, "Still rough: it may break partway through."));
       pick.addEventListener("click", async () => {
         say("");
-        try { await invoke("choose", { code: data.code, game: g.game, ready: true }); await refresh(); } catch (error) { say(error); }
+        const label = pick.firstChild; label.textContent = "Getting the settings…"; pick.disabled = true;
+        try { await wizard(data.code, g, () => lobby(data.code)); } catch (error) { say(error); }
+        label.textContent = g.title; pick.disabled = false;
       });
       return pick;
     })),
+    me.ready && me.game && el("p", { className: "yours" }, settingsLine(data.code, me.game)),
     me.host && start,
     el("div", { className: "actions" }, ...leave(data, me.host ? "Close this game" : "Leave")),
   );
