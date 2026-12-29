@@ -1,6 +1,10 @@
 """Opens Cave Story by itself once connected, instead of asking the player to find folders and press Launch."""
 import asyncio
+import ctypes
+import os
+import shutil
 import sys
+from pathlib import Path
 
 folder, address = sys.argv[1:3]
 sys.argv = [sys.argv[0], "--nogui"]
@@ -9,6 +13,18 @@ from worlds.cave_story import CaveStoryClient as client, CaveStoryWorld  # noqa:
 
 CaveStoryWorld.settings.game_dir = folder
 follow_map = client.cr_autotab
+
+
+def bring_sdl():
+    """The Linux game needs a common library that not every PC has. We carry one for those."""
+    try:
+        ctypes.CDLL("libSDL2-2.0.so.0")
+    except OSError:
+        import sdl2dll
+        libraries = Path(folder, "libraries")
+        libraries.mkdir(exist_ok=True)
+        shutil.copy(Path(sdl2dll.get_dllpath(), "libSDL2-2.0.so"), libraries / "libSDL2-2.0.so.0")
+        os.environ["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, [str(libraries), os.environ.get("LD_LIBRARY_PATH")]))
 
 
 async def open_game(ctx):
@@ -26,5 +42,7 @@ async def open_game(ctx):
 async def both(ctx):
     await asyncio.gather(open_game(ctx), follow_map(ctx))
 
+if sys.platform == "linux":
+    bring_sdl()
 client.cr_autotab = both
 client.launch("--connect", address)

@@ -10,8 +10,9 @@ rm -rf runtime/.uv
 python=runtime/python/bin/python3; [ -f runtime/python/python.exe ] && python=runtime/python/python.exe
 git clone -q --depth 1 --branch "$version" https://github.com/ArchipelagoMW/Archipelago runtime/archipelago
 rm -rf runtime/archipelago/{.git,.github,test,WebHostLib}
+extra=(); [ "$(uname -s)" = Linux ] && extra=(pysdl2-dll)  # for Linux games that expect SDL2 to be there
 # Some games and older add-ons still import pkg_resources, which newer setuptools dropped.
-uv pip install --python "$python" --break-system-packages --link-mode copy -r runtime/archipelago/requirements.txt 'setuptools<81' requests
+uv pip install --python "$python" --break-system-packages --link-mode copy -r runtime/archipelago/requirements.txt 'setuptools<81' requests "${extra[@]}"
 find runtime -name __pycache__ -type d -prune -exec rm -rf {} +
 echo "$version-$(git rev-parse --short HEAD)" > runtime/runtime.version
 tar -C runtime -czf runtime/runtime.tar.gz python archipelago
