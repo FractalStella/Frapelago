@@ -4,7 +4,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::{OrSay, Result};
 
-const FILES: &[&str] = &[include_str!("../../games/apquest.json"), include_str!("../../games/cave_story.json")];
+const FILES: &[&str] = &[
+    include_str!("../../games/apquest.json"),
+    include_str!("../../games/cave_story.json"),
+    include_str!("../../games/gbapquest.json"),
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -50,11 +54,23 @@ pub enum Play {
     /// A script in `app/hooks`, for games whose own launcher asks questions we can answer. It is given the folder
     /// with the game's files, and the address to connect to.
     Hook(String),
+    /// A console game, played in BizHawk.
+    Console(Console),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Console {
+    /// The unchanged game, for free games that may be passed on. Each player's own version is made from it.
+    pub rom: Release,
+    /// Where the add-on looks for it, as `group.name` in Archipelago's settings.
+    pub setting: String,
 }
 
 pub fn hook(name: &str) -> Option<&'static str> {
     match name {
         "cave_story" => Some(include_str!("../../hooks/cave_story.py")),
+        "bizhawk" => Some(include_str!("../../hooks/bizhawk.py")),
         _ => None,
     }
 }
@@ -76,8 +92,13 @@ mod tests {
             if let Some(addon) = &game.addon {
                 regex::Regex::new(&addon.file).unwrap();
             }
-            if let super::Play::Hook(name) = &game.play {
-                assert!(super::hook(name).is_some(), "{name}");
+            match &game.play {
+                super::Play::Component(_) => {}
+                super::Play::Hook(name) => assert!(super::hook(name).is_some(), "{name}"),
+                super::Play::Console(console) => {
+                    regex::Regex::new(&console.rom.file).unwrap();
+                    assert_eq!(console.setting.split('.').count(), 2);
+                }
             }
             assert_eq!(games.iter().filter(|g| g.id == game.id || g.game == game.game).count(), 1, "{}", game.id);
         }

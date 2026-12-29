@@ -47,7 +47,7 @@ jobs:
       - name: Test, with the real games
         if: runner.os == 'Linux'
         working-directory: app
-        env: { FRAPELAGO_SERVER: "http://localhost:8788", FRAPELAGO_TEST_PLAY: "1", SDL_AUDIODRIVER: dummy, LIBGL_ALWAYS_SOFTWARE: "1" }
+        env: { FRAPELAGO_SERVER: "http://localhost:8788", FRAPELAGO_TEST_PLAY: "1", SDL_AUDIODRIVER: dummy, ALSOFT_DRIVERS: "null", LIBGL_ALWAYS_SOFTWARE: "1" }
         run: FRAPELAGO_RUNTIME="$PWD/runtime" xvfb-run -a cargo test -p frapelago-core -- --nocapture --test-threads 1
       - name: Test creating a game
         if: runner.os == 'Windows'

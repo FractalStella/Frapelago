@@ -3,7 +3,7 @@
 
 use std::sync::Mutex;
 
-use frapelago_core::{archipelago::Archipelago, games::{self, Game}, lobby::{clean_code, Lobby, Server}, store::{Saved, Store}, Error, Result};
+use frapelago_core::{archipelago::Archipelago, games::{self, Game, Play}, lobby::{clean_code, Lobby, Server}, store::{Saved, Store}, Error, Result};
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -94,8 +94,11 @@ async fn start(app: State<'_, App>, code: String) -> Result<()> {
 #[tauri::command]
 async fn play(app: State<'_, App>, code: String) -> Result<()> {
     let _turn = app.busy.lock().await;
-    let connection = app.server.connect(&app.store.seat(&code)?).await?;
-    app.archipelago.play(&games::find(&connection.game)?, &connection, &code).await.map(drop)
+    let seat = app.store.seat(&code)?;
+    let connection = app.server.connect(&seat).await?;
+    let game = games::find(&connection.game)?;
+    let patch = if matches!(game.play, Play::Console(_)) { Some(app.server.patch(&seat).await?) } else { None };
+    app.archipelago.play(&game, &connection, patch, &code).await.map(drop)
 }
 
 fn open_invite(handle: &AppHandle, link: String) {

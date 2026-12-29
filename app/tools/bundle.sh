@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^ARG ARCHIPELAGO=//p' ../server/Dockerfile)  # the server must be able to run what we create
-rm -rf runtime/{python,archipelago,.uv,runtime.*}
+rm -rf runtime/{python,archipelago,mono,.uv,runtime.*}
 UV_PYTHON_INSTALL_DIR="$PWD/runtime/.uv" uv python install --no-bin 3.12
 mv "$(find runtime/.uv -maxdepth 1 -name 'cpython-3.12.*' -type d | head -1)" runtime/python
 rm -rf runtime/.uv
@@ -13,7 +13,8 @@ rm -rf runtime/archipelago/{.git,.github,test,WebHostLib}
 extra=(); [ "$(uname -s)" = Linux ] && extra=(pysdl2-dll)  # for Linux games that expect SDL2 to be there
 # Some games and older add-ons still import pkg_resources, which newer setuptools dropped.
 uv pip install --python "$python" --break-system-packages --link-mode copy -r runtime/archipelago/requirements.txt 'setuptools<81' requests "${extra[@]}"
+parts=(python archipelago); [ "$(uname -s)" = Linux ] && tools/mono.sh && parts+=(mono)
 find runtime -name __pycache__ -type d -prune -exec rm -rf {} +
 echo "$version-$(git rev-parse --short HEAD)" > runtime/runtime.version
-tar -C runtime -czf runtime/runtime.tar.gz python archipelago
+tar -C runtime -czf runtime/runtime.tar.gz "${parts[@]}"
 du -sh runtime/*

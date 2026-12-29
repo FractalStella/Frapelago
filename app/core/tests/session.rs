@@ -1,7 +1,7 @@
 //! Two players go from nothing to a running game, against a real lobby server and a real Archipelago.
 //! Needs FRAPELAGO_RUNTIME (see tools/bundle.sh) and FRAPELAGO_SERVER.
 
-use frapelago_core::{archipelago::Archipelago, games, lobby::{Player, Server}, store::Store};
+use frapelago_core::{archipelago::Archipelago, games::{self, Play}, lobby::{Player, Server}, store::Store};
 use serde_json::json;
 
 #[tokio::test]
@@ -13,6 +13,12 @@ async fn apquest() {
 #[tokio::test]
 async fn cave_story() {
     from_nothing_to_playing("Cave Story", "game using API v").await;
+}
+
+/// Downloads BizHawk as well, and waits for it to recognise the game.
+#[tokio::test]
+async fn gbapquest() {
+    from_nothing_to_playing("GBAPQuest", "Running handler for GBAPQuest").await;
 }
 
 async fn from_nothing_to_playing(game: &str, opened: &str) {
@@ -44,7 +50,8 @@ async fn from_nothing_to_playing(game: &str, opened: &str) {
 
     if std::env::var("FRAPELAGO_TEST_PLAY").is_ok() {
         // Opens the real game window and waits for the server to see it join.
-        let mut child = ap.play(&game, &connection, &host.code).await.unwrap();
+        let patch = if matches!(game.play, Play::Console(_)) { Some(server.patch(&friend).await.unwrap()) } else { None };
+        let mut child = ap.play(&game, &connection, patch, &host.code).await.unwrap();
         let mut seen = false;
         for _ in 0..60 {
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;

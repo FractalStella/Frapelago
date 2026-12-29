@@ -44,6 +44,13 @@ pub struct Connection {
     pub game: String,
 }
 
+/// A player's own changes to a console game.
+pub struct Patch {
+    /// Its file type, such as `.apgbpq`.
+    pub suffix: String,
+    pub bytes: Vec<u8>,
+}
+
 #[derive(Clone)]
 pub struct Server {
     base: String,
@@ -91,6 +98,16 @@ impl Server {
 
     pub async fn connect(&self, seat: &Seat) -> Result<Connection> {
         read(self.call(Method::GET, seat, "/connect")).await
+    }
+
+    pub async fn patch(&self, seat: &Seat) -> Result<Patch> {
+        const MISSING: &str = "Couldn't get your game from the server. Please try again.";
+        let response = self.call(Method::GET, seat, "/patch").send().await.or_say(OFFLINE)?.error_for_status().or_say(MISSING)?;
+        let suffix = response.headers().get("X-Patch-Suffix").and_then(|s| s.to_str().ok()).unwrap_or("").to_string();
+        if !suffix.strip_prefix('.').is_some_and(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric())) {
+            return Err(Error(MISSING.into()));
+        }
+        Ok(Patch { suffix, bytes: response.bytes().await.or_say(OFFLINE)?.to_vec() })
     }
 }
 

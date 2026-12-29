@@ -8,8 +8,8 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::process::{Child, Command};
 
-use crate::games::{self, Files, Game, Play};
-use crate::lobby::{Connection, Player};
+use crate::games::{self, Files, Game, Play, Release};
+use crate::lobby::{Connection, Patch, Player};
 use crate::{Error, OrSay, Result};
 
 const BROKEN: &str = "Frapelago is missing some of its files. Please install it again.";
@@ -74,7 +74,7 @@ impl Archipelago {
         let archive = std::fs::File::open(self.shipped.join("runtime.tar.gz")).or_say(BROKEN)?;
         tokio::task::spawn_blocking(move || {
             let _ = std::fs::remove_file(&stamp);
-            for old in ["python", "archipelago/worlds", "archipelago/data"] {
+            for old in ["python", "mono", "archipelago/worlds", "archipelago/data"] {
                 match std::fs::remove_dir_all(to.join(old)) {
                     Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
                     _ => {}
@@ -92,30 +92,37 @@ impl Archipelago {
     pub async fn install_addon(&self, game: &Game) -> Result<()> {
         self.prepare().await?;
         let Some(release) = &game.addon else { return Ok(()) };
-        let folder = self.home.join("custom_worlds");
-        std::fs::create_dir_all(&folder).or_say(DISK)?;
-        let record = self.data.join("addons").join(format!("{}.txt", game.id));
+        self.newest_file(release, &self.home.join("custom_worlds"), &format!("addons/{}", game.id)).await.map(drop)
+    }
+
+    /// Keep the newest version of a file from a GitHub project in `folder`. Offline, the one we already have will do.
+    async fn newest_file(&self, release: &Release, folder: &Path, record: &str) -> Result<PathBuf> {
+        std::fs::create_dir_all(folder).or_say(DISK)?;
+        let record = self.data.join(format!("{record}.txt"));
         let have = std::fs::read_to_string(&record).unwrap_or_default();
-        let have_file = have.lines().next().filter(|f| !f.is_empty() && folder.join(f).is_file());
-        let pattern = regex::Regex::new(&format!("^(?:{})$", release.file)).or_say(BROKEN)?;
-        let latest = self.newest(&release.repo).await.and_then(|latest| {
-            latest.assets.into_iter().find(|a| pattern.is_match(&a.name) && !a.name.contains(['/', '\\'])).or_say(DOWNLOAD)
-        });
-        match latest {
+        let have_file = have.lines().next().filter(|f| !f.is_empty()).map(|f| folder.join(f)).filter(|f| f.is_file());
+        match self.newest_asset(release).await {
             Ok(asset) if have_file.is_none() || have != asset.stamp() => {
                 let bytes = download(&asset.browser_download_url).await?;
-                std::fs::write(folder.join("addon.part"), bytes).or_say(DISK)?;
+                std::fs::write(folder.join("download.part"), bytes).or_say(DISK)?;
                 if let Some(old) = have_file {
-                    let _ = std::fs::remove_file(folder.join(old));
+                    let _ = std::fs::remove_file(old);
                 }
-                std::fs::rename(folder.join("addon.part"), folder.join(&asset.name)).or_say(DISK)?;
+                let file = folder.join(&asset.name);
+                std::fs::rename(folder.join("download.part"), &file).or_say(DISK)?;
                 std::fs::create_dir_all(record.parent().unwrap()).or_say(DISK)?;
-                std::fs::write(record, asset.stamp()).or_say(DISK)
+                std::fs::write(record, asset.stamp()).or_say(DISK)?;
+                Ok(file)
             }
-            Ok(_) => Ok(()),
-            Err(_) if have_file.is_some() => Ok(()),
-            Err(error) => Err(error),
+            Ok(_) => have_file.or_say(DOWNLOAD),
+            Err(error) => have_file.ok_or(error),
         }
+    }
+
+    async fn newest_asset(&self, release: &Release) -> Result<Asset> {
+        let pattern = regex::Regex::new(&format!("^(?:{})$", release.file)).or_say(BROKEN)?;
+        let latest = self.newest(&release.repo).await?;
+        latest.assets.into_iter().find(|a| pattern.is_match(&a.name) && !a.name.contains(['/', '\\'])).or_say(DOWNLOAD)
     }
 
     /// Create the shared game. Answers with the zip the lobby server wants.
@@ -191,8 +198,65 @@ impl Archipelago {
         Ok(folder)
     }
 
-    /// Start a player's own game, already connected.
-    pub async fn play(&self, game: &Game, connection: &Connection, code: &str) -> Result<Child> {
+    /// Install or update BizHawk, which plays the console games. Answers with how to start it.
+    async fn emulator(&self) -> Result<serde_json::Value> {
+        let release = Release {
+            repo: "TASEmulators/BizHawk".into(),
+            file: if cfg!(windows) { r"BizHawk-.*win-x64\.zip" } else { r"BizHawk-.*linux-x64\.tar\.gz" }.into(),
+        };
+        let folder = self.data.join("bizhawk");
+        let (program, stamp) = (folder.join("EmuHawk.exe"), folder.join("frapelago.txt"));
+        let have = std::fs::read_to_string(&stamp).ok().filter(|_| program.is_file());
+        match self.newest_asset(&release).await {
+            Ok(asset) if have.as_ref() != Some(&asset.stamp()) => {
+                // Unpacked over the old one, because players' saves are in there too. Not while it's open, though.
+                let open = have.is_some() && std::fs::OpenOptions::new().append(true).open(&program).is_err();
+                if !open {
+                    let bytes = download(&asset.browser_download_url).await?;
+                    let to = folder.clone();
+                    tokio::task::spawn_blocking(move || {
+                        std::fs::create_dir_all(&to)?;
+                        if asset.name.ends_with(".zip") {
+                            zip::ZipArchive::new(std::io::Cursor::new(bytes))?.extract(&to)?;
+                        } else {
+                            tar::Archive::new(flate2::read::GzDecoder::new(&bytes[..])).unpack(&to)?;
+                        }
+                        std::fs::write(stamp, asset.stamp()).map_err(zip::result::ZipError::from)
+                    }).await.or_say(DISK)?.or_say(DISK)?;
+                }
+            }
+            Err(error) if have.is_none() => return Err(error),
+            _ => {}
+        }
+        let config = self.data.join("bizhawk.ini"); // the player's own settings from here on
+        if !config.exists() {
+            let quiet = json!({ "FirstBoot": false, "UpdateAutoCheckEnabled": false, "SkipOutdatedOsCheck": true });
+            std::fs::write(&config, quiet.to_string()).or_say(DISK)?;
+        }
+        let config = format!("--config={}", config.display());
+        if cfg!(windows) {
+            return Ok(json!({ "command": [program, config], "folder": folder, "env": {} }));
+        }
+        let mono = self.data.join("runtime/mono");
+        let list = |parts: &[PathBuf]| parts.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(":");
+        Ok(json!({ "command": [mono.join("bin/mono"), program, config], "folder": folder, "env": {
+            "LD_LIBRARY_PATH": list(&[folder.join("dll"), folder.clone(), mono.join("lib")]),
+            "MONO_PATH": list(&[mono.join("lib/mono/4.5"), mono.join("lib/mono/4.5/Facades")]),
+            "MONO_CFG_DIR": mono.join("etc"),
+            "MONO_CRASH_NOFILE": "1",
+            "MONO_WINFORMS_XIM_STYLE": "disabled",
+        } }))
+    }
+
+    /// Write one of our scripts beside Archipelago's code, so it can import it, and get ready to run it.
+    fn hook(&self, name: &str) -> Result<Command> {
+        let script = format!("frapelago_{name}.py");
+        std::fs::write(self.home.join(&script), games::hook(name).or_say(BROKEN)?).or_say(DISK)?;
+        Ok(self.command(&script))
+    }
+
+    /// Start a player's own game, already connected. Console games need the player's patch.
+    pub async fn play(&self, game: &Game, connection: &Connection, patch: Option<Patch>, code: &str) -> Result<Child> {
         self.install_addon(game).await?;
         let mut command = match &game.play {
             Play::Component(name) => {
@@ -205,10 +269,21 @@ impl Archipelago {
                     Some(files) => self.folder(game, files, code).await?,
                     None => self.data.clone(),
                 };
-                let script = format!("frapelago_{name}.py"); // beside Archipelago's code, so it can import it
-                std::fs::write(self.home.join(&script), games::hook(name).or_say(BROKEN)?).or_say(DISK)?;
-                let mut command = self.command(&script);
+                let mut command = self.hook(name)?;
                 command.arg(folder).arg(login(connection));
+                command
+            }
+            Play::Console(console) => {
+                let patch = patch.or_say(BROKEN)?;
+                let emulator = self.emulator().await?;
+                let rom = self.newest_file(&console.rom, &self.data.join("files").join(&game.id), &format!("roms/{}", game.id)).await?;
+                // BizHawk names saves after the file, so every shared game gets its own name.
+                let folder = self.data.join("play").join(code);
+                std::fs::create_dir_all(&folder).or_say(DISK)?;
+                let file = folder.join(format!("{} {code}{}", game.id, patch.suffix));
+                std::fs::write(&file, patch.bytes).or_say(DISK)?;
+                let mut command = self.hook("bizhawk")?;
+                command.arg(file).arg(login(connection)).arg(rom).arg(&console.setting).arg(emulator.to_string());
                 command
             }
         };
