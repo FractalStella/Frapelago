@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Put a private Python and Archipelago into app/runtime, so players never install either. Needs uv and git.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$(sed -n 's/^ARG ARCHIPELAGO=//p' ../server/Dockerfile)  # the server must be able to run what we create
+rm -rf runtime/python runtime/archipelago runtime/.uv
+UV_PYTHON_INSTALL_DIR="$PWD/runtime/.uv" uv python install --no-bin 3.12
+mv "$(find runtime/.uv -maxdepth 1 -name 'cpython-3.12.*' -type d | head -1)" runtime/python
+rm -rf runtime/.uv
+python=runtime/python/bin/python3; [ -f runtime/python/python.exe ] && python=runtime/python/python.exe
+git clone -q --depth 1 --branch "$version" https://github.com/ArchipelagoMW/Archipelago runtime/archipelago
+rm -rf runtime/archipelago/{.git,.github,test,WebHostLib}
+# Some games and older add-ons still import pkg_resources, which newer setuptools dropped.
+uv pip install --python "$python" --break-system-packages --link-mode copy -r runtime/archipelago/requirements.txt 'setuptools<81' requests
+find runtime -name __pycache__ -type d -prune -exec rm -rf {} +
+echo "$version-$(git rev-parse --short HEAD)" > runtime/archipelago/frapelago-version
+du -sh runtime

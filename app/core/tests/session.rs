@@ -1,0 +1,68 @@
+//! Two players go from nothing to a running game, against a real lobby server and a real Archipelago.
+//! Needs FRAPELAGO_RUNTIME (see tools/bundle.sh) and FRAPELAGO_SERVER.
+
+use frapelago_core::{archipelago::Archipelago, games, lobby::{Player, Server}, store::Store};
+use serde_json::json;
+
+#[tokio::test]
+async fn from_nothing_to_playing() {
+    let (Ok(runtime), Ok(server)) = (std::env::var("FRAPELAGO_RUNTIME"), std::env::var("FRAPELAGO_SERVER")) else {
+        eprintln!("skipped: FRAPELAGO_RUNTIME and FRAPELAGO_SERVER are not set");
+        return;
+    };
+    let data = tempfile::tempdir().unwrap();
+    let ap = Archipelago::new(runtime.as_ref(), data.path());
+    let store = Store::new(data.path());
+    let server = Server::new(&server);
+    let game = games::find("APQuest").unwrap();
+
+    let host = server.create("Host One").await.unwrap();
+    store.add("Host One", &host).unwrap();
+    let friend = server.join(&server.invite(&host.code), "Żaba").await.unwrap();
+    assert_eq!(server.join(&host.code, "host one").await.unwrap_err().0, "Someone in this lobby already has that name.");
+    server.choose(&friend, &game.game, &json!({}), true).await.unwrap();
+    let lobby = server.choose(&host, &game.game, &json!({ "hard_mode": "true" }), true).await.unwrap();
+    assert_eq!(lobby.players.len(), 2);
+    assert!(server.connect(&friend).await.is_err());
+
+    ap.install_addon(&game).await.unwrap();
+    let made = ap.create_game(&lobby.players).await.unwrap();
+    server.start(&store.seat(&host.code).unwrap(), made).await.unwrap();
+
+    let connection = server.connect(&friend).await.unwrap();
+    assert_eq!((connection.name.as_str(), connection.game.as_str()), ("Żaba", "APQuest"));
+
+    if std::env::var("FRAPELAGO_TEST_PLAY").is_ok() {
+        // Opens the real game window and waits for the server to see it join.
+        let mut child = ap.play(&game, &connection).await.unwrap();
+        let mut seen = false;
+        for _ in 0..60 {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            let log = std::fs::read_to_string(data.path().join("play.log")).unwrap_or_default();
+            let logs = data.path().join("archipelago/logs");
+            let all: String = log + &std::fs::read_dir(logs).into_iter().flatten().flatten()
+                .map(|f| std::fs::read_to_string(f.path()).unwrap_or_default()).collect::<String>();
+            seen = all.contains("Żaba (Team #1) playing APQuest has joined");
+            if seen || all.contains("Failed to connect") || child.try_wait().unwrap().is_some_and(|s| !s.success()) {
+                break;
+            }
+        }
+        let _ = child.kill().await;
+        assert!(seen, "{}", std::fs::read_to_string(data.path().join("play.log")).unwrap_or_default());
+    }
+}
+
+/// Runs on Windows too, where the server can't.
+#[tokio::test]
+async fn a_game_is_created() {
+    let Ok(runtime) = std::env::var("FRAPELAGO_RUNTIME") else {
+        eprintln!("skipped: FRAPELAGO_RUNTIME is not set");
+        return;
+    };
+    let data = tempfile::tempdir().unwrap();
+    let ap = Archipelago::new(runtime.as_ref(), data.path());
+    let player = |name: &str, host| Player { name: name.into(), game: Some("APQuest".into()), ready: true, host, options: json!({}) };
+    let made = ap.create_game(&[player("Żaba", true), player("Two", false)]).await;
+    let log = std::fs::read(data.path().join("create.log")).unwrap_or_default();
+    assert!(made.is_ok_and(|zip| zip.starts_with(b"PK")), "{}", String::from_utf8_lossy(&log));
+}

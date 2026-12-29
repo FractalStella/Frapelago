@@ -1,0 +1,8 @@
+{
+  "id": "apquest",
+  "game": "APQuest",
+  "title": "APQuest",
+  "about": "A tiny adventure made for Archipelago. Nothing to install.",
+  "stable": true,
+  "play": { "component": "APQuest Client" }
+}

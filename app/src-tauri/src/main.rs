@@ -1,0 +1,155 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+//! The window around `frapelago-core`. Each command here is one thing a player can do.
+
+use std::sync::Mutex;
+
+use frapelago_core::{archipelago::Archipelago, games::{self, Game}, lobby::{clean_code, Lobby, Server}, store::{Saved, Store}, Error, Result};
+use serde_json::json;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_deep_link::DeepLinkExt;
+
+struct App {
+    server: Server,
+    store: Store,
+    archipelago: Archipelago,
+    /// Creating a game and starting one both touch the same files, so they take turns.
+    busy: tokio::sync::Mutex<()>,
+    invite: Mutex<Option<String>>,
+}
+
+#[tauri::command]
+fn saved(app: State<App>) -> Saved {
+    app.store.load()
+}
+
+#[tauri::command]
+fn all_games() -> Vec<Game> {
+    games::all()
+}
+
+/// The invite that opened the app, once.
+#[tauri::command]
+fn opened_with(app: State<App>) -> Option<String> {
+    app.invite.lock().unwrap().take()
+}
+
+#[tauri::command]
+fn invite_link(app: State<App>, code: String) -> String {
+    app.server.invite(&code)
+}
+
+#[tauri::command]
+async fn new_game(app: State<'_, App>, name: String) -> Result<String> {
+    let seat = app.server.create(&name).await?;
+    app.store.add(&name, &seat)?;
+    Ok(seat.code)
+}
+
+#[tauri::command]
+async fn join(app: State<'_, App>, invite: String, name: String) -> Result<String> {
+    let code = clean_code(&invite)?;
+    if app.store.seat(&code).is_ok() {
+        return Ok(code); // already in: clicking the invite again just goes back there
+    }
+    let seat = app.server.join(&code, &name).await?;
+    app.store.add(&name, &seat)?;
+    Ok(seat.code)
+}
+
+#[tauri::command]
+async fn lobby(app: State<'_, App>, code: String) -> Result<Lobby> {
+    app.server.show(&app.store.seat(&code)?).await
+}
+
+#[tauri::command]
+async fn choose(app: State<'_, App>, code: String, game: String, ready: bool) -> Result<Lobby> {
+    app.server.choose(&app.store.seat(&code)?, &games::find(&game)?.game, &json!({}), ready).await
+}
+
+#[tauri::command]
+async fn leave(app: State<'_, App>, code: String) -> Result<()> {
+    let seat = app.store.seat(&code)?;
+    if app.server.show(&seat).await.is_ok_and(|l| l.state == "open") {
+        app.server.leave(&seat).await?;
+    }
+    app.store.remove(&code)
+}
+
+#[tauri::command]
+async fn start(app: State<'_, App>, code: String) -> Result<()> {
+    let _turn = app.busy.lock().await;
+    let seat = app.store.seat(&code)?;
+    let lobby = app.server.show(&seat).await?;
+    if let Some(waiting) = lobby.players.iter().find(|p| !p.ready) {
+        return Err(Error(format!("{} isn't ready yet.", waiting.name)));
+    }
+    for player in &lobby.players {
+        app.archipelago.install_addon(&games::find(player.game.as_deref().unwrap_or(""))?).await?;
+    }
+    let made = app.archipelago.create_game(&lobby.players).await?;
+    app.server.start(&seat, made).await
+}
+
+#[tauri::command]
+async fn play(app: State<'_, App>, code: String) -> Result<()> {
+    let _turn = app.busy.lock().await;
+    let connection = app.server.connect(&app.store.seat(&code)?).await?;
+    app.archipelago.play(&games::find(&connection.game)?, &connection).await.map(drop)
+}
+
+fn open_invite(handle: &AppHandle, link: String) {
+    *handle.state::<App>().invite.lock().unwrap() = Some(link);
+    if let Some(window) = handle.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+    let _ = handle.emit("invite", ());
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|handle, _, _| {
+            if let Some(window) = handle.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_deep_link::init())
+        .setup(|app| {
+            let data = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data)?;
+            let runtime = match std::env::var_os("FRAPELAGO_RUNTIME") {
+                Some(path) => path.into(),
+                None => app.path().resource_dir()?.join("runtime"),
+            };
+            let server = std::env::var("FRAPELAGO_SERVER").ok()
+                .or(option_env!("FRAPELAGO_SERVER").filter(|s| !s.is_empty()).map(Into::into))
+                .unwrap_or_else(|| "http://localhost:8788".into());
+            app.manage(App {
+                server: Server::new(&server),
+                store: Store::new(&data),
+                archipelago: Archipelago::new(&runtime, &data),
+                busy: Default::default(),
+                invite: Default::default(),
+            });
+            #[cfg(target_os = "linux")]
+            let _ = app.deep_link().register_all(); // an AppImage isn't installed, so it registers itself
+            if let Ok(Some(links)) = app.deep_link().get_current() {
+                if let Some(link) = links.first() {
+                    open_invite(app.handle(), link.to_string());
+                }
+            }
+            let handle = app.handle().clone();
+            app.deep_link().on_open_url(move |event| {
+                if let Some(link) = event.urls().first() {
+                    open_invite(&handle, link.to_string());
+                }
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, leave, start, play
+        ])
+        .run(tauri::generate_context!())
+        .expect("the window could not be opened");
+}

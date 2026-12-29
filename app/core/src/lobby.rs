@@ -1,0 +1,129 @@
+//! Client for the lobby server. The API is described in `server/README.md`.
+
+use std::time::Duration;
+
+use reqwest::{Client, Method, RequestBuilder};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde_json::{json, Value};
+
+use crate::{Error, OrSay, Result};
+
+const OFFLINE: &str = "Can't reach the Frapelago server. Check your internet connection and try again.";
+
+/// One player's seat in one lobby. The token is what proves it's them.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Seat {
+    pub code: String,
+    pub token: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Lobby {
+    pub code: String,
+    pub state: String,
+    pub you: String,
+    pub players: Vec<Player>,
+    pub has_patch: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Player {
+    pub name: String,
+    pub game: Option<String>,
+    pub ready: bool,
+    pub host: bool,
+    /// Only the host is told these.
+    #[serde(default)]
+    pub options: Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Connection {
+    pub address: String,
+    pub name: String,
+    pub game: String,
+}
+
+#[derive(Clone)]
+pub struct Server {
+    base: String,
+    http: Client,
+}
+
+impl Server {
+    pub fn new(base: &str) -> Self {
+        let http = Client::builder().timeout(Duration::from_secs(60)).build().expect("TLS is built in");
+        Self { base: base.trim_end_matches('/').into(), http }
+    }
+
+    pub fn invite(&self, code: &str) -> String {
+        format!("{}/j/{code}", self.base)
+    }
+
+    fn call(&self, method: Method, seat: &Seat, path: &str) -> RequestBuilder {
+        self.http.request(method, format!("{}/api/lobbies/{}{path}", self.base, seat.code)).bearer_auth(&seat.token)
+    }
+
+    pub async fn create(&self, name: &str) -> Result<Seat> {
+        read(self.http.post(format!("{}/api/lobbies", self.base)).json(&json!({ "name": name }))).await
+    }
+
+    pub async fn join(&self, code: &str, name: &str) -> Result<Seat> {
+        let code = clean_code(code)?;
+        read(self.http.post(format!("{}/api/lobbies/{code}/join", self.base)).json(&json!({ "name": name }))).await
+    }
+
+    pub async fn show(&self, seat: &Seat) -> Result<Lobby> {
+        read(self.call(Method::GET, seat, "")).await
+    }
+
+    pub async fn choose(&self, seat: &Seat, game: &str, options: &Value, ready: bool) -> Result<Lobby> {
+        read(self.call(Method::PUT, seat, "/me").json(&json!({ "game": game, "options": options, "ready": ready }))).await
+    }
+
+    pub async fn leave(&self, seat: &Seat) -> Result<()> {
+        read::<Value>(self.call(Method::DELETE, seat, "/me")).await.map(drop)
+    }
+
+    pub async fn start(&self, seat: &Seat, game: Vec<u8>) -> Result<()> {
+        read::<Value>(self.call(Method::POST, seat, "/start").timeout(Duration::from_secs(600)).body(game)).await.map(drop)
+    }
+
+    pub async fn connect(&self, seat: &Seat) -> Result<Connection> {
+        read(self.call(Method::GET, seat, "/connect")).await
+    }
+}
+
+/// Accepts a code, an invite link or a frapelago:// link, however it was pasted.
+pub fn clean_code(text: &str) -> Result<String> {
+    let code = text.trim().trim_end_matches('/').rsplit('/').next().unwrap_or("").to_uppercase();
+    if code.is_empty() || !code.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(Error("That invite doesn't look right. Paste the whole link your friend sent.".into()));
+    }
+    Ok(code)
+}
+
+async fn read<T: DeserializeOwned>(request: RequestBuilder) -> Result<T> {
+    let response = request.send().await.or_say(OFFLINE)?;
+    let ok = response.status().is_success();
+    let body: Value = response.json().await.or_say(OFFLINE)?;
+    if !ok {
+        return Err(Error(body["error"].as_str().unwrap_or("Something went wrong on the server.").into()));
+    }
+    serde_json::from_value(body).or_say("Frapelago is out of date. Please get the newest version.")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean_code;
+
+    #[test]
+    fn invites_are_read_however_they_are_pasted() {
+        for text in ["abcd2345", " ABCD2345\n", "https://x.y/j/ABCD2345", "frapelago://join/ABCD2345/"] {
+            assert_eq!(clean_code(text).unwrap(), "ABCD2345");
+        }
+        for text in ["", "hello there", "https://x.y/j/AB?CD"] {
+            assert!(clean_code(text).is_err());
+        }
+    }
+}

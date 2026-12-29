@@ -1,0 +1,21 @@
+# Frapelago app
+
+- `core/`: everything that isn't a window. Lobby client, creating the shared game, add-ons, starting games.
+- `src-tauri/`: the window. Each command in `main.rs` is one thing a player can do.
+- `ui/`: the screens, plain HTML, CSS and JavaScript with no build step.
+- `games/`: one file per supported game, listed in `core/src/games.rs`.
+- `runtime/`: a private Python and Archipelago, made by `tools/bundle.sh` and shipped in the installer.
+
+## Running it
+
+```
+tools/bundle.sh                                                   # once
+FRAPELAGO_RUNTIME=$PWD/runtime cargo run -p frapelago --features custom-protocol
+```
+
+It talks to `http://localhost:8788` (see `../server`) unless `FRAPELAGO_SERVER` says otherwise, when running or building.
+
+## Tests
+
+`cargo test -p frapelago-core`. With `FRAPELAGO_RUNTIME` and `FRAPELAGO_SERVER` set, two players go from nothing to a
+created game. With `FRAPELAGO_TEST_PLAY=1` too, the real APQuest window opens and has to join.

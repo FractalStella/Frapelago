@@ -3,3 +3,7 @@ __pycache__/
 .env
 deploy.env
 /server/data/
+/app/target/
+/app/runtime/*
+!/app/runtime/.gitkeep
+/app/src-tauri/gen/
