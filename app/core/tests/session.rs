@@ -94,7 +94,9 @@ async fn settings_and_checks() {
     let data = tempfile::tempdir().unwrap();
     let ap = Archipelago::new(runtime.as_ref(), data.path());
     let game = games::find("APQuest").unwrap();
-    let settings = ap.settings(&game).await.unwrap();
+    let settings = ap.settings(&game).await;
+    let log = std::fs::read(data.path().join("wizard.log")).unwrap_or_default();
+    let settings = settings.unwrap_or_else(|error| panic!("{error}: {}", String::from_utf8_lossy(&log)));
     assert_eq!(settings["pages"][0]["questions"][0]["name"], "hard_mode");
     assert_eq!(settings["presets"][1]["title"], "The True Way To Play");
     assert_eq!(ap.checks(&game, &json!({})).await.unwrap(), Some(6));

@@ -25,5 +25,19 @@ async def run_game(game):
         await asyncio.sleep(1)
     os._exit(0)  # the player closed the game, so there is nothing left to connect
 
+connect = context.connect
+
+
+async def connect_to_bizhawk(ctx):
+    # Until BizHawk listens, Linux can hand us a connection to ourselves, and Archipelago stops at its own echo.
+    if not await connect(ctx):
+        return False
+    writer = ctx.streams[1]
+    if writer.get_extra_info("sockname") == writer.get_extra_info("peername"):
+        context.disconnect(ctx)
+        return False
+    return True
+
 context._run_game = run_game
+context.connect = connect_to_bizhawk
 context.launch(patch, "--connect", address, "--nogui")
