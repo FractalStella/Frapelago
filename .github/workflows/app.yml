@@ -41,11 +41,11 @@ jobs:
           VIRTUAL_ENV="$RUNNER_TEMP/server" uv pip install -q -r "$RUNNER_TEMP/req.txt" -r server/requirements.txt
           ARCHIPELAGO_DIR="$RUNNER_TEMP/ap" FRAPELAGO_DATA="$RUNNER_TEMP/data" nohup "$RUNNER_TEMP/server/bin/python" server/app.py > "$RUNNER_TEMP/server.log" 2>&1 &
           curl -sf --retry 20 --retry-all-errors --retry-delay 1 http://localhost:8788/health
-      - name: Test, with the real APQuest window
+      - name: Test, with the real games
         if: runner.os == 'Linux'
         working-directory: app
-        env: { FRAPELAGO_SERVER: "http://localhost:8788", FRAPELAGO_TEST_PLAY: "1", LIBGL_ALWAYS_SOFTWARE: "1" }
-        run: FRAPELAGO_RUNTIME="$PWD/runtime" xvfb-run -a cargo test -p frapelago-core -- --nocapture
+        env: { FRAPELAGO_SERVER: "http://localhost:8788", FRAPELAGO_TEST_PLAY: "1", SDL_AUDIODRIVER: dummy, LIBGL_ALWAYS_SOFTWARE: "1" }
+        run: FRAPELAGO_RUNTIME="$PWD/runtime" xvfb-run -a cargo test -p frapelago-core -- --nocapture --test-threads 1
       - name: Test creating a game
         if: runner.os == 'Windows'
         working-directory: app

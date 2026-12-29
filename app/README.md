@@ -4,6 +4,7 @@
 - `src-tauri/`: the window. Each command in `main.rs` is one thing a player can do.
 - `ui/`: the screens, plain HTML, CSS and JavaScript with no build step.
 - `games/`: one file per supported game, listed in `core/src/games.rs`.
+- `hooks/`: scripts that open games whose own launcher would ask the player questions.
 - `runtime/`: a private Python and Archipelago, made by `tools/bundle.sh` and shipped in the installer.
 
 ## Running it

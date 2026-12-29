@@ -8,24 +8,29 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::process::{Child, Command};
 
-use crate::games::{Game, Release};
+use crate::games::{self, Files, Game, Play};
 use crate::lobby::{Connection, Player};
 use crate::{Error, OrSay, Result};
 
 const BROKEN: &str = "Frapelago is missing some of its files. Please install it again.";
 const DISK: &str = "Couldn't write to your disk. Is it full?";
-const DOWNLOAD: &str = "Couldn't download the game's add-on. Check your internet connection and try again.";
+const DOWNLOAD: &str = "Couldn't download what this game needs. Check your internet connection and try again.";
 
 pub struct Archipelago {
-    python: PathBuf,
+    /// `runtime.tar.gz` and `runtime.version`, made by `app/tools/bundle.sh`. Packed up because installers choke on
+    /// the thousands of files inside.
     shipped: PathBuf,
     data: PathBuf,
-    /// Our own writable copy: Archipelago keeps its settings and add-ons next to its code.
+    python: PathBuf,
+    /// Unpacked somewhere writable: Archipelago keeps its settings and add-ons next to its code.
     home: PathBuf,
+    github: String,
 }
 
 #[derive(Deserialize)]
 struct LatestRelease {
+    tag_name: String,
+    zipball_url: String,
     assets: Vec<Asset>,
 }
 
@@ -37,14 +42,14 @@ struct Asset {
 }
 
 impl Archipelago {
-    /// `runtime` holds `python` and `archipelago`, made by `app/tools/bundle.sh`.
-    pub fn new(runtime: &Path, data: &Path) -> Self {
+    pub fn new(shipped: &Path, data: &Path) -> Self {
         let python = if cfg!(windows) { "python/python.exe" } else { "python/bin/python3" };
         Self {
-            python: runtime.join(python),
-            shipped: runtime.join("archipelago"),
+            shipped: shipped.into(),
             data: data.into(),
-            home: data.join("archipelago"),
+            python: data.join("runtime").join(python),
+            home: data.join("runtime/archipelago"),
+            github: std::env::var("FRAPELAGO_GITHUB").unwrap_or_else(|_| "https://api.github.com".into()),
         }
     }
 
@@ -58,27 +63,29 @@ impl Archipelago {
         command
     }
 
-    /// Put our writable copy in place, again after each Frapelago update. Add-ons and settings stay.
+    /// Unpack Python and Archipelago, again after each Frapelago update. Add-ons and settings stay.
     pub async fn prepare(&self) -> Result<()> {
-        let stamp = std::fs::read_to_string(self.shipped.join("frapelago-version")).or_say(BROKEN)?;
-        if std::fs::read_to_string(self.home.join("frapelago-version")).is_ok_and(|have| have == stamp) {
+        let version = std::fs::read_to_string(self.shipped.join("runtime.version")).or_say(BROKEN)?;
+        let to = self.data.join("runtime");
+        let stamp = to.join("version");
+        if std::fs::read_to_string(&stamp).is_ok_and(|have| have == version) {
             return Ok(());
         }
-        let (from, to) = (self.shipped.clone(), self.home.clone());
+        let archive = std::fs::File::open(self.shipped.join("runtime.tar.gz")).or_say(BROKEN)?;
         tokio::task::spawn_blocking(move || {
-            for folder in ["worlds", "data"] {
-                match std::fs::remove_dir_all(to.join(folder)) {
+            let _ = std::fs::remove_file(&stamp);
+            for old in ["python", "archipelago/worlds", "archipelago/data"] {
+                match std::fs::remove_dir_all(to.join(old)) {
                     Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
                     _ => {}
                 }
             }
-            let _ = std::fs::remove_file(to.join("frapelago-version"));
-            copy_all(&from, &to)?;
-            std::fs::write(to.join("frapelago-version"), stamp) // last, so a half copy is done over
+            tar::Archive::new(flate2::read::GzDecoder::new(std::io::BufReader::new(archive))).unpack(&to)?;
+            std::fs::write(stamp, version) // last, so a half unpacked one is done over
         })
         .await
         .or_say(DISK)?
-        .or_say(DISK)
+        .or_say("Couldn't unpack Frapelago's files. Close any game it opened, check your disk isn't full, and try again.")
     }
 
     /// Install or update the newest add-on for a game. Offline, an add-on we already have is good enough.
@@ -90,7 +97,11 @@ impl Archipelago {
         let record = self.data.join("addons").join(format!("{}.txt", game.id));
         let have = std::fs::read_to_string(&record).unwrap_or_default();
         let have_file = have.lines().next().filter(|f| !f.is_empty() && folder.join(f).is_file());
-        match newest(release).await {
+        let pattern = regex::Regex::new(&format!("^(?:{})$", release.file)).or_say(BROKEN)?;
+        let latest = self.newest(&release.repo).await.and_then(|latest| {
+            latest.assets.into_iter().find(|a| pattern.is_match(&a.name) && !a.name.contains(['/', '\\'])).or_say(DOWNLOAD)
+        });
+        match latest {
             Ok(asset) if have_file.is_none() || have != asset.stamp() => {
                 let bytes = download(&asset.browser_download_url).await?;
                 std::fs::write(folder.join("addon.part"), bytes).or_say(DISK)?;
@@ -143,18 +154,71 @@ impl Archipelago {
         Ok(bytes)
     }
 
+    async fn newest(&self, repo: &str) -> Result<LatestRelease> {
+        let url = format!("{}/repos/{repo}/releases/latest", self.github);
+        serde_json::from_slice(&download(&url).await?).or_say(DOWNLOAD)
+    }
+
+    /// The folder this game is played from. Every shared game gets its own, so saves never mix and an update can't
+    /// change a game halfway through.
+    async fn folder(&self, game: &Game, files: &Files, code: &str) -> Result<PathBuf> {
+        let folder = self.data.join("play").join(code).join(&game.id);
+        if folder.exists() {
+            return Ok(folder);
+        }
+        let store = self.data.join("files").join(&game.id);
+        let latest = self.newest(&files.repo).await;
+        let have = std::fs::read_to_string(store.join("version")).ok();
+        match latest {
+            Ok(latest) if have.as_ref() != Some(&latest.tag_name) => {
+                let bytes = download(&latest.zipball_url).await?;
+                let (to, keep) = (store.clone(), files.keep.clone());
+                tokio::task::spawn_blocking(move || {
+                    let _ = std::fs::remove_dir_all(&to);
+                    unzip(&bytes, &keep, &to)?;
+                    std::fs::write(to.join("version"), latest.tag_name).map_err(zip::result::ZipError::from)
+                }).await.or_say(DISK)?.or_say(DISK)?;
+            }
+            Err(error) if have.is_none() => return Err(error),
+            _ => {}
+        }
+        let (part, done) = (folder.with_extension("part"), folder.clone());
+        tokio::task::spawn_blocking(move || {
+            let _ = std::fs::remove_dir_all(&part);
+            copy_all(&store, &part)?;
+            std::fs::rename(&part, done)
+        }).await.or_say(DISK)?.or_say(DISK)?;
+        Ok(folder)
+    }
+
     /// Start a player's own game, already connected.
-    pub async fn play(&self, game: &Game, connection: &Connection) -> Result<Child> {
+    pub async fn play(&self, game: &Game, connection: &Connection, code: &str) -> Result<Child> {
         self.install_addon(game).await?;
+        let mut command = match &game.play {
+            Play::Component(name) => {
+                let mut command = self.command("Launcher.py");
+                command.arg(name).arg("--").arg(format!("archipelago://{}", login(connection)));
+                command
+            }
+            Play::Hook(name) => {
+                let folder = match &game.files {
+                    Some(files) => self.folder(game, files, code).await?,
+                    None => self.data.clone(),
+                };
+                let script = format!("frapelago_{name}.py"); // beside Archipelago's code, so it can import it
+                std::fs::write(self.home.join(&script), games::hook(name).or_say(BROKEN)?).or_say(DISK)?;
+                let mut command = self.command(&script);
+                command.arg(folder).arg(login(connection));
+                command
+            }
+        };
         let log = std::fs::File::create(self.data.join("play.log")).or_say(DISK)?;
-        self.command("Launcher.py")
-            .arg(&game.play.component)
-            .arg("--")
-            .arg(link(connection))
-            .stdout(log.try_clone().or_say(DISK)?)
-            .stderr(log)
-            .spawn()
-            .or_say(BROKEN)
+        command.stdout(log.try_clone().or_say(DISK)?).stderr(log).spawn().or_say(BROKEN)
+    }
+
+    /// Forget the files of a shared game the player left.
+    pub fn forget(&self, code: &str) {
+        let _ = std::fs::remove_dir_all(self.data.join("play").join(code));
     }
 }
 
@@ -164,27 +228,41 @@ impl Asset {
     }
 }
 
-fn link(connection: &Connection) -> String {
+/// How Archipelago's programs are told who to connect as.
+fn login(connection: &Connection) -> String {
     let name: String = connection.name.bytes()
         .map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") })
         .collect();
     // "None" is how Archipelago's own links say there is no password. Its clients refuse a name on its own.
-    format!("archipelago://{name}:None@{}", connection.address)
-}
-
-async fn newest(release: &Release) -> Result<Asset> {
-    let url = format!("https://api.github.com/repos/{}/releases/latest", release.repo);
-    let latest: LatestRelease = serde_json::from_slice(&download(&url).await?).or_say(DOWNLOAD)?;
-    let pattern = regex::Regex::new(&format!("^(?:{})$", release.file)).or_say(BROKEN)?;
-    latest.assets.into_iter()
-        .find(|a| pattern.is_match(&a.name) && !a.name.contains(['/', '\\']))
-        .or_say(DOWNLOAD)
+    format!("{name}:None@{}", connection.address)
 }
 
 async fn download(url: &str) -> Result<Vec<u8>> {
     let http = reqwest::Client::builder().user_agent("Frapelago").connect_timeout(Duration::from_secs(20)).build().or_say(DOWNLOAD)?;
     let response = http.get(url).send().await.and_then(|r| r.error_for_status()).or_say(DOWNLOAD)?;
     Ok(response.bytes().await.or_say(DOWNLOAD)?.to_vec())
+}
+
+/// Unpack one folder of a GitHub source zip, whose files all sit inside one more folder.
+fn unzip(bytes: &[u8], keep: &str, to: &Path) -> zip::result::ZipResult<()> {
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
+    for i in 0..archive.len() {
+        let mut file = archive.by_index(i)?;
+        let Some(path) = file.enclosed_name() else { continue };
+        let inside: PathBuf = path.components().skip(1).collect();
+        if file.is_dir() || !inside.starts_with(keep) {
+            continue;
+        }
+        let target = to.join(inside);
+        std::fs::create_dir_all(target.parent().unwrap())?;
+        std::io::copy(&mut file, &mut std::fs::File::create(&target)?)?;
+        #[cfg(unix)]
+        if file.unix_mode().is_some_and(|mode| mode & 0o100 != 0) {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755))?;
+        }
+    }
+    Ok(())
 }
 
 fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {

@@ -72,6 +72,7 @@ async fn leave(app: State<'_, App>, code: String) -> Result<()> {
     if app.server.show(&seat).await.is_ok_and(|l| l.state == "open") {
         app.server.leave(&seat).await?;
     }
+    app.archipelago.forget(&code);
     app.store.remove(&code)
 }
 
@@ -94,7 +95,7 @@ async fn start(app: State<'_, App>, code: String) -> Result<()> {
 async fn play(app: State<'_, App>, code: String) -> Result<()> {
     let _turn = app.busy.lock().await;
     let connection = app.server.connect(&app.store.seat(&code)?).await?;
-    app.archipelago.play(&games::find(&connection.game)?, &connection).await.map(drop)
+    app.archipelago.play(&games::find(&connection.game)?, &connection, &code).await.map(drop)
 }
 
 fn open_invite(handle: &AppHandle, link: String) {
@@ -120,7 +121,7 @@ fn main() {
             std::fs::create_dir_all(&data)?;
             let runtime = match std::env::var_os("FRAPELAGO_RUNTIME") {
                 Some(path) => path.into(),
-                None => app.path().resource_dir()?.join("runtime"),
+                None => app.path().resource_dir()?,
             };
             let server = std::env::var("FRAPELAGO_SERVER").ok()
                 .or(option_env!("FRAPELAGO_SERVER").filter(|s| !s.is_empty()).map(Into::into))

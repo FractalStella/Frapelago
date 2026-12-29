@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{OrSay, Result};
 
-const FILES: &[&str] = &[include_str!("../../games/apquest.json")];
+const FILES: &[&str] = &[include_str!("../../games/apquest.json"), include_str!("../../games/cave_story.json")];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,6 +19,9 @@ pub struct Game {
     /// The community add-on, for games that don't come with Archipelago.
     #[serde(default)]
     pub addon: Option<Release>,
+    /// The game itself, for free games that may be passed on.
+    #[serde(default)]
+    pub files: Option<Files>,
     pub play: Play,
 }
 
@@ -31,11 +34,29 @@ pub struct Release {
     pub file: String,
 }
 
+/// One folder out of a GitHub project's newest release.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Play {
+pub struct Files {
+    pub repo: String,
+    pub keep: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Play {
     /// The Archipelago launcher entry that starts this game and accepts a connection link.
-    pub component: String,
+    Component(String),
+    /// A script in `app/hooks`, for games whose own launcher asks questions we can answer. It is given the folder
+    /// with the game's files, and the address to connect to.
+    Hook(String),
+}
+
+pub fn hook(name: &str) -> Option<&'static str> {
+    match name {
+        "cave_story" => Some(include_str!("../../hooks/cave_story.py")),
+        _ => None,
+    }
 }
 
 pub fn all() -> Vec<Game> {
@@ -54,6 +75,9 @@ mod tests {
         for game in &games {
             if let Some(addon) = &game.addon {
                 regex::Regex::new(&addon.file).unwrap();
+            }
+            if let super::Play::Hook(name) = &game.play {
+                assert!(super::hook(name).is_some(), "{name}");
             }
             assert_eq!(games.iter().filter(|g| g.id == game.id || g.game == game.game).count(), 1, "{}", game.id);
         }
