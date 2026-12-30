@@ -9,6 +9,7 @@ import collections
 import concurrent.futures
 import glob
 import gzip
+import io
 import json
 import os
 import re
@@ -19,6 +20,7 @@ import tempfile
 import time
 import urllib.parse
 import urllib.request
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORDS = ("BepInEx", "MelonLoader", "UE4SS", "Harmony", "tModLoader", "SMAPI", "Forge", "NeoForge", "Fabric", "Thunderstore", "r2modman",
@@ -49,6 +51,20 @@ def repo(url):
     return f"{m[1]}/{m[2].removesuffix('.git')}" if m else None
 
 
+def releases_of(url):
+    """A project's releases, in GitHub's words, wherever it is hosted."""
+    if repo(url):
+        return repo(url), json.loads(get(f"https://api.github.com/repos/{repo(url)}/releases?per_page=30", api=True))
+    m = re.match(r"https://gitlab\.com/([^/]+/[^/]+)", url)
+    if m:
+        found = json.loads(get(f"https://gitlab.com/api/v4/projects/{urllib.parse.quote(m[1], safe='')}/releases"))
+        return url, [{"tag_name": r["tag_name"], "prerelease": False, "published_at": r["released_at"], "assets": [
+            {"name": a["name"], "size": 0, "browser_download_url": a["direct_asset_url"]} for a in r["assets"]["links"]]} for r in found]
+    m = re.match(r"(https://[^/]+(?:/git)?)/([\w.-]+/[\w.-]+)/releases", url)  # Codeberg and the like
+    base = f"{m[1]}/api/v1/repos/{m[2]}"
+    return base, json.loads(get(f"{base}/releases?limit=30"))
+
+
 def guide(url):
     """The text of a guide on GitHub."""
     m = re.match(r"https?://(?:www\.)?github\.com/([^/]+/[^/]+)/(?:blob|tree)/([^?#]+)", url or "")
@@ -71,29 +87,57 @@ def fetch(work, part):
         folder = f"{work}/{number:03}"
         os.makedirs(folder)
         told = {**game, "repos": {}, "addons": {}, "fetch_errors": []}
-        for link in dict.fromkeys(filter(None, (repo(game.get("download")), repo(game.get("guide"))))):
-            if game.get("core") or link.lower() == "archipelagomw/archipelago":
+        def add(link, name, tag, bytes, inside=None):
+            key = plain(name)
+            if key not in told["addons"]:
+                path = f"{folder}/{len(told['addons'])}"
+                os.makedirs(path)
+                open(f"{path}/addon", "wb").write(bytes)
+                told["addons"][key] = {"repo": link, "file": name, "tag": tag, "path": path, **({"inside": inside} if inside else {})}
+
+        def look_inside(link, release, asset):
+            bytes = get(asset["browser_download_url"])
+            with zipfile.ZipFile(io.BytesIO(bytes)) as archive:
+                for name in archive.namelist():
+                    if name.endswith(".apworld"):
+                        add(link, os.path.basename(name), release["tag_name"], archive.read(name), inside=asset["name"])
+
+        direct = game.get("download", "")
+        if direct.endswith(".apworld"):
+            try:
+                add(direct, os.path.basename(direct), "", get(direct.replace("/blob/", "/raw/")))
+            except Exception as error:
+                told["fetch_errors"].append(f"{direct}: {error}")
+        for link in dict.fromkeys(u for u in (game.get("download"), game.get("guide")) if u and (repo(u) or "/releases" in u or "gitlab" in u)):
+            if game.get("core") or (repo(link) or "").lower() == "archipelagomw/archipelago" or repo(link) in told["repos"]:
                 continue
             try:
-                if link not in releases:
-                    releases[link] = json.loads(get(f"https://api.github.com/repos/{link}/releases?per_page=30", api=True))
+                at = repo(link) or link
+                if at not in releases:
+                    releases[at] = releases_of(link)
+                name, found = releases[at]
             except Exception as error:
                 told["fetch_errors"].append(f"{link}: {error}")
                 continue
-            told["repos"][link] = [{"tag": r["tag_name"], "pre": r["prerelease"], "date": r["published_at"][:10],
-                                    "files": [[a["name"], a["size"]] for a in r["assets"]][:40]} for r in releases[link][:6]]
-            for release in sorted(releases[link], key=lambda r: r["prerelease"]):
+            told["repos"][name] = [{"tag": r["tag_name"], "pre": r["prerelease"], "date": (r["published_at"] or "")[:10],
+                                    "files": [[a["name"], a["size"]] for a in r["assets"]][:40]} for r in found[:6]]
+            ordered = sorted(found, key=lambda r: r["prerelease"])
+            for release in ordered:
                 for asset in release["assets"]:
-                    key = plain(asset["name"])
-                    if not asset["name"].endswith(".apworld") or key in told["addons"] or len(told["addons"]) >= 8 or asset["size"] > 150e6:
-                        continue
-                    try:
-                        path = f"{folder}/{len(told['addons'])}"
-                        os.makedirs(path)
-                        open(f"{path}/{asset['name']}", "wb").write(get(asset["browser_download_url"]))
-                        told["addons"][key] = {"repo": link, "file": asset["name"], "tag": release["tag_name"], "path": path}
-                    except Exception as error:
-                        told["fetch_errors"].append(f"{asset['name']}: {error}")
+                    if asset["name"].endswith(".apworld") and plain(asset["name"]) not in told["addons"] and len(told["addons"]) < 25 and asset["size"] < 150e6:
+                        try:
+                            add(name, asset["name"], release["tag_name"], get(asset["browser_download_url"]))
+                        except Exception as error:
+                            told["fetch_errors"].append(f"{asset['name']}: {error}")
+            for release in ordered[:3] if not told["addons"] else []:  # some put it in a zip with everything else
+                for asset in release["assets"]:
+                    if asset["name"].endswith(".zip") and asset["size"] < 300e6:
+                        try:
+                            look_inside(name, release, asset)
+                        except Exception as error:
+                            told["fetch_errors"].append(f"{asset['name']}: {error}")
+                if told["addons"]:
+                    break
         try:
             text = guide(game.get("guide")) or guide(game.get("download"))
             told["words"] = {w: n for w in WORDS if (n := len(re.findall(rf"\b{re.escape(w)}\b", text, re.I)))}
@@ -122,8 +166,9 @@ def inspect(ap, python, addon=None, game=None):
         shutil.copytree(ap, home, copy_function=os.link)
         os.makedirs(f"{home}/custom_worlds", exist_ok=True)
         if addon:
-            name = re.sub(r"[-_ ]+v?\d[\w.-]*$", "", addon["file"].removesuffix(".apworld")) or addon["file"]
-            shutil.copy(glob.glob(glob.escape(addon["path"]) + "/*")[0], f"{home}/custom_worlds/{addon['file']}")
+            # Archipelago only loads an add-on whose file is named after the folder inside it.
+            addon["folder"] = zipfile.ZipFile(f"{addon['path']}/addon").namelist()[0].split("/")[0]
+            shutil.copy(f"{addon['path']}/addon", f"{home}/custom_worlds/{addon['folder']}.apworld")
         code, said = run([python, f"{HERE}/look.py", f"{home}/look.json"] + ([game] if game else []), home, 240)
         if not os.path.exists(f"{home}/look.json"):
             return {"broken": said[-900:]}
@@ -142,10 +187,9 @@ def inspect(ap, python, addon=None, game=None):
             world["seconds"] = round(time.time() - start)
             world["made"] = bool(made) and code == 0
             if made:
-                import zipfile
                 world["output"] = [re.sub(r"AP_\d+", "AP", n) for n in zipfile.ZipFile(made[0]).namelist()][:8]
             if not world["made"]:
-                lines = [line for line in said.splitlines() if line.strip() and "Press enter" not in line]
+                lines = [line for line in said.splitlines() if line.strip() and "Press enter" not in line and "EOFError" not in line]
                 world["why"] = [line[:300] for line in lines if re.match(r"\s*[\w.]*(Error|Exception|Fail\w*)\b", line)][-3:] or lines[-3:]
         return report
 
@@ -155,9 +199,12 @@ def look(work, ap, python):
         told = json.load(open(path))
         try:
             if told.get("core"):
-                told["core_report"] = inspect(ap, python, game=told["game"])
+                told["core_report"] = inspect(ap, python, game=told.get("ap", told["game"]))
             for addon in told["addons"].values():
-                addon["report"] = inspect(ap, python, addon)
+                try:
+                    addon["report"] = inspect(ap, python, addon)
+                except Exception as error:
+                    addon["error"] = repr(error)
                 addon.pop("path")
         except Exception as error:
             told["look_error"] = repr(error)

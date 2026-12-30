@@ -3,7 +3,7 @@ Usage, inside an Archipelago folder: look.py out.json [game]. Without a game it 
 import json
 import re
 import sys
-import traceback
+import unicodedata
 
 out, only = sys.argv[1], (sys.argv[2:] or [None])[0]
 sys.argv = sys.argv[:1]
@@ -24,7 +24,13 @@ from worlds import AutoWorld, Files, LauncherComponents  # noqa: E402
 own = lambda module: "custom_worlds" in (getattr(sys.modules.get(module), "__file__", "") or "")  # noqa: E731
 top = lambda module: ".".join(module.split(".")[:2])  # noqa: E731
 report["failed"] = [str(f) for f in getattr(worlds, "failed_world_loads", [])]
-found = {n: w for n, w in AutoWorld.AutoWorldRegister.world_types.items() if (n == only if only else own(w.__module__))}
+
+
+def plain(name):
+    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower())
+
+
+found = {n: w for n, w in AutoWorld.AutoWorldRegister.world_types.items() if (plain(n) == plain(only) if only else own(w.__module__))}
 modules = {top(w.__module__) for w in found.values()}
 
 
@@ -44,7 +50,7 @@ def fields(group):  # never reads the values themselves, because that opens a wi
 
 for name, world in found.items():
     told = {"game": name, "module": world.__module__, "hidden": world.hidden, "options": len(world.options_dataclass.type_hints),
-            "tutorials": [t.link for t in getattr(world.web, "tutorials", [])]}
+            "tutorials": attempt("tutorials", lambda: [t.link for t in world.web.tutorials])}
     told["settings_key"] = getattr(world, "settings_key", None)
     told["files"] = attempt("settings", lambda: fields(world.settings) if world.settings is not None else [])
     report["worlds"].append(told)
