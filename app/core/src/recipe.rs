@@ -940,7 +940,7 @@ mod tests {
         // What the author's own installer makes isn't there yet.
         let after: Vec<_> = if recipe.first.is_empty() { plan["open"].as_array().unwrap().iter().collect() } else { plan["first"].as_array().unwrap().iter().collect() };
         for word in after.iter().flat_map(|s| s["command"].as_array().unwrap()).filter_map(|w| w.as_str()) {
-            if word.contains("/play/CODE/") && !word.starts_with('-') && Path::new(word).is_absolute() && !Path::new(word).exists() {
+            if word.replace('\\', "/").contains("/play/CODE/") && !word.starts_with('-') && Path::new(word).is_absolute() && !Path::new(word).exists() {
                 notes.push(format!("NOT THERE: {word}"));
             }
         }
