@@ -65,6 +65,7 @@ jobs:
         run: npx --yes @tauri-apps/cli@2 build
       - name: Install it and click through it
         if: runner.os == 'Windows'
+        env: { FRAPELAGO_SERVER: "http://localhost:8788" }
         run: |
           installer=$(cygpath -w "$(ls app/target/release/bundle/nsis/*.exe | head -1)")
           powershell -Command "Start-Process -Wait '$installer' -ArgumentList '/S'"
