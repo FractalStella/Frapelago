@@ -15,7 +15,6 @@ import json
 import logging
 import os
 import re
-import resource
 import secrets
 import shutil
 import sqlite3
@@ -27,6 +26,11 @@ import zlib
 from pathlib import Path
 
 from aiohttp import web
+
+try:
+    import resource
+except ImportError:  # Windows, where this only runs for tests
+    resource = None
 
 log = logging.getLogger("frapelago")
 
@@ -299,7 +303,7 @@ class Server:
                 "--auto_shutdown", str(self.config.idle_seconds),
                 cwd=self.config.archipelago, stdin=asyncio.subprocess.DEVNULL, stdout=out, stderr=out,
                 env={**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1"},
-                preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_AS, (memory, memory)))
+                preexec_fn=resource and (lambda: resource.setrlimit(resource.RLIMIT_AS, (memory, memory))))
         self.games[code] = (process, port)
         for _ in range(300):
             if process.returncode is not None:
@@ -318,7 +322,7 @@ class Server:
     async def stop(self, code: str) -> None:
         process, _ = self.games.pop(code, (None, None))
         if process and process.returncode is None:
-            process.send_signal(2)  # Archipelago saves on the way out of an interrupt
+            process.send_signal(2) if resource else process.terminate()  # Archipelago saves on the way out of an interrupt
             try:
                 await asyncio.wait_for(process.wait(), 10)
             except asyncio.TimeoutError:

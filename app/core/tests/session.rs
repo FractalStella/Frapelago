@@ -73,7 +73,6 @@ async fn from_nothing_to_playing(game: &str, opened: &str) {
     }
 }
 
-/// Runs on Windows too, where the server can't.
 #[tokio::test]
 async fn a_game_is_created() {
     let Ok(runtime) = std::env::var("FRAPELAGO_RUNTIME") else {

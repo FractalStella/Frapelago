@@ -36,24 +36,26 @@ jobs:
       - name: Bundle Python and Archipelago
         run: app/tools/bundle.sh
       - name: Start a lobby server
-        if: runner.os == 'Linux'
         run: |
-          uv venv -q "$RUNNER_TEMP/server" --python 3.12
-          git clone -q --depth 1 --branch "$(sed -n 's/^ARG ARCHIPELAGO=//p' server/Dockerfile)" https://github.com/ArchipelagoMW/Archipelago "$RUNNER_TEMP/ap"
-          find "$RUNNER_TEMP/ap/worlds" -mindepth 1 -maxdepth 1 -type d ! -name generic -exec rm -rf {} +
-          grep -viE '^(kivy|kivymd|pymem|pyshortcuts)' "$RUNNER_TEMP/ap/requirements.txt" > "$RUNNER_TEMP/req.txt"
-          VIRTUAL_ENV="$RUNNER_TEMP/server" uv pip install -q -r "$RUNNER_TEMP/req.txt" -r server/requirements.txt
-          ARCHIPELAGO_DIR="$RUNNER_TEMP/ap" FRAPELAGO_DATA="$RUNNER_TEMP/data" nohup "$RUNNER_TEMP/server/bin/python" server/app.py > "$RUNNER_TEMP/server.log" 2>&1 &
-          curl -sf --retry 20 --retry-all-errors --retry-delay 1 http://localhost:8788/health
+          temp=$(cygpath -m "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")
+          uv venv -q "$temp/server" --python 3.12
+          git clone -q --depth 1 --branch "$(sed -n 's/^ARG ARCHIPELAGO=//p' server/Dockerfile)" https://github.com/ArchipelagoMW/Archipelago "$temp/ap"
+          find "$temp/ap/worlds" -mindepth 1 -maxdepth 1 -type d ! -name generic -exec rm -rf {} +
+          grep -viE '^(kivy|kivymd|pymem|pyshortcuts)' "$temp/ap/requirements.txt" > "$temp/req.txt"
+          VIRTUAL_ENV="$temp/server" uv pip install -q -r "$temp/req.txt" -r server/requirements.txt
+          python=$(ls "$temp"/server/bin/python "$temp"/server/Scripts/python.exe 2>/dev/null | head -1)
+          ARCHIPELAGO_DIR="$temp/ap" FRAPELAGO_DATA="$temp/data" nohup "$python" server/app.py > "$temp/server.log" 2>&1 &
+          curl -sf --retry 30 --retry-all-errors --retry-delay 1 http://localhost:8788/health || { cat "$RUNNER_TEMP/server.log"; exit 1; }
       - name: Test, with the real games
-        if: runner.os == 'Linux'
         working-directory: app
         env: { FRAPELAGO_SERVER: "http://localhost:8788", FRAPELAGO_TEST_PLAY: "1", SDL_AUDIODRIVER: dummy, ALSOFT_DRIVERS: "null", LIBGL_ALWAYS_SOFTWARE: "1" }
-        run: FRAPELAGO_RUNTIME="$PWD/runtime" xvfb-run -a -s "-screen 0 1280x800x24" cargo test -p frapelago-core -- --nocapture --test-threads 1
-      - name: Test creating a game
-        if: runner.os == 'Windows'
-        working-directory: app
-        run: FRAPELAGO_RUNTIME="$(cygpath -m "$PWD/runtime")" cargo test -p frapelago-core -- --nocapture
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            export KIVY_GL_BACKEND=angle_sdl2  # these machines have no graphics card
+            FRAPELAGO_RUNTIME="$(cygpath -m "$PWD/runtime")" cargo test -p frapelago-core -- --nocapture --test-threads 1
+          else
+            FRAPELAGO_RUNTIME="$PWD/runtime" xvfb-run -a -s "-screen 0 1280x800x24" cargo test -p frapelago-core -- --nocapture --test-threads 1
+          fi
       - name: Build the installer
         working-directory: app/src-tauri
         env:
@@ -61,6 +63,22 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           NO_STRIP: "1"
         run: npx --yes @tauri-apps/cli@2 build
+      - name: Install it and click through it
+        if: runner.os == 'Windows'
+        env: { FRAPELAGO_SERVER: "http://localhost:8788", KIVY_GL_BACKEND: angle_sdl2, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222" }
+        run: |
+          installer=$(cygpath -w "$(ls app/target/release/bundle/nsis/*.exe | head -1)")
+          powershell -Command "Start-Process -Wait '$installer' -ArgumentList '/S'"
+          "$(cygpath "$LOCALAPPDATA")/Frapelago/frapelago.exe" > app.log 2>&1 &
+          mkdir -p "$RUNNER_TEMP/click/pictures" && cp app/tools/clickthrough.mjs "$RUNNER_TEMP/click/" && cd "$RUNNER_TEMP/click"
+          npm install --silent --no-save playwright-core
+          curl -sf --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:9222/json/version
+          good=0; node clickthrough.mjs || good=1
+          powershell -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("pictures/screen.png")'
+          for p in pictures/*.png; do echo "PICTURE $p"; base64 -w0 "$p"; echo; done
+          log=$(cygpath "$APPDATA")/io.github.fractalstella.frapelago/play.log
+          tail -15 "$log"; grep -q "has joined" "$log" || good=1
+          exit $good
       - uses: actions/upload-artifact@v4
         with:
           name: frapelago-${{ runner.os }}
