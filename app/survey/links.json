@@ -15,7 +15,7 @@
 "Musipelago": {"download": "https://github.com/tepiloxtl/musipelago/releases"},
 "No Rest for the Wicked": {"download": "https://raw.githubusercontent.com/arthurstreeter/NRFTW-Archipelago-APWorld-Generator/HEAD/APWorld/nrftw.apworld"},
 "Password Game": {"source": "ThePhar/Archipelago", "branch": "password", "inside": "password=worlds/password/"},
-"Peaks of Yore": {"download": "https://github.com/EliottDup/PeaksOfArchipelago/releases", "guide": "https://github.com/EliottDup/PeaksOfArchipelago"},
+"Peaks of Yore": {"source": "MultiworldGG/MultiworldGG", "branch": "main", "inside": "peaks_of_yore=worlds/peaks_of_yore/", "guide": "https://github.com/EliottDup/PeaksOfArchipelago"},
 "Santa Needs YOU!": {"source": "Ishigh1/Archipelago", "branch": "santa", "inside": "santa=worlds/santa/", "game": "Santa"},
 "Scrokkpelago": {"source": "monkeymanboy/Scrokkpelago.apworld", "inside": "scrokkpelago=Scrokkpelago/"},
 "Sweet Defeat": {"source": "TheOmnipresence/SweetDefeatAPWorld", "inside": "sweet_defeat="},

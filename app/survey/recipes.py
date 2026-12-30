@@ -774,7 +774,7 @@ alone("The Legend of Dragoon", get("Legend-of-Dragoon-Modding/Severed-Chains", r
       *[get("", "{file" + n + "}", "{own}/isos") for n in ("", "2", "3", "4")], files=[{"setting": f"frapelago.legend_of_dragoon_{n}", "title": f"The Legend of Dragoon, disc {n} (USA, as a .bin or .iso)"} for n in (1, 2, 3, 4)], program="launch.bat", open_on_linux=[["{own}/launch"]],
       once="In the game's options, open Mods and turn on Archipelagoon.")
 mod("Shivers", get("=https://downloads.scummvm.org/frs/scummvm/2.9.1/scummvm-2.9.1-win32-x86_64.zip", ".*", "{own}/scummvm", only="[^/]*/"), get("Shivers-Randomizer/Shivers-Randomizer", ALL_ZIPS, "{own}/randomizer"), program="",
-    open=[["{own}/scummvm/scummvm.exe", "--path={game}", "--auto-detect"], ["{own}/randomizer/Shivers Randomizer.exe"]], once="Show Frapelago the folder with your own copy of the game. In the randomizer's window, press Attach and choose ScummVM.", **ONLY_WINDOWS)
+    open=[["{own}/scummvm/scummvm.exe", "--path={game}", "--auto-detect"], ["{own}/randomizer/Shivers Randomizer*.exe"]], once="Show Frapelago the folder with your own copy of the game. In the randomizer's window, press Attach and choose ScummVM.", **ONLY_WINDOWS)
 
 
 def livesplit(name, app, dll, settings, *gets, **more):
@@ -796,7 +796,11 @@ alone("Friday Night Funkin'", get("Z11Coding/Mixtape-Engine-Rework", r"(?i).*win
 add("OpenRCT2", steam=285330, get=[get("OpenRCT2/OpenRCT2", r"(?i)OpenRCT2-[\w.-]*windows-portable-x64\.zip", "{own}"), get("Crazycolbster/rollercoaster-tycoon-randomizer", r"rctrando\.js", "{own}/user/plugin")], open=[["{own}/openrct2.exe", "--user-data-path={own}/user", "--rct2-data-path={game}"]],
     write=[{"to": "{own}/user/config.ini", "text": '[general]\ngame_path = "{game}"\n'}], once="Pick a scenario from your settings. In the window that opens in the game, press Archipelago.", **ONLY_WINDOWS)
 add("Candy Box 2", open=[["https://candybox2-ap.vicr123.com/latest?hostport={address}&name={name}"]], client=None)
-mod("S.T.A.L.K.E.R 2 Heart of Chornobyl", get("UE4SS-RE/RE-UE4SS", UE4SS, "{game}/Stalker2/Binaries/Win64"), get("Hitmanty/S.T.A.L.K.E.R-2-Archipelago", r"STALKER2\.Archipelago\.Package\.zip", "{own}"), get("Hitmanty/S.T.A.L.K.E.R-2-Archipelago", r"STALKER2\.Archipelago\.Package\.zip", "{game}/Stalker2/Binaries/Win64/ue4ss/Mods", only=r"(?:.*/)?Mods/"), steam=1643320, **ONLY_WINDOWS)
+STALKER = "{game}/Stalker2/Binaries/Win64/ue4ss"
+mod("S.T.A.L.K.E.R 2 Heart of Chornobyl", get("UE4SS-RE/RE-UE4SS", UE4SS, "{game}/Stalker2/Binaries/Win64"), get("UE4SS-RE/RE-UE4SS", r"zCustomGameConfigs\.zip", STALKER, only="(?:.*/)?Stalker2/steam/"),
+    get("Hitmanty/S.T.A.L.K.E.R-2-Archipelago", r"STALKER2\.Archipelago\.Package\.zip", "{own}", only="(?:.*/)?Client/"),
+    get("Hitmanty/S.T.A.L.K.E.R-2-Archipelago", r"STALKER2\.Archipelago\.Package\.zip", STALKER + "/Mods/STALKER2_AP_Bridge", only="(?:.*/)?STALKER2_AP_Bridge/"),
+    write=[{"to": STALKER + "/Mods/STALKER2_AP_Bridge/enabled.txt", "text": ""}], type_in=True, steam=1643320, open=[["steam"], ["{python}", "{own}/STALKER2_Archipelago_Client.py"]], **ONLY_WINDOWS)
 
 # GameCube and Wii games whose disc has to be prepared before Dolphin opens it. A shared game's own version is only made once.
 DOLPHIN = "Dolphin.Core."
@@ -839,11 +843,26 @@ disc("The Legend of Zelda: The Wind Waker", "USA, as an .iso", get("tanjo3/wwran
 disc("The Legend of Zelda: Skyward Sword", "USA, version 1.00, as an .iso", get("Battlecats59/SS_APWorld", r"SS_APPatcher[\w.-]*\.zip", "{own}", only="(?:.*/)?"),
      write=[MADE], first=[["unless", "{own}/made/*.iso", "{own}/sspatcher.exe", "--apssr", "{patch}", "--output-folder", "{own}/made"]], open=[["emulator", "{own}/made/*.iso"]], once="A window opens and asks for your copy of the game. Show it, press Randomize, wait until it says that it's done, and close it. Then the game opens.")
 
+# This one has a window of its own and keeps what the player told it, so we only fill in our part of that.
+steam("Path of Exile", steam=238960, client=None, type_in=False, get=[get("stubobis1/Path-of-Exile-Archipelago-Client", r"(?i)PoE.Archipelago.Client[. -]v?\d[\w.-]*\.exe", "{own}=Client.exe")],
+      write=[{"to": "{own}/set.py", "text": """import json, os, sys
+file, *words = sys.argv[1:]
+known = json.load(open(file, encoding="utf-8")) if os.path.isfile(file) else {}
+known.update(zip(("clientTxtPath", "poeDocPath", "slotName", "serverAddress"), words))
+os.makedirs(os.path.dirname(file), exist_ok=True)
+json.dump(known, open(file, "w", encoding="utf-8"))
+"""}], first=[["{python}", "{own}/set.py", "{roaming}/poe-archipelago-client/settings-default.json", "{game}/logs/Client.txt", "{documents}/My Games/Path of Exile", "{name}", "{address}"]],
+      open=[["{own}/Client.exe"], ["steam"]], once="Make a new character for this. The window that opens asks you to log in with your Path of Exile account, and then which character is yours.", **ONLY_WINDOWS)
+
 # Nintendo 3DS
 console("azahar", None, "Metroid: Samus Returns", "USA or Europe, decrypted", setting="msr_options.rom_file", open=[])
 RECIPES["Metroid: Samus Returns"]["settings"] = {"msr_options.emulator_settings.user_path": "{emulator}", "msr_options.emulator_settings.rom_start": "azahar"}
 console("azahar", None, "The Legend of Zelda: A Link Between Worlds", "USA, decrypted", setting="albw_settings.rom_file", open=[],
         then=[["after", "{made}.zip", "{python}", "-m", "zipfile", "-e", "{made}.zip", "{emulator}/load/mods"], ["emulator", "{file}"]])
+
+console("azahar", None, "Mario & Luigi: Dream Team", "USA or Europe, decrypted", get=[get("=https://github.com/MnL-Modding/Piillomizer/archive/refs/heads/main.zip", ".*", "{own}/source", only="[^/]*/")],
+        write=[{"to": "{own}/make.py", "text": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs/dreamteam.py")).read()}], first=[["{python}", "{own}/make.py", "{own}", "{file}", "{patch}", "{emulator}/load/mods"]],
+        once="The first time, it takes a few minutes before the game opens.")
 
 # Wii U
 console("cemu", None, "Xenoblade Chronicles X", "with its update in it, as a .wua", open=[], get=[get("cemu-project/cemu_graphic_packs", r"graphicPacks\d+\.zip", "{emulator}/graphicPacks/downloadedGraphicPacks/XenobladeChroniclesX", only="(?:[^/]*/)*?XenobladeChroniclesX/")],
@@ -1100,7 +1119,10 @@ runpy.run_path(str(client / "mkwii_client.py"), run_name="__main__")
 """
 disc("Mario Kart Wii", "Europe", get("=https://github.com/toent/Archipelago-MKWii/archive/HEAD.zip", ".*", "{own}", only="[^/]*/(?:worlds/mkwii/)"), client=None, write=[{"to": "{own}/play.py", "text": MARIO_KART}],
      open=[["{python}", "{own}/play.py", "{ap}", "{own}", "{name}", "{address}"], ["emulator", "{file}"]], once="In the game, use the license at the top left.")
-disc("Codename: Kids Next Door, Operation: VIDEOGAME", "USA, as an .iso", get("themasterzuku-debug/knd_apworld", r"knd_apworld_final\.zip", "{own}", only="to be found out"), client=None, type_in=True)
+KND = "{own}/KND_Easy_Client/Core_Client_v15/"
+disc("Codename: Kids Next Door, Operation: VIDEOGAME", "USA, as an .iso", get("themasterzuku-debug/knd_apworld", r"knd_apworld_final\.zip", "{own}"),
+     first=[["unless", "{own}/game.iso", "{python}", "{own}/build_rc6_120_n1_banks.py", "{file}", "--output", "{own}/game.iso", "--yes"]],
+     open=[["emulator", "{own}/game.iso"], ["{python}", KND + "knd_easy_client_clean_v15.py"]], client=None, type_in=True)
 
 # Its mod is a list of numbers for Dolphin's own cheats.
 CHEATS = """import pathlib, sys
@@ -1158,8 +1180,7 @@ SPACE, CARTOGRAP, BROKEN_TIME = (f"https://{p}" for p in ("berserker66.itch.io/s
 alone("A Space Archipelago", get(SPACE, r"ASpaceArchipelago_[\w.-]*_win64\.zip", "{own}", linux=r"ASpaceArchipelago_[\w.-]*_linux64\.tar\.gz", only="to be found out"), program="ASpaceArchipelago.exe")
 alone("CartogrAP", get(CARTOGRAP, r"cartograp-windows\.zip", "{own}", linux=r"cartograp-linux\.zip", only="to be found out"), program="cartograp.exe")
 alone("Time is broken again", get(BROKEN_TIME, r"timeisbrokenagain\.exe", "{own}"), program="timeisbrokenagain.exe")
-alone("Lakelands", get("https://ninjakakes.itch.io/lakelands", "to be found out", "{own}"), program="lakelands.exe")
-alone("Soul of Dreamer", get("https://yua-nizu.itch.io/soul-of-dreamer", r"soul of dreamer DEMO\.zip", "{own}", only="to be found out"), get("https://yua-nizu.itch.io/soul-of-dreamer", r"archapelle\.zip", "{own}", only="to be found out"), program="game.exe")
+alone("Lakelands", get("https://ninjakakes.itch.io/lakelands", r"Lakelands\.zip", "{own}", only="to be found out"), program="lakelands.exe")
 
 # Its player's name is in the game's own settings, and the mod only listens to the player it was told about.
 VINTAGE = """import json, os, pathlib, sys

@@ -904,21 +904,27 @@ async fn itch(page: &str, pattern: &regex::Regex) -> Result<Asset> {
     let unescape_html = |text: &str| [("&quot;", "\""), ("&#039;", "'"), ("&#43;", "+"), ("&#x3D;", "="), ("&amp;", "&")].iter().fold(text.to_string(), |t, (from, to)| t.replace(from, to));
     let first = http.get(page).send().await.and_then(|r| r.error_for_status()).or_say(DOWNLOAD)?;
     let page = first.url().as_str().trim_end_matches('/').to_string(); // people rename their pages
-    let cookies: Vec<_> = first.headers().get_all("set-cookie").iter().filter_map(|c| c.to_str().ok()?.split(';').next()).map(String::from).collect();
+    let cookies_of = |reply: &reqwest::Response| reply.headers().get_all("set-cookie").iter().filter_map(|c| c.to_str().ok()?.split(';').next()).map(String::from).collect::<Vec<_>>();
+    let mut cookies = cookies_of(&first);
     let mut text = first.text().await.or_say(DOWNLOAD)?;
     let token = unescape_html(&find(r#"name="csrf_token" value="([^"]+)""#, &text).or_say(DOWNLOAD)?);
-    let ask = |url: String| {
+    let ask = |url: String, cookies: &[String]| {
         let request = http.post(url).header("cookie", cookies.join("; ")).form(&[("csrf_token", &token)]);
         async move {
             let told: Value = serde_json::from_slice(&request.send().await.and_then(|r| r.error_for_status()).or_say(DOWNLOAD)?.bytes().await.or_say(DOWNLOAD)?).or_say(DOWNLOAD)?;
             told["url"].as_str().map(String::from).ok_or_else(|| told.to_string()).or_say(DOWNLOAD)
         }
     };
-    let mut from = "view_game".to_string();
+    let mut from = "view_game";
     if !text.contains("data-upload_id") {
-        let list = ask(format!("{page}/download_url")).await?; // it asks for a tip first
-        text = String::from_utf8_lossy(&download(&list).await?).into();
-        from = format!("game_download&key={}", list.rsplit('/').next().unwrap_or_default());
+        let list = ask(format!("{page}/download_url"), &cookies).await?; // it asks for a tip first
+        let reply = http.get(list).header("cookie", cookies.join("; ")).send().await.and_then(|r| r.error_for_status()).or_say(DOWNLOAD)?;
+        for new in cookies_of(&reply) {
+            cookies.retain(|c| c.split('=').next() != new.split('=').next());
+            cookies.push(new); // it knows by these that we may
+        }
+        text = reply.text().await.or_say(DOWNLOAD)?;
+        from = "game_download";
     }
     let mut names = vec![];
     for part in text.split("data-upload_id=\"").skip(1) {
@@ -929,7 +935,7 @@ async fn itch(page: &str, pattern: &regex::Regex) -> Result<Asset> {
                 name += ".apworld"; // some have a title there instead
             }
             let changed = find(r#"(?s)class="(?:version_name|upload_date)"[^>]*>(?:\s*<abbr title=")?([^"<]+)"#, part).unwrap_or_default();
-            let url = ask(format!("{page}/file/{id}?source={from}&as_props=1&after_download_lightbox=true")).await?;
+            let url = ask(format!("{page}/file/{id}?source={from}&as_props=1&after_download_lightbox=true"), &cookies).await?;
             return Ok(Asset { name, browser_download_url: url, created_at: changed, updated_at: id });
         }
         names.push(name);

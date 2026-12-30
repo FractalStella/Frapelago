@@ -66,7 +66,7 @@ def patches():
 
 def bizhawk():
     from worlds._bizhawk.client import AutoBizHawkClientRegister as register
-    return [{"systems": s, "game": c.game, "suffix": c.patch_suffix} for s, h in register.game_handlers.items()
+    return [{"systems": s, "game": c.game, "suffix": getattr(c, "patch_suffix", None)} for s, h in register.game_handlers.items()
             for c in h.values() if top(type(c).__module__) in modules]
 
 

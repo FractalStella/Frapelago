@@ -127,7 +127,7 @@ BIOS = {"setting": "frapelago.ps1_bios", "title": "your PlayStation's BIOS"}
 IN_BIZHAWK = {"Spyro the Dragon": ("USA, as a .cue", [BIOS]), "Spirit Tracks": ("Europe or USA", []), "The Legend of Zelda - Phantom Hourglass": ("Europe or USA", []),
               "Paper Mario": ("USA", []), "Pokemon Snap": ("USA", []), "Crystalis": ("USA", []), "The Guardian Legend": ("USA", []), "New Super Mario Bros. DS": ("USA", []), "Sonic Advance 2": ("USA", []),
               "Pokemon Ranger (Quest)": ("any language", []), "Voltorb Flip": ("Pokémon HeartGold or SoulSilver", []),
-              "Alundra": ("USA version 1.1, as a .bin", [BIOS]), "Etrian Odyssey": ("USA", [])}
+              "Alundra": ("USA version 1.1, as a .bin", [BIOS]), "Etrian Odyssey": ("USA", []), "Spelunker": ("USA", [])}
 MADE = {"Alundra": "alundra.patcher._patch", "Etrian Odyssey": "changer etrian"}  # with a program of the add-on's own
 # These play the player's own game as it is, with an Archipelago program and script of their own.
 PLAIN = {

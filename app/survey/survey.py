@@ -69,18 +69,7 @@ def itch(page):
     source = "view_game"
     if "data-upload_id" not in text:  # it asks for a tip first
         listed = ask(f"{page}/download_url")
-        text = http.open(listed, timeout=60).read().decode()
-        key = listed.split("/download/", 1)[1]
-        found = re.search(r'name="csrf_token" value="([^"]+)"', text)
-        print("ITCH KEY", re.sub(r"[A-Za-z]", "a", re.sub(r"[0-9]", "0", key)), found and html.unescape(found[1]) == token, re.findall(r"I\.\w+\([^)]{0,300}", text), flush=True)
-        for source, token in ((s, t) for t in dict.fromkeys((html.unescape(found[1]) if found else token, token)) for s in (
-                "game_download&key=" + key, "game_download&key=" + urllib.parse.quote(urllib.parse.unquote(key), safe=""), "game_download", "view_game&key=" + key, "view_game")):
-            try:
-                ask(f"{page}/file/{re.search('data-upload_id=.([0-9]+)', text)[1]}?source={source}&as_props=1&after_download_lightbox=true")
-                print("ITCH WORKS", re.sub(r"=.*", "", source), flush=True)
-                break
-            except RuntimeError as e:
-                print("ITCH SAYS", source.split("=")[0], e, flush=True)
+        text, source = http.open(listed, timeout=60).read().decode(), "game_download"  # it knows us by its cookies
     files = []
     for part in text.split('data-upload_id="')[1:]:
         name = re.search(r'title="([^"]+)" class="name"|class="name" title="([^"]+)"', part)
@@ -181,9 +170,9 @@ def ask(other):
                     known = next(archive.read(n).decode(errors="replace") for n in archive.namelist() if n.endswith("UnityModManagerConfig.xml"))
                 print("KNOWN", re.findall(r"(?s)<GameInfo Name=.Derail.*?</GameInfo>", known), flush=True)
             for text in names if show and asset["name"].endswith(".zip") else []:
-                if re.fullmatch(show, text):
+                if release is found[0] and re.fullmatch(show, text):
                     with zipfile.ZipFile(io.BytesIO(bytes)) as archive:
-                        print("SAYS", other, release["tag_name"], text, json.dumps(archive.read(text).decode(errors="replace")[:12000]), flush=True)
+                        print("SAYS", other, release["tag_name"], text, json.dumps(archive.read(text).decode(errors="replace")[:300000 if text.endswith(".py") else 12000]), flush=True)
             print("ASKED", other, release["tag_name"], asset["name"], asset["size"], len(names), json.dumps(names[:250]), flush=True)
 
 
