@@ -200,12 +200,23 @@ async fn find_myself(handle: AppHandle, app: State<'_, App>, game: String) -> Re
 
 #[tauri::command]
 async fn play(app: State<'_, App>, code: String) -> Result<()> {
-    let _turn = app.busy.lock().await;
+    let turn = app.busy.lock().await;
     let seat = app.store.seat(&code)?;
     let connection = app.server.connect(&seat).await?;
     let game = games::find(&connection.game)?;
     let patch = if app.server.show(&seat).await?.has_patch { Some(app.server.patch(&seat).await?) } else { None };
-    app.archipelago.play(&game, &connection, patch, &code).await.map(drop)
+    let opened = app.archipelago.play(&game, &connection, patch, &code).await?;
+    drop(turn);
+    // Without this, a game that can't open looks like a button that does nothing.
+    let Some(mut program) = opened else { return Ok(()) };
+    match tokio::time::timeout(std::time::Duration::from_secs(8), program.wait()).await {
+        Ok(Ok(ended)) if !ended.success() => Err(Error(match &game.play {
+            Play::Guided(_) if cfg!(windows) => "This game's helper closed right away. It may need the game set up first, so check the steps in the guide.",
+            Play::Guided(_) => "This game's helper closed right away. It may need the game set up first, and some helpers only work on Windows.",
+            _ => "The game closed right away. Press Play to try again.",
+        }.into())),
+        _ => Ok(()),
+    }
 }
 
 fn open_invite(handle: &AppHandle, link: String) {

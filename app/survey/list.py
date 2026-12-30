@@ -39,6 +39,73 @@ def pattern(name):
     return f"(?i){re.escape(stem)}(?:[-_. ]?v?\\d[\\w.-]*)?\\.apworld".replace("\\-", "-").replace("\\ ", " ")
 
 
+def any_version(name):
+    """Matches this download in later releases too."""
+    stem, dot, end = name.rpartition(".")
+    platform = r"mac|win|linux|melon|bepin|il2cpp|mono|x64|x86"
+    parts = re.split(r"((?:[vV]\d+(?:[._-]\d+)*|\d+(?:[._-]\d+)+)(?:[a-z]\d*)?(?![A-Za-z]))", stem)
+    told = re.escape(parts[0])
+    for i in range(1, len(parts), 2):
+        told += r"[\w.+-]*"
+        rest = "".join(parts[i + 1:])
+        if not re.search(platform, rest, re.I):  # only words such as "hotfix" or "beta" are left
+            break
+        told += re.escape(parts[i + 1])
+    return f"(?i){told}\\.{end}".replace("\\-", "-").replace("\\ ", " ")
+
+
+# Not mods for the player's own game, or known to need more than unpacking.
+NOT_AUTOMATIC = {"V Rising"}
+
+
+# Mods and parts that other mods build on. What else is missing from a mod belongs to its game.
+OTHER_MODS = {"Archipelago.MultiClient.Net", "Jotunn", "RiftOfTheNecroManager", "NineSolsAPI", "MenuLib", "REPOLib", "ModCore", "EasyDeliveryAPI", "NeonLite",
+              "LethalLevelLoader", "MelonPrefManager.IL2CPP", "BloonsTD6 Mod Helper", "ItemChanger", "ModLocalizer", "NebulaAPI"}
+
+
+def loader(mod):
+    """Which loader a mod is made for, or None if it's one we can't bring."""
+    made_for = {m.split()[0]: m.split()[1] for m in mod["loader"]}
+    if "BepInEx.IL2CPP" in made_for or "UnhollowerBaseLib" in mod["missing"] or "Hacknet" in mod["missing"]:
+        return None  # an old BepInEx or MelonLoader, or a game that isn't made with Unity
+    if "BepInEx.Unity.IL2CPP" in made_for:
+        return "bepinex6il2cpp"
+    if made_for.get("BepInEx", "").startswith("5"):
+        return "bepinex5"
+    if "BepInEx.Unity.Mono" in made_for:
+        return "bepinex6mono"
+    return "melonloader" if "MelonLoader" in made_for and len(made_for) == 1 else None
+
+
+def steam(game, addon, client):
+    """The mod for a Steam game, if everything it takes is known."""
+    app = game.get("steam_id") or next(iter(game.get("steam") or []), None)
+    if not app or client or game["game"] in NOT_AUTOMATIC:
+        return None
+    found = [m for m in game.get("mods") or [] if m.get("loader") and loader(m) and not re.search(r"(?i)mac(os)?\b|linux", m["file"])]
+
+    def score(mod):
+        speaks = any(re.search(r"(?i)MultiClient\.Net\.dll|BundledApClient|wspp|websocket-sharp", n) for n in mod["names"])
+        named = any(re.search(r"(?i)archipelago|pelago|(^|[^a-z])ap([^a-z]|$)|rando", os.path.basename(n)) or re.search(r"AP|Rando", os.path.basename(n)) for n in [mod["file"], *mod["mods"]])
+        needs = any(not re.search(r"(?i)bepinex|melonloader", n) for n in mod.get("needs") or [])
+        return speaks * 2 + named * 2 + bool(addon and mod.get("repo") == addon["repo"]) + needs * 3 * bool(speaks or named) + (loader(mod) == "bepinex5") * .5
+    if not found or score(max(found, key=score)) < 2:
+        return None
+    best = max(found, key=score)
+    chosen = [best]
+    if not best.get("thunderstore"):  # Thunderstore says what a mod needs. Elsewhere, see if another mod in the guide is what's missing.
+        for mod in chosen:
+            for other in found:
+                gives = {os.path.basename(m)[:-4] for m in other["mods"]}
+                if other not in chosen and gives & set(mod["missing"]) and loader(other) == loader(best) and not any(gives & {os.path.basename(m)[:-4] for m in c["mods"]} for c in chosen):
+                    chosen.append(other)
+        if {n for m in chosen for n in m["missing"]} & OTHER_MODS - {os.path.basename(n)[:-4] for m in chosen for n in m["mods"]}:
+            return None
+    mods = [{"repo": f"https://thunderstore.io/api/experimental/package/{m['thunderstore']}/", "file": "mod\\.zip"} if m.get("thunderstore") else
+            {"repo": m["repo"], "file": any_version(m["file"])} for m in chosen]
+    return {"app": int(app), "loader": loader(best), "mods": mods, **({"guide": g} if (g := https(game.get("guide"))) else {})}
+
+
 def https(url):
     return url if url and url.startswith("https://") else None
 
@@ -94,13 +161,16 @@ def describe(game, addon, report, world):
         elif "N64" in emulated[0]["systems"]:
             told["about"] = (told["about"] + " Nintendo 64 games may not run on Linux.").strip()
         return told
-    clients = [c for c in report.get("components") or [] if ("CLIENT" in c["type"] or "lient" in c["name"]) and not re.search(r"(?i)tracker|manager|adjuster|install", c["name"])
+    clients = [c for c in report.get("components") or [] if ("CLIENT" in c["type"] or "lient" in c["name"]) and not re.search(r"(?i)tracker|manager|adjuster|install|revert|discord|^text client", c["name"])
                and (not c["game"] or c["game"] == name)]
     client = max(clients, key=lambda c: alike(c["name"].replace("Client", ""), name))["name"] if clients else None
     if not client:
         client = "SNI Client" if any(s["game"] == name for s in report.get("sni") or []) else "BizHawk Client" if emulated else None
     if not addon and name in CLIENTS:
         client = CLIENTS[name]
+    if modded := steam(game, addon, client):
+        told["play"] = {"steam": modded}
+        return told
     guided = {"guide": https(game.get("guide")), "files": https(game.get("download")), "client": client}
     told["play"] = {"guided": {k: v for k, v in guided.items() if v}}
     return told
@@ -135,7 +205,7 @@ for game in games:
     told = describe(game, *best)
     if told["game"] in listed:
         notes.append(("TWICE", game["game"], f"also {listed[told['game']]['title']} as {told['game']}"))
-        if alike(listed[told["game"]]["title"], told["game"]) >= score:
+        if alike(listed[told["game"]]["title"], told["game"]) >= score and not ("steam" in told["play"] and "steam" not in listed[told["game"]]["play"]):
             continue
     listed[told["game"]] = told
 ids = collections.Counter(g["id"] for g in listed.values())

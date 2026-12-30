@@ -140,10 +140,14 @@ async fn every_mod_loader_installs() {
     let mut tried: Vec<Loader> = vec![];
     for game in games::all() {
         let Play::Steam(about) = &game.play else { continue };
-        if tried.contains(&about.loader) || about.helper.is_some() {
+        // Dyson Sphere Program and R.E.P.O. come from Thunderstore, with mods that need other mods.
+        let needs_more = about.mods[0].repo.contains("DSPArchipelago") || about.mods[0].repo.contains("REPO");
+        if tried.contains(&about.loader) && !needs_more || about.helper.is_some() {
             continue;
         }
-        tried.push(about.loader);
+        if !tried.contains(&about.loader) {
+            tried.push(about.loader);
+        }
         let apps = data.path().join(&game.id).join("steamapps");
         let folder = apps.join("common/Game");
         std::fs::create_dir_all(folder.join("Game_Data")).unwrap();
@@ -166,6 +170,7 @@ async fn every_mod_loader_installs() {
         ap.tidy();
         assert!(!switch.exists(), "{}", game.title);
     }
+    assert_eq!(tried.len(), 4, "{tried:?}");
 }
 
 /// The settings wizard works on Windows too, and keeps working after an answer it can't give.

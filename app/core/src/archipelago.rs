@@ -539,7 +539,7 @@ impl Archipelago {
         let store = self.data.join("files").join(&kind);
         let loader = read(self.newest_file(&about.loader.release(is_64), &store, &format!("mods/{kind}"), as_it_is).await?)?;
         let mut mods = vec![];
-        for (i, release) in about.mods.iter().enumerate() {
+        for (i, release) in self.with_needed(game, &about.mods).await?.iter().enumerate() {
             let file = self.newest_file(release, &self.data.join("files").join(&game.id).join(i.to_string()), &format!("mods/{}-{i}", game.id), as_it_is).await?;
             mods.push((file.file_name().unwrap_or_default().to_string_lossy().into_owned(), read(file)?));
         }
@@ -550,6 +550,40 @@ impl Archipelago {
         steam::install(&found.folder, &store, about.loader, &loader, &mods)?;
         steam::on(&found, &store, &format!("{host}\n{port}\n{}\n", connection.name))?;
         Ok(program)
+    }
+
+    /// Mods on Thunderstore name the other mods they build on, and so do those.
+    async fn with_needed(&self, game: &Game, mods: &[Release]) -> Result<Vec<Release>> {
+        let mut all = mods.to_vec();
+        let record = self.data.join(format!("mods/{}-needed.json", game.id));
+        let mut at = 0;
+        while let Some(release) = all.get(at).cloned() {
+            at += 1;
+            if !release.repo.starts_with(games::THUNDERSTORE) {
+                continue;
+            }
+            let package = match download(&release.repo).await {
+                Ok(package) => package,
+                // Offline, what it took last time will do.
+                Err(error) => return std::fs::read(&record).ok().and_then(|text| serde_json::from_slice(&text).ok()).ok_or(error),
+            };
+            let package: Value = serde_json::from_slice(&package).or_say(DOWNLOAD)?;
+            for needed in package["latest"]["dependencies"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                // "Author-Name-1.2.3". The mod loader is on the list too, but we bring that.
+                let mut parts = needed.rsplitn(3, '-').skip(1);
+                let (Some(name), Some(author)) = (parts.next(), parts.next()) else { continue };
+                let repo = format!("{}{author}/{name}/", games::THUNDERSTORE);
+                let loader = ["bepinexpack", "bepinex_", "melonloader"].iter().any(|l| name.to_lowercase().starts_with(l));
+                if !loader && all.len() < 40 && !all.iter().any(|r| r.repo == repo) {
+                    all.push(Release { repo, file: release.file.clone(), inside: None });
+                }
+            }
+        }
+        if all.len() > mods.len() {
+            std::fs::create_dir_all(record.parent().unwrap()).or_say(DISK)?;
+            std::fs::write(record, json!(all).to_string()).or_say(DISK)?;
+        }
+        Ok(all)
     }
 
     /// Switch off mods that were left on, in case Frapelago closed before it could.
