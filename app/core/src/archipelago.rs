@@ -929,7 +929,7 @@ pub(crate) fn login(connection: &Connection) -> String {
 }
 
 async fn download(url: &str) -> Result<Vec<u8>> {
-    let http = reqwest::Client::builder().user_agent("Frapelago").connect_timeout(Duration::from_secs(20)).build().or_say(DOWNLOAD)?;
+    let http = reqwest::Client::builder().user_agent("Frapelago").connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(60)).build().or_say(DOWNLOAD)?;
     let once = || async { http.get(url).send().await?.error_for_status()?.bytes().await };
     let mut got = once().await;
     for wait in [2, 6] { // connections drop halfway, and servers have bad moments
@@ -968,7 +968,7 @@ pub(crate) async fn from_pages(repo: &str, pattern: &regex::Regex) -> Result<Ass
 /// The newest file on an itch.io page that anyone may have for free. Its links only work for a while, and are given out
 /// the way the page's own Download button does it.
 async fn itch(page: &str, pattern: &regex::Regex) -> Result<Asset> {
-    let http = reqwest::Client::builder().user_agent("Frapelago").connect_timeout(Duration::from_secs(20)).build().or_say(DOWNLOAD)?;
+    let http = reqwest::Client::builder().user_agent("Frapelago").connect_timeout(Duration::from_secs(20)).read_timeout(Duration::from_secs(60)).build().or_say(DOWNLOAD)?;
     let find = |what: &str, text: &str| Some(regex::Regex::new(what).ok()?.captures(text)?[1].to_string());
     let unescape_html = |text: &str| [("&quot;", "\""), ("&#039;", "'"), ("&#43;", "+"), ("&#x3D;", "="), ("&amp;", "&")].iter().fold(text.to_string(), |t, (from, to)| t.replace(from, to));
     let first = http.get(page).send().await.and_then(|r| r.error_for_status()).or_say(DOWNLOAD)?;
