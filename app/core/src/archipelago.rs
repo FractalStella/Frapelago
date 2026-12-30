@@ -52,8 +52,8 @@ struct Published {
 pub(crate) type Kept = (String, Vec<u8>);
 
 #[derive(Deserialize)]
-struct Asset {
-    name: String,
+pub(crate) struct Asset {
+    pub(crate) name: String,
     browser_download_url: String,
     #[serde(default)]
     updated_at: String,
@@ -146,7 +146,7 @@ impl Archipelago {
             }
         }
         match self.newest_asset(release).await {
-            Ok(asset) if have_file.is_none() || have != asset.stamp() => {
+            Ok(asset) if have_file.is_none() || !asset.is_like(have) => {
                 let (name, bytes) = match download(&asset.browser_download_url).await.and_then(|bytes| {
                     // Some sites answer with a page about the file instead of the file.
                     let start = String::from_utf8_lossy(&bytes[..bytes.len().min(100)]).trim_start_matches('\u{feff}').trim_start().to_lowercase();
@@ -169,10 +169,10 @@ impl Archipelago {
                 std::fs::write(record, format!("{name}\n{}", asset.stamp())).or_say(DISK)?;
                 Ok(file)
             }
-            Ok(asset) => {
+            Ok(_) => {
                 let file = have_file.or_say(DOWNLOAD)?;
                 let name = file.file_name().unwrap_or_default().to_string_lossy();
-                std::fs::write(record, format!("{name}\n{}", asset.stamp())).or_say(DISK)?; // checked just now
+                std::fs::write(record, format!("{name}\n{have}")).or_say(DISK)?; // checked just now
                 Ok(file)
             }
             Err(error) => have_file.ok_or(error),
@@ -246,7 +246,12 @@ impl Archipelago {
         let mut preview = None;
         let mut others = vec![];
         for page in 1..=8 {
-            let found: Vec<Published> = serde_json::from_slice(&download(&format!("{url}&page={page}")).await?).or_say(DOWNLOAD)?;
+            let found: Vec<Published> = match download(&format!("{url}&page={page}")).await {
+                Ok(told) => serde_json::from_slice(&told).or_say(DOWNLOAD)?,
+                // GitHub only answers so many questions an hour, for everyone in a house together. Its pages are for people.
+                Err(_) if page == 1 && !release.repo.starts_with("https://") => return from_pages(&release.repo, &pattern).await,
+                Err(error) => return Err(error),
+            };
             let last = found.len() < 50;
             for published in found {
                 if others.len() < 20 {
@@ -361,7 +366,12 @@ impl Archipelago {
 
     async fn newest(&self, repo: &str) -> Result<Published> {
         let url = format!("{}/repos/{repo}/releases/latest", self.github);
-        serde_json::from_slice(&download(&url).await?).or_say(DOWNLOAD)
+        if let Ok(told) = download(&url).await {
+            return serde_json::from_slice(&told).or_say(DOWNLOAD);
+        }
+        let page = reqwest::get(format!("https://github.com/{repo}/releases/latest")).await.or_say(DOWNLOAD)?;
+        let tag = page.url().path().split_once("/releases/tag/").or_say(DOWNLOAD)?.1.to_string();
+        serde_json::from_value(json!({ "tag_name": tag, "zipball_url": format!("https://github.com/{repo}/archive/refs/tags/{tag}.zip"), "assets": [] })).or_say(DOWNLOAD)
     }
 
     /// The folder this game is played from. Every shared game gets its own, so saves never mix and an update can't
@@ -820,6 +830,11 @@ impl Wizard {
 }
 
 impl Asset {
+    /// Whether this is what we have already. GitHub's pages don't say when a file changed.
+    fn is_like(&self, have: &str) -> bool {
+        have == self.stamp() || (self.created_at.is_empty() && self.updated_at.is_empty() && have.starts_with(&self.stamp()))
+    }
+
     fn stamp(&self) -> String {
         format!("{}\n{}\n{}{}", self.name, self.browser_download_url.split('?').next().unwrap_or_default(), self.created_at, self.updated_at)
     }
@@ -917,6 +932,29 @@ async fn download(url: &str) -> Result<Vec<u8>> {
     let http = reqwest::Client::builder().user_agent("Frapelago").connect_timeout(Duration::from_secs(20)).build().or_say(DOWNLOAD)?;
     let response = http.get(url).send().await.and_then(|r| r.error_for_status()).or_say(DOWNLOAD)?;
     Ok(response.bytes().await.or_say(DOWNLOAD)?.to_vec())
+}
+
+/// The newest file like this on the pages where GitHub shows a project's releases.
+pub(crate) async fn from_pages(repo: &str, pattern: &regex::Regex) -> Result<Asset> {
+    let [list, file] = [format!(r#"src="(https://github\.com/{repo}/releases/expanded_assets/[^"]+)""#), format!(r#"href="(/{repo}/releases/download/[^"]+)""#)].map(|r| regex::Regex::new(&format!("(?i){r}")));
+    let (list, file) = (list.or_say(BROKEN)?, file.or_say(BROKEN)?);
+    for page in 1..=3 {
+        let page = download(&format!("https://github.com/{repo}/releases?page={page}")).await?;
+        let lists: Vec<String> = list.captures_iter(&String::from_utf8_lossy(&page)).map(|c| c[1].to_string()).collect();
+        if lists.is_empty() {
+            break;
+        }
+        for list in lists {
+            let files = download(&list).await?;
+            for link in file.captures_iter(&String::from_utf8_lossy(&files)) {
+                let name = String::from_utf8_lossy(&unescape(link[1].rsplit('/').next().unwrap_or_default())).into_owned();
+                if pattern.is_match(&name) && !name.contains(['/', '\\']) {
+                    return Ok(Asset { name, browser_download_url: format!("https://github.com{}", &link[1]), created_at: String::new(), updated_at: String::new() });
+                }
+            }
+        }
+    }
+    Err(format!("nothing like {pattern} on the pages of {repo}")).or_say(DOWNLOAD)
 }
 
 /// The newest file on an itch.io page that anyone may have for free. Its links only work for a while, and are given out

@@ -857,6 +857,11 @@ mod tests {
         let tried = std::env::var("FRAPELAGO_TRIED").map(|file| std::fs::read_to_string(file).unwrap()).unwrap_or_default();
         let games: Vec<Game> = crate::games::all().into_iter().filter(|g| matches!(g.play, crate::games::Play::Recipe(_)) && !tried.lines().any(|t| t == g.title)).collect();
         let mut bad = vec![];
+        if part == "0" {
+            // What happens once GitHub's answers run out.
+            let file = crate::archipelago::from_pages("Kli333/LobCorp-AP", &regex::Regex::new(r"^LobCorp-AP-Mod[\w.-]*\.zip$").unwrap()).await;
+            println!("PAGES {}", file.unwrap_or_else(|e| panic!("{}", e.0)).name);
+        }
         for game in games.iter().skip(part.parse().unwrap()).step_by(parts.parse().unwrap()) {
             let crate::games::Play::Recipe(recipe) = &game.play else { continue };
             if recipe.windows_only && !cfg!(windows) {
