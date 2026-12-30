@@ -81,6 +81,7 @@ impl Archipelago {
         command.env("PYTHONOPTIMIZE", "1");
         command.env("SKIP_REQUIREMENTS_UPDATE", "1").env("PYTHONDONTWRITEBYTECODE", "1").env("PYTHONUTF8", "1");
         command.env_remove("PYTHONHOME").env_remove("PYTHONPATH");
+        command.envs(steam::own_libraries());
         #[cfg(windows)]
         {
             command.creation_flags(0x0800_0000); // no black console window
@@ -421,6 +422,8 @@ impl Archipelago {
             _ => {}
         }
         let program = ["app/Dolphin-x64/Dolphin.exe", "app/usr/bin/dolphin-emu", "app/AppRun"].iter().map(|p| folder.join(p)).find(|p| p.is_file()).or_say(BROKEN)?;
+        #[cfg(target_os = "linux")]
+        pick_pango(&program, &folder).await?;
         let (cards, wii) = (saves.join("gamecube"), saves.join("wii"));
         for new in [&cards, &wii] {
             std::fs::create_dir_all(new).or_say(DISK)?;
@@ -805,6 +808,27 @@ fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// Unpack a new Dolphin next to the old one, and only then swap them.
+/// Dolphin brings Pango, a library for text, but not the one Pango itself needs. Where the computer's is too old for it
+/// (Ubuntu 22.04), Dolphin only starts with the computer's own Pango. Newer computers need the one it brings.
+#[cfg(target_os = "linux")]
+async fn pick_pango(program: &Path, folder: &Path) -> Result<()> {
+    let check = Command::new(program).arg("--version").envs(steam::own_libraries()).stdin(Stdio::null()).kill_on_drop(true).output();
+    let clash = match tokio::time::timeout(Duration::from_secs(15), check).await {
+        Ok(Ok(output)) => String::from_utf8_lossy(&output.stderr).contains("undefined symbol"),
+        _ => false, // it did start, or something else is wrong
+    };
+    if clash {
+        let (used, unused) = (folder.join("app/usr/lib"), folder.join("app/unused"));
+        std::fs::create_dir_all(&unused).or_say(DISK)?;
+        let is_used = used.join("libpango-1.0.so.0").exists();
+        let (from, to) = if is_used { (&used, &unused) } else { (&unused, &used) };
+        for file in std::fs::read_dir(from).or_say(DISK)?.flatten().filter(|f| f.file_name().to_string_lossy().starts_with("libpango")) {
+            std::fs::rename(file.path(), to.join(file.file_name())).or_say(DISK)?;
+        }
+    }
+    Ok(())
+}
+
 fn unpack_dolphin(bytes: Vec<u8>, folder: &Path, url: &str) -> Result<()> {
     let (part, app) = (folder.join("part"), folder.join("app"));
     let _ = std::fs::remove_dir_all(&part);

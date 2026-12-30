@@ -291,10 +291,23 @@ pub fn ask(what: &str) -> Result<()> {
     open(&format!("steam://{what}")).map_err(|_| Error("Couldn't open Steam. Is it installed?".into()))
 }
 
+/// On Linux, our AppImage points programs at the libraries it brings. Those we start should use their own instead.
+pub fn own_libraries() -> Vec<(&'static str, std::ffi::OsString)> {
+    let Some(ours) = std::env::var_os("APPDIR") else { return vec![] };
+    ["LD_LIBRARY_PATH", "QT_PLUGIN_PATH", "XDG_DATA_DIRS", "GSETTINGS_SCHEMA_DIR", "PERLLIB"]
+        .into_iter()
+        .filter_map(|name| {
+            let value = std::env::var_os(name)?;
+            let others = std::env::split_paths(&value).filter(|p| !p.as_os_str().is_empty() && !p.starts_with(&ours));
+            Some((name, std::env::join_paths(others).ok()?))
+        })
+        .collect()
+}
+
 /// Open a page or folder in whatever the player uses for it.
 pub fn open(what: &str) -> Result<()> {
     let mut command = if cfg!(windows) { std::process::Command::new("explorer") } else { std::process::Command::new("xdg-open") };
-    command.env_remove("LD_LIBRARY_PATH").arg(what).spawn().map(drop).or_say("Couldn't open that.")
+    command.envs(own_libraries()).arg(what).spawn().map(drop).or_say("Couldn't open that.")
 }
 
 /// Wait for the game to open and close again, then switch the mod off.
