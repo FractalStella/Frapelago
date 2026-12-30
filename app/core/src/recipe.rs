@@ -291,7 +291,7 @@ fn put(get: &Get, name: &str, bytes: &[u8], values: &BTreeMap<&str, String>, bef
     let mut there: Vec<_> = files.iter().map(|(path, _)| path.display().to_string()).collect();
     there.sort_by_key(|path| path.matches(['/', '\\']).count());
     there.truncate(if cfg!(test) { 150 } else { 12 });
-    if cfg!(test) && files.len() > 1 {
+    if cfg!(test) && there.first().is_some_and(|only| files.len() > 1 || only != name) {
         println!("RECIPE HAS {name}: {there:?}");
     }
     if let Some(only) = &get.only {
