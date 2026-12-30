@@ -1,5 +1,5 @@
 # Where each game asks where to connect: title :: sentence :: a whole line to type, if it takes one.
-# Each comes from the author's guide or the mod's own code. No guess belongs here; a game that isn't here gets a general text.
+# Each comes from the author's guide or the mod's own code. A lone = takes what recipes.py says to do once. No guess belongs here; a game that isn't here gets a general text.
 8Doors: Arum's Afterlife Adventure :: Start a new save. The boxes show up after the opening scene.
 A Short Hike :: Start a new game and it asks.
 Against the Storm :: Go to the world map and press the ` key, left of the 1. A box to type in opens. :: ap.connect {address} "{name}"
@@ -134,7 +134,6 @@ Untitled Goose Game :: Press F1.
 VIVIDLOPE :: In the main menu, choose Archipelago, then Connect.
 Void Sols :: Press Play, then New Game, and it asks.
 Voidloop :: It asks as soon as it starts.
-WEBFISHING :: Load into a game, press Esc and then Archipelago.
 White Knuckle :: Press Shift and the ~ key, left of the 1. A box to type in opens.
 Wizard of Legende :: On the title screen, press CONNECT TO ARCHIPELAGO.
 Yarimono :: Start a new game and it asks.
@@ -189,3 +188,67 @@ SEUM: Speedrunners from Hell :: It connects by itself when it starts.
 The Talos Principle Reawakened :: It connects by itself when it starts.
 Cursed Words: The Word Game That Isn't :: A window asks as soon as it starts.
 Dead Rising Deluxe Remastered :: A window shows up at the title screen.
+A Bug's Life :: =
+Blender :: =
+Bloodstained: Ritual of the Night :: =
+Cassette Beasts :: =
+Celeste :: =
+Crash Bandicoot N. Sane Trilogy :: =
+Dome Keeper :: =
+DREDGE :: =
+Friday Night Funkin' :: =
+FTL: Faster Than Light :: =
+Gravity Circuit (MuratDev's Implementation) :: =
+HASTE: Broken Worlds :: =
+Insaniquarium Deluxe :: =
+Lingo :: =
+Marble It Up! Ultra :: =
+MIO: Memories in Orbit :: =
+Neon White :: =
+Okami HD :: =
+Planet Zoo :: =
+Rabbit and Steel :: =
+Raccoin :: =
+Rain World :: =
+Risk of Rain :: =
+Satisfactory :: =
+Signalis :: =
+Silver Daze :: =
+Spyro: A Hero's Tail :: =
+Stardew Valley :: =
+Starship Titanic :: =
+The Witness :: =
+Timespinner :: =
+Valheim :: =
+WEBFISHING :: =
+Crash Bandicoot 2: Cortex Strikes Back :: Look in the window that opens next to the game.
+Crash Bandicoot 3: Warped :: Look in the window that opens next to the game.
+Dark Cloud 2 :: Look in the window that opens next to the game.
+Mega Man Legends :: Look in the window that opens next to the game.
+Spyro 3: Year of the Dragon :: Look in the window that opens next to the game.
+MediEvil (1998) :: Look in the window that opens next to the game.
+MediEvil 2 :: Look in the window that opens next to the game.
+Puyo Puyo Tetris :: Look in the window that opens next to the game.
+Super Meat Boy :: Look in the window that opens next to the game.
+Death Road to Canada :: Look in the window that opens next to the game.
+Dragon Quest III HD-2D Remake :: Look in the window that opens next to the game.
+C&C Reloaded :: Look in the window that opens first.
+Command & Conquer: Mental Omega :: Look in the window that opens first.
+Cowtastic Cafe :: Look in the window that opens first.
+DOOM Eternal :: Look in the window that opens first.
+Halo The Master Chief Collection :: Look in the window that opens first.
+Resident Evil 4 Remake :: Look in the window that opens first.
+Hyperdimension Neptunia Re;Birth3 V Generation :: Look in the window that opens first.
+Sonic Dreams Collection :: Look in the window that opens first.
+Resident Evil 2 Remake :: Look for the window called APREF Connect. If it's not there, press Insert.
+Resident Evil 3 Remake :: Look for the window called APREF Connect. If it's not there, press Insert.
+Resident Evil 7 :: Look for the window called APREF Connect. If it's not there, press Insert.
+Outer Wilds :: In the main menu, press New Random Expedition and it asks.
+Sweet Defeat :: Press the AP button.
+Dark Souls II :: Use the window that opens with the game. :: /connect {address} {name}
+Lies of P :: Open the game's box to type in, called the console. :: /connect {address} {name}
+V Rising :: Start a private game and open its chat. :: .connect {name} {address}
+Voices of the Void :: Start a new story save, pause, and press F10. :: connect {address} {name}
+Duck Life 4 :: Look for the boxes in the corner of the screen.
+Fantastic Fist :: It asks where your saves usually are. Move with the arrow keys and press Enter.
+Cut the Rope :: Fill in the boxes and press Connect.

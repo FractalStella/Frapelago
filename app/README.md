@@ -8,6 +8,8 @@
 - `mods/`: our own small mods for Steam games. They connect by themselves, and switch the mod off again after opening.
 - `survey/`: how the list of games is made. `recipes.py` says what each game needs, `list.py` turns that into
   `games/list.json`, and `tried.json` remembers which of those already passed on Linux and Windows.
+  For games that ask where to connect, `boxes.py` says where a mod remembers that, so it's filled in, and `where.txt` says where the
+  game asks. `leads.txt` lists the games that get to the right place whatever is typed.
 - `runtime/`: a private Python and Archipelago, made by `tools/bundle.sh` and shipped in the installer.
 
 ## Running it

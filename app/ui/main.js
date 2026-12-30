@@ -166,7 +166,7 @@ function howTo({ at, line, leads, itself }, recipe, filled) {
     : itself ? "There's nothing to type. If it still asks, it's this."
     : filled ? "It's filled in for you already, so you only press its button to connect. If something is missing there, it's this."
     : leads ? "Then press its button to connect. Leave what's in the boxes, it gets to the right place by itself. If a box is empty, put this in."
-    : "It's this.";
+    : "Type in this address and this name.";
   return `${where} ${what}`.trim();
 }
 

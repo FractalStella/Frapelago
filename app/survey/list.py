@@ -409,7 +409,9 @@ for line in open(f"{HERE}/where.txt"):
     if line.strip() and not line.startswith("#"):
         title, at, *whole = line.strip().split(" :: ")
         if title in titles:
-            titles[title]["ask"] = {"at": at, **({"line": whole[0]} if whole else {}), **({"itself": True} if at.startswith("It connects by itself") else {})}
+            if at == "=":
+                at = titles[title]["play"]["recipe"].pop("once")
+            titles[title]["ask"] = {"at": at, **({"line": whole[0]} if whole else {}), **({"itself": True} if "onnects by itself" in at else {})}
         else:
             notes.append(("NO SUCH GAME", title, "in where.txt"))
 for title, boxes in BOXES.items():
