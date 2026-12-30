@@ -13,8 +13,9 @@ use crate::archipelago::{Archipelago, DISK};
 use crate::{OrSay, Result};
 
 const USUAL: &str = "archipelago.gg";
-/// This computer's own address, in as many letters as the usual one has. Two spellings, for with and without a port.
-const HERE: &str = "127.000.000.01";
+/// This computer's own address, in as many letters as the usual one has. Windows doesn't know the one with zeros, and
+/// Linux, which Proton asks too, doesn't know the one in brackets.
+const HERE: &str = if cfg!(windows) { "[0:0:0:0:0::1]" } else { "127.000.000.01" };
 const HERE_WITH_PORT: &str = "localhost:38281";
 const PORT: &str = "38281";
 /// Files that people can read may change length, so they get the plain words.
@@ -240,13 +241,13 @@ mod tests {
     fn the_usual_address_becomes_this_computer() {
         let wide = |t: &str| t.bytes().flat_map(|b| [b, 0]).collect::<Vec<_>>();
         let here = |t: &str| start_here(t.as_bytes(), false).map(|b| String::from_utf8(b).unwrap());
-        assert_eq!(here("\x00archipelago.gg:38281\x00").unwrap(), "\x00127.000.000.01:38281\x00");
-        assert_eq!(here("\x00archipelago.gg:12345\x00").unwrap(), "\x00127.000.000.01:38281\x00");
+        assert_eq!(here("\x00archipelago.gg:38281\x00").unwrap(), format!("\x00{HERE}:38281\x00"));
+        assert_eq!(here("\x00archipelago.gg:12345\x00").unwrap(), format!("\x00{HERE}:38281\x00"));
         assert_eq!(here("\x00archipelago.gg:\x00").unwrap(), "\x00localhost:38281\x00");
-        assert_eq!(here("\x00archipelago.gg\x00").unwrap(), "\x00127.000.000.01\x00");
+        assert_eq!(here("\x00archipelago.gg\x00").unwrap(), format!("\x00{HERE}\x00"));
         assert_eq!(here("https://archipelago.gg/room"), None);
         assert_eq!(here("go to archipelago.gg for more"), None);
-        assert_eq!(start_here(&wide("\x00archipelago.gg:38281\x00"), false).unwrap(), wide("\x00127.000.000.01:38281\x00"));
+        assert_eq!(start_here(&wide("\x00archipelago.gg:38281\x00"), false).unwrap(), wide(&format!("\x00{HERE}:38281\x00")));
         assert_eq!(start_here(b"APHost = \"archipelago.gg:12345\"", true).unwrap(), b"APHost = \"localhost:38281\"");
         assert_eq!(start_here(b"see https://archipelago.gg/faq", true), None);
     }
@@ -288,7 +289,7 @@ async def server(game, *_):
         await game.send('[{"cmd": "Connected"}]')
 async def main():
     async with websockets.serve(server, "127.0.0.1", 38399):
-        for address in ("localhost", "127.000.000.01", "127.0.0.1"):
+        for address in ("localhost", sys.argv[2], "127.0.0.1"):
             for _ in range(40):
                 try:
                     async with websockets.connect(f"ws://{address}:38281") as game:
@@ -316,7 +317,7 @@ asyncio.run(main())
         let mut command = ap.hook("relay").unwrap();
         let program = command.as_std().get_program().to_owned();
         command = tokio::process::Command::new(program);
-        let done = command.arg(&script).arg(&from).env_remove("HTTP_PROXY").env_remove("http_proxy").output().await.unwrap();
+        let done = command.arg(&script).arg(&from).arg(HERE).env_remove("HTTP_PROXY").env_remove("http_proxy").output().await.unwrap();
         std::fs::remove_file(&from).unwrap(); // which also ends it
         assert!(done.status.success(), "{} {}", String::from_utf8_lossy(&done.stdout), String::from_utf8_lossy(&done.stderr));
     }
