@@ -261,6 +261,12 @@ def describe(game, addon, report, world):
         if not told["create"]:
             del told["create"]
             told["broken"] = True
+    if name == "Ocarina of Time but it's just Master Quest Water Temple":  # the game that comes with Archipelago, with other rules
+        wanted = told["create"] = [{"setting": "oot_options.rom_file", "title": "Ocarina of Time", "md5s": ["5bd1fe107bf8106b2ab6650abecd54d6", "6697768a7a7df2dd27a692a2638ea90b", "05f0f3ebacbc8df9243b6148ffe4792f"]}]
+        told["play"] = {"console": {"files": wanted, "own": dict(zip(("client", "script"), OWN_CLIENTS["Ocarina of Time"]))}}
+        told.pop("broken", None)
+        told["about"] = "Nintendo 64 games may not run on Linux."
+        return told
     if name == "Super Junkoid":
         snes, wanted = True, [{"setting": "sm_options.rom_file", "title": "Super Metroid (JU)", "md5s": ["21f3e98df4780ee1c667b84e57d88675"]}]
     if not addon and name == "SMZ3":  # made from two games

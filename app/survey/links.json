@@ -1,7 +1,8 @@
 {
 "A Robot Named Fight!": {"source": "BetaSprite/ARNFArchipelago", "inside": "arnf=worlds/ARNF/"},
 "ANTONBLAST": {"source": "ishaeromax/Antonblast-Archipelago", "inside": "antonblast=antonblast-archipelago/"},
-"Blasphemous 2": {"download": "https://github.com/BrandenEK/BlasII.Randomizer.Multiworld/releases"},
+"Blasphemous 2": {"source": "TRPG0/Archipelago", "branch": "blas2", "inside": "blasphemous2=worlds/blasphemous2/", "guide": "https://github.com/BrandenEK/BlasII.Randomizer.Multiworld"},
+"Final Fantasy 6 Worlds Collide": {"download": "https://bigmalletman.com/dl/ff6wc.apworld", "guide": "https://docs.google.com/document/d/1ZN-eO3ZasTEAReGCRP7l9tgI-kEh0GG4gJxVv7JOlyk"},
 "Brutal Orchestra": {"download": "https://github.com/DeadEyeDv/Brutal-Orchestra-Archipelago/releases"},
 "Celeste": {"download": "https://github.com/doshyw/CelesteArchipelago/releases"},
 "Clique": {"source": "ThePhar/Archipelago", "branch": "clique2", "inside": "clique=worlds/clique/"},

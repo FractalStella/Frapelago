@@ -428,6 +428,8 @@ mod("Stardew Valley", get("Pathoschild/SMAPI", r"SMAPI-[\d.]*-installer\.zip", "
 mod("Silver Daze", get("udime123/Silver-Daze-APWorld", r"ArchipelagoSilverDaze\.json", "{game}/www"), once="In the game, press New Game, then Archipelago.")
 mod("Lingo", workshop=[3092505110], once="In the game, press Level, then pick Archipelago Randomizer.")
 mod("Aquaria", get("", "{game}", "{own}=Aquaria"), get("tioui/Aquaria_Randomizer", r"Aquaria_Randomizer-[\w.-]*-Windows\.zip", "{own}/Aquaria"), type_in=False, open=[["{own}/Aquaria/aquaria_randomizer.exe", "--name", "{name}", "--server", "{address}"]])
+mod("Blasphemous 2", get("=https://github.com/BrandenEK/BlasII.ModdingTools/raw/main/win64.zip", ".*", "{game}"),
+    *[get(f"BrandenEK/BlasII.{n}", ALL_ZIPS, "{game}/Modding") for n in ("ModdingAPI", "Framework.UI", "Framework.Menus", "QualityOfLife", "Randomizer", "Randomizer.Multiworld")], steam=2114740)
 BLASPHEMOUS = ["ModdingAPI", "CheatConsole", "Framework.Levels", "Framework.Menus", "Framework.UI", "Randomizer", "Randomizer.Multiworld", "DoubleJump"]
 mod("Blasphemous", get("=https://github.com/BrandenEK/Blasphemous.ModdingTools/raw/main/modding-tools-windows.zip", ".*", "{game}"), *[get(f"BrandenEK/Blasphemous.{n}", ALL_ZIPS, "{game}/Modding") for n in BLASPHEMOUS],
     get("BrandenEK/Blasphemous.BootsOfPleading", ALL_ZIPS, "{game}/Modding"), steam=774361)
