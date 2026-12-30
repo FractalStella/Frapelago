@@ -77,21 +77,25 @@ pub async fn ready(app: &Archipelago, wanted: &Emulator, own: &Path, shown: &BTr
     let (name, release) = match wanted.kind {
         Kind::Pcsx2 => ("pcsx2", release("PCSX2/pcsx2", r"pcsx2-.*-windows-x64-Qt\.7z", r"pcsx2-.*-linux-appimage-x64-Qt\.AppImage")),
         Kind::DuckStation => ("duckstation", release("stenzek/duckstation", r"duckstation-windows-x64-release\.zip", r"DuckStation-x64\.AppImage")),
-        Kind::Ppsspp => ("ppsspp", release("hrydgard/ppsspp", r"(?i)ppsspp.*win(dows)?.*\.zip", r"(?i)ppsspp.*x86_64\.AppImage|ppsspp.*x64\.AppImage")),
+        Kind::Ppsspp => ("ppsspp", release("hrydgard/ppsspp", r"(?i)ppsspp-v[\w.-]*windows-x64\.zip", r"(?i)ppsspp.*x86_64\.AppImage|ppsspp.*x64\.AppImage")),
     };
     let folder = app.data.join(name);
     let programs: &[&str] = match (wanted.kind, cfg!(windows)) {
         (Kind::Pcsx2, true) => &["pcsx2-qt.exe"],
         (Kind::DuckStation, true) => &["duckstation-qt-x64-ReleaseLTCG.exe", "duckstation-qt-x64-ReleaseLTCG-SSE2.exe"],
         (Kind::Ppsspp, true) => &["PPSSPPWindows64.exe", "ppsspp_win/PPSSPPWindows64.exe"],
-        (_, false) => &["AppRun"],
+        (_, false) => &["AppRun", "bin/PPSSPPSDL", "usr/bin/PPSSPPSDL"],
     };
     let running = if cfg!(windows) { programs.iter().any(|p| steam::is_running(p.rsplit('/').next().unwrap_or(p))) } else { [("pcsx2-qt"), ("duckstation-qt"), ("PPSSPPSDL")].iter().any(|p| p.to_lowercase().starts_with(name) && steam::is_running(p)) };
     if running {
         return Err(Error("The emulator is already open. Close it, then press Play again.".into()));
     }
     let installed = app.newest_program(&release, &folder, false).await?;
-    let program = programs.iter().map(|p| installed.join(p)).find(|p| p.is_file()).or_say(BROKEN)?;
+    let program = programs.iter().map(|p| installed.join(p)).find(|p| p.is_file());
+    if program.is_none() {
+        eprintln!("no {programs:?} in {:?}", std::fs::read_dir(&installed).map(|d| d.flatten().map(|e| e.path()).take(30).collect::<Vec<_>>()));
+    }
+    let program = program.or_say(BROKEN)?;
     let settings: Vec<_> = wanted.settings.iter().map(|s| {
         let (path, value) = s.split_once('=').or_say(BROKEN)?;
         let (section, name) = path.rsplit_once('.').or_say(BROKEN)?;

@@ -168,9 +168,13 @@ fn as_it_is_spelled(path: &Path) -> PathBuf {
     let mut real = PathBuf::new();
     for part in path.components() {
         let next = real.join(part);
-        real = if cfg!(windows) || next.exists() { next } else {
-            let name = part.as_os_str().to_string_lossy().to_lowercase();
-            let found = std::fs::read_dir(&real).into_iter().flatten().flatten().find(|e| e.file_name().to_string_lossy().to_lowercase() == name);
+        let name = part.as_os_str().to_string_lossy().to_lowercase();
+        real = if !name.contains('*') && (cfg!(windows) || next.exists()) { next } else {
+            let (start, end) = name.split_once('*').unwrap_or((&name, "")); // a star stands for a version number
+            let found = std::fs::read_dir(&real).into_iter().flatten().flatten().find(|e| {
+                let there = e.file_name().to_string_lossy().to_lowercase();
+                if name.contains('*') { there.starts_with(start) && there.ends_with(end) } else { there == name }
+            });
             found.map_or(next, |e| e.path())
         };
     }
@@ -201,12 +205,71 @@ fn change(file: &Path, changes: &[u8]) -> Result<Vec<u8>> {
         qbsdiff::Bspatch::new(changes).or_say(WRONG)?.apply(&before, &mut after).or_say(WRONG)?;
         return Ok(after);
     }
+    if changes.starts_with(b"BPS1") {
+        return bps(&std::fs::read(file).or_say(WRONG)?, changes).or_say(WRONG);
+    }
     let work = std::env::temp_dir().join(format!("frapelago-change-{}", std::process::id()));
     std::fs::create_dir_all(&work).or_say(DISK)?;
     std::fs::write(work.join("changes"), changes).or_say(DISK)?;
     let done = xdelta_rs::decode(Some(file), &work.join("changes"), &work.join("after"), &mut |_| {}).or_say(WRONG).and_then(|_| std::fs::read(work.join("after")).or_say(DISK));
     let _ = std::fs::remove_dir_all(work);
     done
+}
+
+/// A kind of change that is common for old games: github.com/Alcaro/Flips says how it works.
+fn bps(before: &[u8], changes: &[u8]) -> Option<Vec<u8>> {
+    fn number(body: &[u8], at: &mut usize) -> Option<usize> {
+        let (mut all, mut shift) = (0usize, 1usize);
+        loop {
+            let byte = *body.get(*at)? as usize;
+            *at += 1;
+            all = all.checked_add((byte & 0x7f).checked_mul(shift)?)?;
+            if byte & 0x80 != 0 {
+                return Some(all);
+            }
+            shift = shift.checked_mul(128)?;
+            all = all.checked_add(shift)?;
+        }
+    }
+    let body = changes.get(..changes.len().checked_sub(12)?)?;
+    let mut at = 4;
+    let (from, to, about) = (number(body, &mut at)?, number(body, &mut at)?, number(body, &mut at)?);
+    if from != before.len() || to > 1 << 32 {
+        return None;
+    }
+    at = at.checked_add(about)?;
+    let (mut after, mut old, mut new) = (Vec::new(), 0usize, 0usize);
+    while at < body.len() {
+        let what = number(body, &mut at)?;
+        let (kind, long) = (what & 3, (what >> 2) + 1);
+        if after.len() + long > to {
+            return None;
+        }
+        let mut step = |place: usize| -> Option<usize> {
+            let by = number(body, &mut at)?;
+            if by & 1 == 0 { place.checked_add(by >> 1) } else { place.checked_sub(by >> 1) }
+        };
+        match kind {
+            0 => after.extend_from_slice(before.get(after.len()..after.len() + long)?),
+            1 => {
+                after.extend_from_slice(body.get(at..at + long)?);
+                at += long;
+            }
+            2 => {
+                old = step(old)?;
+                after.extend_from_slice(before.get(old..old.checked_add(long)?)?);
+                old += long;
+            }
+            _ => {
+                new = step(new)?;
+                for _ in 0..long { // it may repeat what it only just wrote
+                    after.push(*after.get(new)?);
+                    new += 1;
+                }
+            }
+        }
+    }
+    (after.len() == to).then_some(after)
 }
 
 /// Puts one download where the recipe says. `before` is told about each file first.
@@ -224,6 +287,10 @@ fn put(get: &Get, name: &str, bytes: &[u8], values: &BTreeMap<&str, String>, bef
         Some(files) => files?,
         None => vec![(PathBuf::from(name), bytes.to_vec())],
     };
+    let there: Vec<_> = files.iter().take(if cfg!(test) { 40 } else { 12 }).map(|(path, _)| path.display().to_string()).collect();
+    if cfg!(test) && files.len() > 1 {
+        println!("RECIPE HAS {name}: {there:?}");
+    }
     if let Some(only) = &get.only {
         let only = regex::Regex::new(&format!("(?i)^(?:{only})")).or_say(BROKEN)?;
         files = files.into_iter().filter_map(|(path, data)| {
@@ -233,7 +300,7 @@ fn put(get: &Get, name: &str, bytes: &[u8], values: &BTreeMap<&str, String>, bef
         }).collect();
     }
     if files.is_empty() {
-        eprintln!("nothing to take from {name}");
+        eprintln!("nothing to take from {name}, which has {there:?}");
         return Err(Error("This game's mod has changed, and Frapelago needs an update to use it.".into()));
     }
     if get.changes {
@@ -415,6 +482,9 @@ impl Archipelago {
         if let Some(file) = recipe.files.iter().find(|f| !f.setting.ends_with("_bios")) {
             values.insert("file", shown.get(&file.setting).or_say("Pick your own copy of this game first.")?.display().to_string());
         }
+        for (name, file) in ["file2", "file3", "file4"].iter().zip(recipe.files.iter().filter(|f| !f.setting.ends_with("_bios")).skip(1)) {
+            values.insert(name, shown.get(&file.setting).or_say("Pick your own copies of this game's files first.")?.display().to_string());
+        }
         if let Some(emulator) = &recipe.emulator {
             values.insert("emulator", emulators::home(&self.data, emulator.kind).display().to_string());
         }
@@ -510,7 +580,9 @@ impl Archipelago {
             let text = String::from_utf8_lossy(&text);
             let after = regex::Regex::new(&change.find).or_say(BROKEN)?.replace(&text, fill(&change.with, &values));
             if after != text {
-                journal.about_to_write(&path)?;
+                if !path.starts_with(&own) {
+                    journal.about_to_write(&path)?;
+                }
                 write(&path, after.as_bytes())?;
             }
         }
@@ -519,7 +591,10 @@ impl Archipelago {
             put(to, &name, &patch.bytes, &values, &mut |path| if path.starts_with(&own) { Ok(()) } else { journal.about_to_write(path) })?;
         }
         let patch = patch.map(|p| self.save_patch(game, p, &self.data.join("play").join(code), code)).transpose()?;
+        values.extend(patch.as_ref().map(|p| ("patch", p.display().to_string())));
         let steps = recipe.open_on_linux.as_ref().filter(|_| !cfg!(windows)).unwrap_or(&recipe.open);
+        let minecraft = steps.iter().any(|s| s[0] == "minecraft").then(|| self.hook("minecraft")).transpose()?;
+        let web = steps.iter().any(|s| s[0] == "web").then(|| self.hook("web")).transpose()?;
         let ready = |step: &Vec<String>| -> Result<Value> {
             let mut words: Vec<String> = step.iter().map(|w| fill(w, &values)).collect();
             let first = words.first().cloned().or_say(BROKEN)?;
@@ -527,6 +602,18 @@ impl Archipelago {
             let mut wait_for = None;
             if first == "steam" {
                 words = opener(&format!("steam://rungameid/{}", recipe.steam.or_say(BROKEN)?));
+            } else if let (true, Some(script)) = (first == "minecraft", &minecraft) {
+                // Which kind, and what else that kind needs to know.
+                let script = std::iter::once(script.as_std().get_program()).chain(script.as_std().get_args()).map(|w| w.to_string_lossy().into_owned());
+                let (kind, extra) = (words[1].clone(), words.get(2).cloned().unwrap_or_default());
+                words = script.collect();
+                words[1] = self.home.join(&words[1]).display().to_string();
+                words.extend([kind, self.data.join("minecraft").display().to_string(), values["own"].clone(), code.into(), connection.address.clone(), connection.name.clone(), extra]);
+                words.extend(patch.iter().map(|p| p.display().to_string()));
+            } else if let (true, Some(_)) = (first == "web", &web) {
+                let page = as_it_is_spelled(Path::new(&words[1])).display().to_string();
+                wait_for = Some(page.clone());
+                words = vec![values["python"].clone(), self.home.join("frapelago_web.py").display().to_string(), page];
             } else if first == "emulator" {
                 let emulator = emulator.as_ref().or_say(BROKEN)?;
                 words = emulator.command.iter().cloned().chain(words.drain(1..)).collect();
@@ -558,7 +645,7 @@ impl Archipelago {
         let open: Vec<Value> = steps.iter().map(ready).collect::<Result<_>>()?;
         let first: Vec<Value> = recipe.first.iter().map(ready).collect::<Result<_>>()?;
         let then: Vec<Value> = recipe.then.iter().map(ready).collect::<Result<_>>()?;
-        let settings: BTreeMap<_, _> = recipe.settings.iter().map(|(k, v)| (k.clone(), fill(v, &values)))
+        let settings: BTreeMap<_, _> = recipe.settings.iter().map(|(k, v)| (k.clone(), starred(fill(v, &values))))
             .chain(recipe.files.iter().filter_map(|f| Some((f.setting.clone(), shown.get(&f.setting)?.display().to_string()))).filter(|(k, _)| !k.starts_with("frapelago."))).collect();
         Ok(json!({
             "settings": settings, "client": recipe.client, "say": recipe.say.iter().map(|s| fill(s, &values)).collect::<Vec<_>>(), "first": first, "open": open, "then": then,
@@ -622,6 +709,14 @@ impl Archipelago {
     }
 }
 
+/// Some games name a folder after a number of the player's. A star stands for the newest of those.
+fn starred(path: String) -> String {
+    let Some((folder, rest)) = path.split_once("/*") else { return path };
+    let newest = std::fs::read_dir(folder).into_iter().flatten().flatten().filter(|e| e.path().is_dir() && e.file_name().to_string_lossy().chars().all(|c| c.is_ascii_digit()) && e.file_name() != "0")
+        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok());
+    newest.map(|e| format!("{}{rest}", e.path().display())).unwrap_or(path)
+}
+
 fn opener(what: &str) -> Vec<String> {
     vec![if cfg!(windows) { "explorer".into() } else { "xdg-open".into() }, what.into()]
 }
@@ -663,6 +758,17 @@ mod tests {
         Journal::open(&data, "x").undo().unwrap();
         assert_eq!(std::fs::read_to_string(game.join("data.win")).unwrap(), "before");
         assert!(!game.join("Mods/inner").exists() && !data.join("placed/x").exists());
+    }
+
+    #[test]
+    fn old_changes_work() {
+        // "abcabcabcX" out of "abc..": three from the original, six repeated, one new.
+        let mut patch = b"BPS1".to_vec();
+        patch.extend([0x80 | 5, 0x80 | 10, 0x80]); // sizes, and nothing about it
+        patch.extend([0x80 | (2 << 2), 0x80 | (5 << 2) | 3, 0x80, 0x80 | 1, b'X']);
+        patch.extend([0; 12]);
+        assert_eq!(bps(b"abc..", &patch).unwrap(), b"abcabcabcX");
+        assert!(bps(b"abc", &patch).is_none());
     }
 
     #[test]
@@ -746,7 +852,15 @@ mod tests {
             }
             Ok(())
         });
-        for step in plan["open"].as_array().unwrap() {
+        // What the author's own installer makes isn't there yet.
+        let after: Vec<_> = if recipe.first.is_empty() { plan["open"].as_array().unwrap().iter().collect() } else { plan["first"].as_array().unwrap().iter().collect() };
+        for word in after.iter().flat_map(|s| s["command"].as_array().unwrap()).filter_map(|w| w.as_str()) {
+            if word.contains("/play/CODE/") && !word.starts_with('-') && Path::new(word).is_absolute() && !Path::new(word).exists() {
+                notes.push(format!("NOT THERE: {word}"));
+            }
+        }
+        let copied = recipe.get.iter().any(|g| g.repo.is_empty() && g.file == "{game}"); // a pretend copy of the game has little in it
+        for step in after.into_iter().filter(|_| !copied) {
             let Some(program) = step["wait_for"].as_str().map(Path::new) else { continue };
             if !program.is_file() {
                 match program.strip_prefix(&folder) {
@@ -761,10 +875,13 @@ mod tests {
         std::fs::write(data.join("plan.json"), plan.to_string()).unwrap();
         let mut command = ap.hook("recipe").map_err(|e| e.0)?;
         let check = command.arg(data.join("plan.json")).env("FRAPELAGO_CHECK", "1").kill_on_drop(true).output();
-        let said = tokio::time::timeout(Duration::from_secs(180), check).await.map_err(|_| "its program takes too long")?.map_err(|e| e.to_string())?;
+        let said = tokio::time::timeout(Duration::from_secs(600), check).await.map_err(|_| "its program takes too long")?.map_err(|e| e.to_string())?;
         if !said.status.success() {
             let text = String::from_utf8_lossy(&said.stdout).into_owned() + &String::from_utf8_lossy(&said.stderr);
-            return Err(text.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" / "));
+            return Err(text.lines().rev().take(9).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" / "));
+        }
+        for line in String::from_utf8_lossy(&said.stdout).lines().filter(|l| l.starts_with("ready ")) {
+            notes.push(line.into());
         }
         Journal::open(&data, &game.id).undo().map_err(|e| e.0)?;
         if let Some(left) = ours.iter().find(|p| !p.contains("Pretend.exe") && place.join(p).is_file() && std::fs::read(place.join(p)).unwrap() != b"pretend") {

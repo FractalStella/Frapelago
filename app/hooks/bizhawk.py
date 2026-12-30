@@ -19,6 +19,13 @@ for setting, file in files.items():
     if group in settings.get_settings():
         setattr(settings.get_settings()[group], name, file)
 
+if files:  # some add-ons have no setting for it, and ask with a window of their own
+    ask = lambda *_, **__: next(iter(files.values()))  # noqa: E731
+    given, Utils.open_filename = Utils.open_filename, ask
+    for module in list(sys.modules.values()):
+        if getattr(module, "open_filename", None) is given:
+            module.open_filename = ask
+
 
 def open_game(game):
     script = Utils.local_path("data", "lua", "connector_bizhawk_generic.lua")

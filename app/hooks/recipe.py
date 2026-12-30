@@ -140,12 +140,23 @@ if __name__ == "__main__":
             print(wrong[-1], flush=True)
     if "FRAPELAGO_CHECK" in os.environ:  # only see whether everything it needs is there
         from worlds.LauncherComponents import components
-        if plan["client"] and plan["client"] not in [c.display_name for c in components]:
+        if plan["client"] and plan["client"] != "patch" and plan["client"] not in [c.display_name for c in components]:
             wrong.append(f"no program {plan['client']} in {[c.display_name for c in components][-6:]}")
         for line in plan["say"]:
             if line.startswith("call:"):
                 getattr(importlib.import_module(f"worlds.{line[5:].rsplit('.', 1)[0]}"), line.rsplit(".", 1)[1])
+        for step in plan["open"]:
+            if any("frapelago_minecraft" in word for word in step["command"]) and run(step).wait():
+                wrong.append("Minecraft isn't ready")
         sys.exit("; ".join(wrong) or 0)
+    if plan["client"] == "patch":  # the player's own file knows how to put itself in the game
+        plan["client"] = None
+        if plan["patch"]:
+            import worlds  # noqa: F401
+            from worlds.Files import AutoPatchRegister
+            handler = AutoPatchRegister.get_handler(plan["patch"])
+            if handler:
+                handler(plan["patch"]).patch(os.path.splitext(plan["patch"])[0])
     for step in plan["first"]:
         print("first", step["command"], flush=True)
         done = subprocess.run(step["command"], cwd=step["folder"], env={**os.environ, **step["env"]}, stdin=subprocess.DEVNULL, timeout=900)

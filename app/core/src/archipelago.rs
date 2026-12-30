@@ -520,6 +520,21 @@ impl Archipelago {
                 let disc = shown.values().next().or_say("Pick your own copy of this game first.")?;
                 let play = self.data.join("play").join(code);
                 let emulator = self.dolphin(&play.join(&game.id), &dolphin.settings).await?;
+                for (disc, codes) in &dolphin.codes {
+                    let folder = self.data.join("dolphin-settings/GameSettings");
+                    std::fs::create_dir_all(&folder).or_say(DISK)?;
+                    std::fs::write(folder.join(format!("{disc}.ini")), format!("[Gecko]\n$Archipelago\n{codes}\n[Gecko_Enabled]\n$Archipelago\n")).or_say(DISK)?;
+                }
+                let over = match (&dolphin.over, &patch) {
+                    (Some(over), _) => {
+                        let file = self.newest_file(over, &self.data.join("files").join(&game.id), &format!("mods/{}", game.id), as_it_is).await?;
+                        Some(over_the_disc(disc, &std::fs::read(file).or_say(DISK)?, &play.join(format!("{} over", game.id)))?)
+                    }
+                    (None, Some(patch)) if dolphin.own_over => Some(over_the_disc(disc, &patch.bytes, &play.join(format!("{} over", game.id)))?),
+                    _ => None,
+                };
+                let patch = patch.filter(|_| !dolphin.own_over);
+                let disc = over.as_ref().unwrap_or(disc);
                 let file = patch.map(|p| self.save_patch(game, p, &play, code)).transpose()?;
                 let mut command = self.hook("dolphin")?;
                 command.arg(file.unwrap_or_default()).arg(login(connection)).arg(json!(shown).to_string()).arg(json!(emulator).to_string())
@@ -537,12 +552,30 @@ impl Archipelago {
                 if files.is_empty() {
                     return Err(Error("Pick your own copy of this game first.".into()));
                 }
+                let play = self.data.join("play").join(code);
+                if let Some(bios) = files.remove("frapelago.ps1_bios") {
+                    let folder = self.data.join("bizhawk/Firmware"); // it recognizes them by what's inside
+                    std::fs::create_dir_all(&folder).or_say(DISK)?;
+                    std::fs::copy(&bios, folder.join(bios.file_name().or_say(BROKEN)?)).or_say(DISK)?;
+                }
                 // BizHawk names saves after the file, so every shared game gets its own name.
+                if patch.is_none() && console.own.is_none() {
+                    for file in files.values_mut() {
+                        *file = own_name(file, &play, &format!("{} {code}", game.id))?;
+                    }
+                }
                 let file = patch.map(|p| self.save_patch(game, p, &self.data.join("play").join(code), code)).transpose()?;
                 let mut command = self.hook(if console.own.is_some() { "own_client" } else if console.snes { "snes" } else { "bizhawk" })?;
                 command.arg(file.unwrap_or_default()).arg(login(connection)).arg(json!(files).to_string()).arg(emulator.to_string());
                 if let Some(own) = &console.own {
-                    command.arg(&own.client).arg(&own.script);
+                    let script = match &own.from {
+                        Some(repo) => {
+                            let script = Release { repo: repo.clone(), file: regex::escape(&own.script), inside: None };
+                            self.newest_file(&script, &self.data.join("files/scripts"), &format!("mods/{}", own.script), as_it_is).await?
+                        }
+                        None => own.script.clone().into(),
+                    };
+                    command.arg(&own.client).arg(script).arg(&play).arg(code);
                 } else if console.snes {
                     let file = if cfg!(windows) { r"sni-.*windows-amd64\.zip" } else { r"sni-.*linux-amd64\.tar\.xz" };
                     let sni = Release { repo: "alttpo/sni".into(), file: file.into(), inside: None };
@@ -817,6 +850,61 @@ fn unzip(bytes: &[u8], keep: &str, to: &Path) -> zip::result::ZipResult<()> {
     Ok(())
 }
 
+/// Unpack a mod that lies over a disc, and write down for Dolphin what goes with what.
+fn over_the_disc(disc: &Path, zipped: &[u8], folder: &Path) -> Result<PathBuf> {
+    let _ = std::fs::remove_dir_all(folder);
+    zip::ZipArchive::new(std::io::Cursor::new(zipped)).and_then(|mut z| z.extract(folder)).or_say(BROKEN)?;
+    let inside = folder.join("Riivolution");
+    let root = if inside.join("Riivolution").is_dir() || inside.join("riivolution").is_dir() { inside } else { folder.to_path_buf() };
+    let mut todo = vec![folder.to_path_buf()];
+    let mut plan = None;
+    while let Some(next) = todo.pop() {
+        for entry in std::fs::read_dir(next).or_say(DISK)?.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                todo.push(path);
+            } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("xml")) {
+                plan = Some(path);
+            }
+        }
+    }
+    let plan = plan.or_say(BROKEN)?;
+    let text = std::fs::read_to_string(&plan).or_say(BROKEN)?;
+    let parts = regex::Regex::new(r#"<(section|option)\b[^>]*?\bname\s*=\s*"([^"]*)""#).or_say(BROKEN)?;
+    let (mut section, mut options) = (String::new(), vec![]);
+    for part in parts.captures_iter(&text) {
+        if &part[1] == "section" {
+            section = part[2].to_string();
+        } else {
+            options.push(json!({ "section-name": section, "option-name": &part[2], "choice": 1 }));
+        }
+    }
+    let to = folder.join("game.json");
+    std::fs::write(&to, json!({
+        "type": "dolphin-game-mod-descriptor", "version": 1, "base-file": disc,
+        "riivolution": { "patches": [{ "xml": plan, "root": root, "options": options }] },
+    }).to_string()).or_say(DISK)?;
+    Ok(to)
+}
+
+/// The player's game under a name of its own. A disc's `.cue` only says where the disc is, so that one gets rewritten.
+fn own_name(file: &Path, folder: &Path, name: &str) -> Result<PathBuf> {
+    std::fs::create_dir_all(folder).or_say(DISK)?;
+    let ending = file.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let ours = folder.join(format!("{name}.{ending}"));
+    if ending == "cue" {
+        let from = file.parent().or_say(BROKEN)?.display().to_string();
+        let text = String::from_utf8_lossy(&std::fs::read(file).or_say(DISK)?).into_owned();
+        let text = regex::Regex::new(r#"(?m)^(\s*FILE\s+")([^"]+)""#).or_say(BROKEN)?.replace_all(&text, |found: &regex::Captures| {
+            format!("{}{}\"", &found[1], Path::new(&from).join(&found[2]).display())
+        }).into_owned();
+        std::fs::write(&ours, text).or_say(DISK)?;
+    } else if !ours.exists() && std::fs::hard_link(file, &ours).is_err() {
+        std::fs::copy(file, &ours).or_say(DISK)?;
+    }
+    Ok(ours)
+}
+
 /// Unpack BizHawk for Linux, whose files sit inside a folder named after its version.
 fn untar(bytes: &[u8], to: &Path) -> std::io::Result<()> {
     for entry in tar::Archive::new(flate2::read::GzDecoder::new(bytes)).entries()? {
@@ -898,7 +986,30 @@ fn unpack_dolphin(bytes: Vec<u8>, folder: &Path, url: &str) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use std::io::Write;
+
+    #[test]
+    fn games_get_a_name_of_their_own() {
+        let folder = tempfile::tempdir().unwrap();
+        let (cue, play) = (folder.path().join("Game.cue"), folder.path().join("play"));
+        std::fs::write(&cue, "FILE \"Game.bin\" BINARY\r\n  TRACK 01 MODE2/2352\r\n").unwrap();
+        let ours = std::fs::read_to_string(own_name(&cue, &play, "game CODE").unwrap()).unwrap();
+        assert_eq!(ours, format!("FILE \"{}\" BINARY\r\n  TRACK 01 MODE2/2352\r\n", folder.path().join("Game.bin").display()));
+    }
+
+    #[test]
+    fn mods_lie_over_a_disc() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        zip.start_file("Riivolution/riivolution/mod.xml", zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut zip, br#"<wiidisc><options><section name="A mod"><option id="x" name="On"><choice name="Yes"/></option></section></options></wiidisc>"#).unwrap();
+        let made = over_the_disc(Path::new("game.iso"), &zip.finish().unwrap().into_inner(), &folder.path().join("over")).unwrap();
+        let made: Value = serde_json::from_slice(&std::fs::read(made).unwrap()).unwrap();
+        let patch = &made["riivolution"]["patches"][0];
+        assert_eq!(patch["options"], json!([{ "section-name": "A mod", "option-name": "On", "choice": 1 }]));
+        assert!(Path::new(patch["root"].as_str().unwrap()).join("riivolution/mod.xml").is_file());
+    }
 
     #[test]
     fn addons_are_saved_the_way_archipelago_wants() {

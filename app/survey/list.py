@@ -117,6 +117,15 @@ def https(url):
 OWN_CLIENTS = {"Ocarina of Time": ("OoT Client", "connector_oot.lua"), "The Legend of Zelda": ("Zelda 1 Client", "connector_tloz.lua"),
                "MegaMan Battle Network 3": ("MMBN3 Client", "connector_mmbn3.lua"), "Links Awakening DX": ("Links Awakening DX Client", "connector_ladx_bizhawk.lua"),
                "Adventure": ("Adventure Client", "connector_adventure.lua")}
+# Console games whose add-on doesn't say so itself: which systems, and what the player has to bring.
+BIOS = {"setting": "frapelago.ps1_bios", "title": "your PlayStation's BIOS"}
+IN_BIZHAWK = {"Spyro the Dragon": ("USA, as a .cue", [BIOS]), "Spirit Tracks": ("Europe or USA", []), "The Legend of Zelda - Phantom Hourglass": ("Europe or USA", []),
+              "Paper Mario": ("USA", []), "Pokemon Snap": ("USA", []), "Crystalis": ("USA", []), "The Guardian Legend": ("USA", []), "New Super Mario Bros. DS": ("USA", [])}
+N64 = {  # each changes the player's game with a program of its own
+    "Glover": ("Glover Client", "connector_glover_bizhawk.lua", None, "glover_options.rom_path"), "Banjo-Tooie": ("Banjo-Tooie Client", "connector_banjo_tooie_bizhawk.lua", None, "banjo_tooie_options.rom_path"),
+    "Star Fox 64": ("Star Fox 64 Client", "connector_sf64_bizhawk.lua", None, "sf64_options.rom_path"), "Shadowgate 64": ("Shadowgate 64 Client", "", None, "frapelago.shadowgate_64"),
+    "Diddy Kong Racing": ("Diddy Kong Racing Client", "connector_diddy_kong_racing.lua", "zakwiz/DiddyKongRacingAP", "frapelago.diddy_kong_racing"),
+}
 CLIENTS = {"Zillion": "Zillion Client", "ChecksFinder": "ChecksFinder Client", "Undertale": "Undertale Client", "Secret of Evermore": "SNI Client"}
 
 
@@ -130,9 +139,58 @@ DOLPHIN = {
     "Custom Robo": ("USA, as an .iso", "iso_file"), "Mega Man X Command Mission": ("Europe, as an .iso", "iso_file"), "Pokémon Battle Revolution": ("USA, as an .iso", "rom_file"),
     "Mario Kart Double Dash": ("USA", None), "One Piece Unlimited Cruise 1": ("Europe", None), "Naruto Clash of Ninja 2": ("USA", None), "Hello Kitty: Roller Rescue": ("USA", None),
     "Carnival Games MiniGolf": ("Europe", None), "Create": ("Europe or USA", None), "Marbles! Balance Challenge": ("Europe", None), "Sonic Riders": ("USA", None),
-    "Shadow The Hedgehog": ("USA", None),
+    "Shadow The Hedgehog": ("USA", None), "Super Mario Galaxy": ("USA, as an .iso", "iso_file"), "Sonic Colours (Wii)": ("Europe or USA, as an .iso", "iso_file"),
+    "Kirby Air Ride": ("USA", None), "Super Smash Bros. Melee": ("USA, version 1.02, as an .iso", None), "Donkey Kong Country Returns": ("USA version 1.01, or Europe", None),
 }
-DOLPHIN_SETTINGS = {"Pikmin 2": ["Dolphin.Core.RAMOverrideEnable=True", "Dolphin.Core.MEM1Size=67108864"], "Paper Mario: The Thousand-Year Door": ["Dolphin.Core.MMU=True"],
+OVER_THE_DISC = {"Kirby Air Ride": {"over": {"repo": "DeDeDeK/karchipelago-mod", "file": r"Riivolution\.zip"}}, "Super Smash Bros. Melee": {"own_over": True},
+                 "Donkey Kong Country Returns": {"codes": {
+                     "SF8E01": """C22E5CD8 00000005
+5763E8FE 736E0007
+3DE0817F 61EFC020
+7C6F1A14 88630000
+69CE0007 7C637430
+70630001 00000000
+0410A23C 4800001C
+0410A388 48000014
+C2316B0C 00000003
+3CC0817F 60C6C02C
+90060000 90040000
+60000000 00000000
+C22E69AC 00000009
+2C0A0000 41820038
+2C0A0004 40820034
+54CEE13E 71CE000F
+55C3E8FE 71CE0007
+3DE0817F 61EFC02A
+7C6F18AE 69CE0007
+7C637430 70640001
+48000008 38800001
+60000000 00000000
+042E69A8 60000000""",
+                     "SF8P01": """C22E54D8 00000005
+5763E8FE 736E0007
+3DE0817F 61EFC020
+7C6F1A14 88630000
+69CE0007 7C637430
+70630001 00000000
+0410A18C 4800001C
+0410A2D8 48000014
+C231611C 00000003
+3CC0817F 60C6C02C
+90060000 90040000
+60000000 00000000
+C22E61AC 00000009
+2C0A0000 41820038
+2C0A0004 40820034
+54CEE13E 71CE000F
+55C3E8FE 71CE0007
+3DE0817F 61EFC02A
+7C6F18AE 69CE0007
+7C637430 70640001
+48000008 38800001
+60000000 00000000
+042E61A8 60000000"""}}}
+DOLPHIN_SETTINGS = {"Donkey Kong Country Returns": ["Dolphin.Core.EnableCheats=True"], "Pikmin 2": ["Dolphin.Core.RAMOverrideEnable=True", "Dolphin.Core.MEM1Size=67108864"], "Paper Mario: The Thousand-Year Door": ["Dolphin.Core.MMU=True"],
                     "Pokémon Battle Revolution": ["Graphics.Hacks.EFBToTextureEnable=False"]}
 MAKES = {"Custom Robo", "Mega Man X Command Mission"}  # these leave opening the game to the player
 SAVE_SLOT_3 = {"Create", "Marbles! Balance Challenge"}
@@ -152,7 +210,7 @@ def recipe(game, told, client):
     if link := https(game.get("guide")):
         written.setdefault("guide", link)
     written["files"] = [{**f, "setting": f["setting"] + told["id"] if f["setting"] == "frapelago." else f["setting"]} for f in written.get("files", [])]
-    return {k: v for k, v in written.items() if v}
+    return {k: v for k, v in written.items() if v or k == "program"}  # any folder will do for a program without a name
 
 
 def describe(game, addon, report, world):
@@ -192,6 +250,17 @@ def describe(game, addon, report, world):
         if name == "Ocarina of Time":
             told["about"] = "Nintendo 64 games may not run on Linux."
         return told
+    if name in N64:
+        program, script, source, setting = N64[name]
+        told["play"] = {"console": {"files": [{"setting": setting, "title": f"{game['game'].split(' (')[0]} (USA)"}], "own": {"client": program, "script": script, **({"from": source} if source else {})}}}
+        told["about"] = "Nintendo 64 games may not run on Linux."
+        return told
+    if name in IN_BIZHAWK and (addon or name != "Crystalis"):
+        version, more = IN_BIZHAWK[name]
+        told["play"] = {"console": {"files": [*(wanted or [{"setting": f"frapelago.{told['id']}", "title": f"{game['game'].split(' (')[0]} ({version})"}]), *more]}}
+        if name in ("Paper Mario", "Pokemon Snap"):
+            told["about"] = "Nintendo 64 games may not run on Linux."
+        return told
     if snes or emulated and (files or not patched):
         told["play"] = {"console": {"files": wanted or [{"setting": f"frapelago.{told['id']}", "title": game["game"]}]}}
         if snes:
@@ -223,7 +292,7 @@ def describe(game, addon, report, world):
         file = {"setting": f"{world['settings_key']}.{setting}" if setting else f"frapelago.{told['id']}", "title": f"{game['game'].split(' (')[0]} ({version})"}
         if md5s := next((f["md5s"] for f in world.get("files") or [] if f["name"] == setting and f["md5s"]), None):
             file["md5s"] = md5s
-        dolphin = {"client": client, **({"makes" if name in MAKES else "opens": True} if setting else {}), **({"settings": DOLPHIN_SETTINGS[name]} if name in DOLPHIN_SETTINGS else {})}
+        dolphin = {"client": client, **({"makes" if name in MAKES else "opens": True} if setting else {}), **({"settings": DOLPHIN_SETTINGS[name]} if name in DOLPHIN_SETTINGS else {}), **OVER_THE_DISC.get(name, {})}
         told["play"] = {"console": {"files": [file], "dolphin": dolphin}}
         if name in SAVE_SLOT_3:
             told["about"] = "Always play on save slot 3."

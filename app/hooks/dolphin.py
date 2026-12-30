@@ -16,7 +16,7 @@ import frapelago_open  # noqa: E402
 import psutil  # noqa: E402
 import settings  # noqa: E402
 
-DISCS = (".iso", ".gcm", ".ciso", ".rvz", ".wbfs", ".gcz", ".wia", ".elf", ".dol")
+DISCS = (".iso", ".gcm", ".ciso", ".rvz", ".wbfs", ".gcz", ".wia", ".elf", ".dol", ".json")
 Popen = subprocess.Popen
 all_processes = psutil.process_iter
 opened = set()

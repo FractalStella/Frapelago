@@ -300,7 +300,7 @@ pub struct Console {
     pub own: Option<OwnClient>,
     /// GameCube and Wii games open in Dolphin, and connect through their add-on's own program.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dolphin: Option<Dolphin>,
+    pub dolphin: Option<Box<Dolphin>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -314,6 +314,15 @@ pub struct Dolphin {
     /// The program makes the player's own version next to their patch, and leaves opening it to us.
     #[serde(default)]
     pub makes: bool,
+    /// A mod that Dolphin puts over the disc, without changing it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub over: Option<Release>,
+    /// The player's own file is such a mod.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own_over: bool,
+    /// Codes this game needs, by the disc's own number.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub codes: BTreeMap<String, String>,
     /// Settings of Dolphin's that this game needs, as `File.Section.Name=value`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<String>,
@@ -324,8 +333,11 @@ pub struct Dolphin {
 pub struct OwnClient {
     /// Its name in Archipelago's launcher.
     pub client: String,
-    /// The script's name in Archipelago's `data/lua`.
+    /// The script's name in Archipelago's `data/lua`. The add-on may bring it. Without one, the program looks into the emulator.
     pub script: String,
+    /// Where its author publishes that script, if it's apart from the add-on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -347,6 +359,8 @@ pub fn hook(name: &str) -> Option<&'static str> {
         "client" => Some(include_str!("../../hooks/client.py")),
         "own_client" => Some(include_str!("../../hooks/own_client.py")),
         "recipe" => Some(include_str!("../../hooks/recipe.py")),
+        "minecraft" => Some(include_str!("../../hooks/minecraft.py")),
+        "web" => Some(include_str!("../../hooks/web.py")),
         "snes" => Some(include_str!("../../hooks/snes.py")),
         "wizard" => Some(include_str!("../../hooks/wizard.py")),
         "bizhawk" => Some(include_str!("../../hooks/bizhawk.py")),
@@ -387,7 +401,7 @@ mod tests {
                     assert!(!recipe.open.is_empty() || recipe.client.is_some(), "{} opens nothing", game.id);
                     let text = serde_json::to_string(recipe).unwrap();
                     assert!(!text.contains("{game}") || recipe.steam.is_some() || recipe.program.is_some(), "{} needs a folder", game.id);
-                    let known = ["game", "own", "documents", "roaming", "local", "user", "file", "host", "port", "address", "name", "emulator", "program", "ap", "python"];
+                    let known = ["game", "own", "documents", "roaming", "local", "user", "file", "host", "port", "address", "name", "emulator", "program", "ap", "python", "patch", "file2", "file3", "file4"];
                     names.captures_iter(&text).for_each(|n| assert!(known.contains(&&n[1]), "{} asks for {}", game.id, &n[1]));
                 }
                 super::Play::Hook(name) => assert!(super::hook(name).is_some(), "{name}"),

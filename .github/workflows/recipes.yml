@@ -1,7 +1,7 @@
 name: Recipes
 on:
   pull_request:
-    paths: [app/games/list.json, app/core/**, app/hooks/recipe.py, app/survey/steam_ids.py, .github/workflows/recipes.yml]
+    paths: [app/games/list.json, app/core/**, app/hooks/recipe.py, app/hooks/minecraft.py, app/survey/steam_ids.py, .github/workflows/recipes.yml]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
