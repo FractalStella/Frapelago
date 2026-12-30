@@ -43,7 +43,7 @@ jobs:
           find "$temp/ap/worlds" -mindepth 1 -maxdepth 1 -type d ! -name generic -exec rm -rf {} +
           grep -viE '^(kivy|kivymd|pymem|pyshortcuts)' "$temp/ap/requirements.txt" > "$temp/req.txt"
           VIRTUAL_ENV="$temp/server" uv pip install -q -r "$temp/req.txt" -r server/requirements.txt
-          python=$(ls "$temp"/server/bin/python "$temp"/server/Scripts/python.exe 2>/dev/null | head -1)
+          python=$(ls "$temp"/server/bin/python "$temp"/server/Scripts/python.exe 2>/dev/null | head -1 || true)
           ARCHIPELAGO_DIR="$temp/ap" FRAPELAGO_DATA="$temp/data" nohup "$python" server/app.py > "$temp/server.log" 2>&1 &
           curl -sf --retry 30 --retry-all-errors --retry-delay 1 http://localhost:8788/health || { cat "$RUNNER_TEMP/server.log"; exit 1; }
       - name: Test, with the real games
