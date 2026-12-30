@@ -54,8 +54,9 @@ def any_version(name):
     return f"(?i){told}\\.{end}".replace("\\-", "-").replace("\\ ", " ")
 
 
-# Not mods for the player's own game, or known to need more than unpacking.
-NOT_AUTOMATIC = {"V Rising"}
+# Not mods for the player's own game, or known to need more than unpacking: ClusterTruck needs .NET 10 installed, and
+# Exocolonist's mod can overwrite what the player has unlocked, so they have to make a copy first.
+NOT_AUTOMATIC = {"V Rising", "ClusterTruck", "I Was A Teenage Exocolonist"}
 
 
 # Mods and parts that other mods build on. What else is missing from a mod belongs to its game.

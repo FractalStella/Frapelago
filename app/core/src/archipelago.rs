@@ -182,7 +182,9 @@ impl Archipelago {
         if release.repo.starts_with(games::THUNDERSTORE) {
             let package: Value = serde_json::from_slice(&download(&release.repo).await?).or_say(DOWNLOAD)?;
             let url = package["latest"]["download_url"].as_str().or_say(DOWNLOAD)?;
-            return Ok(Asset { name: "mod.zip".into(), ..whole(url.into()) });
+            // Named after the mod, because each mod gets a folder with its file's name.
+            let name = format!("{}.zip", release.repo.trim_end_matches('/').rsplit('/').next().unwrap_or("mod"));
+            return Ok(Asset { name, ..whole(url.into()) });
         }
         let url = match release.repo.starts_with("https://") {
             true => format!("{}/releases?limit=50", release.repo),

@@ -141,10 +141,35 @@ pub fn install(folder: &Path, store: &Path, kind: Loader, loader: &[u8], mods: &
         } else {
             let all = names(bytes)?;
             unpack(bytes, folder, |path| put(place(kind, own, &all, path)))?;
+            if !theirs {
+                use_libraries(folder, bytes)?;
+            }
         }
+    }
+    // MelonLoader only opens a mod's own folder if this file is in it, whatever it says.
+    let folders: std::collections::BTreeSet<_> = placed.iter().filter(|p| p.starts_with("Mods") && p.extension().is_some_and(|e| e == "dll"))
+        .filter_map(|p| p.iter().nth(2).and(p.iter().nth(1))).map(|own| Path::new("Mods").join(own).join("manifest.json")).collect();
+    for path in folders.into_iter().filter(|p| !kind.is_bepinex() && !folder.join(p).exists()) {
+        std::fs::write(folder.join(&path), "{}").or_say(DISK)?;
+        placed.push(path);
     }
     let lines: Vec<_> = placed.iter().map(|p| p.display().to_string()).collect();
     std::fs::write(list, format!("{sum}\n{}\n", lines.join("\n"))).or_say(DISK)
+}
+
+/// Some games lack parts of .NET that their mod needs. Such a mod brings them in a folder, and names the folder in its
+/// own copy of the loader's settings.
+fn use_libraries(folder: &Path, zipped: &[u8]) -> Result<()> {
+    let setting = regex::Regex::new(r"(?im)^(dll_?search_?path_?override[ \t]*=)[ \t]*([^\r\n]*)").or_say(DISK)?;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zipped)).or_say(DISK)?;
+    let Some(name) = archive.file_names().find(|n| n.ends_with("doorstop_config.ini")).map(String::from) else { return Ok(()) };
+    let mut theirs = vec![];
+    std::io::copy(&mut archive.by_name(&name).or_say(DISK)?, &mut theirs).or_say(DISK)?;
+    let theirs = String::from_utf8_lossy(&theirs);
+    let Some(libraries) = setting.captures(&theirs).map(|c| c[2].trim().to_string()).filter(|l| !l.is_empty()) else { return Ok(()) };
+    let ours = folder.join("doorstop_config.ini");
+    let text = std::fs::read_to_string(&ours).or_say(DISK)?;
+    std::fs::write(ours, setting.replace(&text, |c: &regex::Captures| format!("{} {libraries}", &c[1])).as_ref()).or_say(DISK)
 }
 
 /// Where a file from a mod's download goes in the game's folder, or None if it isn't part of the mod. Authors pack
@@ -158,13 +183,21 @@ fn place(kind: Loader, name: &str, all: &[String], path: &Path) -> Option<PathBu
         let parts: Vec<&str> = n.split(['/', '\\']).collect();
         parts[..parts.len() - 1].iter().position(|p| is(p, wanted))
     }).min();
+    // Some bring a folder of their own that goes next to the loader's, in the game's folder.
+    let beside = |depth: usize, loader: &[&str]| parts.len() > depth + 1 && !is(parts[depth], loader);
     if kind.is_bepinex() {
         if let Some(depth) = depth(&["BepInEx"]) {
+            if beside(depth, &["BepInEx", "dotnet"]) {
+                return Some(parts[depth..].iter().collect());
+            }
             let inside = parts.get(depth).is_some_and(|p| is(p, &["BepInEx"])) && !parts.get(depth + 1).is_some_and(|p| is(p, &["core"]));
             return inside.then(|| Path::new("BepInEx").join(parts[depth + 1..].iter().collect::<PathBuf>()));
         }
     }
     if let Some(depth) = depth(folders) {
+        if !kind.is_bepinex() && beside(depth, &["Mods", "UserLibs", "Plugins", "UserData", "MelonLoader"]) {
+            return Some(parts[depth..].iter().collect());
+        }
         let folder = folders.iter().find(|f| parts.len() > depth + 1 && f.eq_ignore_ascii_case(parts[depth]))?;
         let rest: PathBuf = parts[depth + 1..].iter().collect();
         return Some(if kind.is_bepinex() { Path::new("BepInEx").join(folder).join(rest) } else { Path::new(folder).join(rest) });
@@ -173,7 +206,7 @@ fn place(kind: Loader, name: &str, all: &[String], path: &Path) -> Option<PathBu
     if kind.is_bepinex() {
         Some(Path::new("BepInEx/plugins").join(name).join(path))
     } else {
-        (!extra).then(|| Path::new("Mods").join(path.file_name().unwrap_or_default()))
+        (!extra).then(|| Path::new("Mods").join(path))
     }
 }
 
@@ -183,16 +216,20 @@ fn switch(folder: &Path) -> Option<String> {
 }
 
 fn names(zipped: &[u8]) -> Result<Vec<String>> {
-    Ok(zip::ZipArchive::new(std::io::Cursor::new(zipped)).or_say(DISK)?.file_names().map(String::from).collect())
+    Ok(zip::ZipArchive::new(std::io::Cursor::new(zipped)).or_say(DISK)?.file_names().map(|n| n.replace('\\', "/")).collect())
 }
 
 fn unpack(bytes: &[u8], folder: &Path, mut place: impl FnMut(&Path) -> Option<PathBuf>) -> Result<()> {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).or_say(DISK)?;
     for i in 0..archive.len() {
         let mut file = archive.by_index(i).or_say(DISK)?;
-        let Some(path) = file.enclosed_name() else { continue };
+        // Some are packed with backslashes, which are part of a name on Linux.
+        let path = PathBuf::from(file.name().replace('\\', "/"));
+        if !path.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir)) {
+            continue;
+        }
         let path: PathBuf = path.components().filter(|c| *c != Component::CurDir).collect();
-        if file.is_dir() {
+        if file.is_dir() || file.name().ends_with('\\') {
             continue;
         }
         let Some(target) = place(&path) else { continue };
@@ -357,6 +394,10 @@ mod tests {
         assert_eq!(to(BepInEx5, &[], "M.dll").unwrap(), "BepInEx/plugins/Mod/M.dll");
         assert_eq!(to(MelonLoader, &["V/Mods/M.dll", "V/README.md"], "V/Mods/M.dll").unwrap(), "Mods/M.dll");
         assert_eq!(to(MelonLoader, &["M.dll", "README.md"], "README.md"), None);
+        assert_eq!(to(MelonLoader, &["A.M/M.dll", "A.M/Data/x.txt"], "A.M/Data/x.txt").unwrap(), "Mods/A.M/Data/x.txt");
+        assert_eq!(to(MelonLoader, &["Mods/M.dll", "art/a.png"], "art/a.png").unwrap(), "art/a.png");
+        assert_eq!(to(BepInEx5, &["BepInEx/plugins/M.dll", "Extra/a.txt"], "Extra/a.txt").unwrap(), "Extra/a.txt");
+        assert_eq!(to(BepInEx5, &["BepInEx/plugins/M.dll", "dotnet/a.dll"], "dotnet/a.dll"), None);
         assert_eq!(to(MelonLoader, &["M.dll", "README.md"], "M.dll").unwrap(), "Mods/M.dll");
     }
 }

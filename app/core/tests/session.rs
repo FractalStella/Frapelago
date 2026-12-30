@@ -140,8 +140,9 @@ async fn every_mod_loader_installs() {
     let mut tried: Vec<Loader> = vec![];
     for game in games::all() {
         let Play::Steam(about) = &game.play else { continue };
-        // Dyson Sphere Program and R.E.P.O. come from Thunderstore, with mods that need other mods.
-        let needs_more = about.mods[0].repo.contains("DSPArchipelago") || about.mods[0].repo.contains("REPO");
+        // Dyson Sphere Program and R.E.P.O. come from Thunderstore, with mods that need other mods. Mini Metro's mod
+        // brings the parts of .NET that the game lacks.
+        let needs_more = about.mods[0].repo.contains("DSPArchipelago") || about.mods[0].repo.contains("REPO") || game.title == "Mini Metro";
         if tried.contains(&about.loader) && !needs_more || about.helper.is_some() {
             continue;
         }
@@ -167,6 +168,15 @@ async fn every_mod_loader_installs() {
         println!("{:?} {}: {files}", about.loader, game.title);
         let home = if about.loader.is_bepinex() { "BepInEx" } else { "Mods" };
         assert!(files.lines().any(|f| f.starts_with(home) && f.ends_with(".dll")), "{}: {files}", game.title);
+        if game.title == "Conbunn Cardboard" {
+            // Its folder has to stay as it is, and MelonLoader only opens one with a manifest in it.
+            assert!(files.contains("Data") && files.contains("manifest.json"), "{files}");
+        }
+        if game.title == "Mini Metro" {
+            let settings = std::fs::read_to_string(folder.join("doorstop_config.ini")).unwrap();
+            assert!(files.contains("unstripped_corlib") && settings.contains("= unstripped_corlib"), "{files}{settings}");
+        }
+        assert!(cfg!(windows) || !files.contains('\\'), "{}: {files}", game.title);
         ap.tidy();
         assert!(!switch.exists(), "{}", game.title);
     }
