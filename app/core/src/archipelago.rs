@@ -157,6 +157,18 @@ impl Archipelago {
             let name = release.repo.rsplit('/').next().unwrap_or_default().into();
             return Ok(Asset { name, browser_download_url: release.repo.clone(), created_at: String::new(), updated_at: day.to_string() });
         }
+        let whole = |url: String| Asset { name: String::from_utf8_lossy(&unescape(url.rsplit('/').next().unwrap_or_default())).into(), browser_download_url: url, created_at: String::new(), updated_at: String::new() };
+        if release.repo == games::BEPINEX_BUILDS {
+            let page = download(games::BEPINEX_BUILDS).await?;
+            return regex::Regex::new(r#"/projects/bepinex_be/\d+/[^"\s]+\.zip"#).or_say(BROKEN)?.find_iter(&String::from_utf8_lossy(&page))
+                .map(|found| whole(format!("https://builds.bepinex.dev{}", found.as_str())))
+                .find(|asset| pattern.is_match(&asset.name)).or_say(DOWNLOAD);
+        }
+        if release.repo.starts_with(games::THUNDERSTORE) {
+            let package: Value = serde_json::from_slice(&download(&release.repo).await?).or_say(DOWNLOAD)?;
+            let url = package["latest"]["download_url"].as_str().or_say(DOWNLOAD)?;
+            return Ok(Asset { name: "mod.zip".into(), ..whole(url.into()) });
+        }
         let url = match release.repo.starts_with("https://") {
             true => format!("{}/releases?limit=50", release.repo),
             false => format!("{}/repos/{}/releases?per_page=50", self.github, release.repo),
@@ -491,7 +503,13 @@ impl Archipelago {
     pub async fn mod_steam_game(&self, game: &Game, about: &games::Steam, connection: &Connection) -> Result<String> {
         self.prepare().await?;
         let found = self.installed(about).or_say("Install this game in Steam first, then press Play again.")?;
-        let (program, is_64) = steam::program(&found.folder).or_say("Steam is still installing this game. Try again when it's done.")?;
+        let Some((program, is_64)) = steam::program(&found.folder) else {
+            return Err(Error(if steam::is_for_linux(&found.folder) {
+                "This needs the Windows version of the game. In Steam, right-click the game, pick Properties, then Compatibility, and choose Proton there. Then press Play again."
+            } else {
+                "Steam is still installing this game. Try again when it's done."
+            }.into()));
+        };
         if steam::is_running(&program) {
             return Err(Error("The game is already open. Close it, then press Play again.".into()));
         }
@@ -499,15 +517,20 @@ impl Archipelago {
             steam::ask(&format!("rungameid/{}", about.app))?;
             return Err(Error("Steam is setting this game up. Once you see it open, close it and press Play again.".into()));
         }
-        let bits = if is_64 { "x64" } else { "x86" };
-        let loader = Release { repo: "LavaGang/MelonLoader".into(), file: format!(r"MelonLoader\.{bits}\.zip"), inside: None };
-        let loader = self.newest_file(&loader, &self.data.join("files/melonloader"), &format!("mods/melonloader-{bits}"), as_it_is).await?;
-        let client = self.newest_file(&about.client, &self.data.join("files").join(&game.id), &format!("mods/{}", game.id), as_it_is).await?;
+        let kind = format!("{:?}-{}", about.loader, if is_64 { "x64" } else { "x86" }).to_lowercase();
         let read = |path: PathBuf| std::fs::read(path).or_say(BROKEN);
-        let helper = read(self.data.join(format!("runtime/mods/{}.dll", about.helper)))?;
-        let store = self.data.join("files/melonloader").join(bits);
+        let store = self.data.join("files").join(&kind);
+        let loader = read(self.newest_file(&about.loader.release(is_64), &store, &format!("mods/{kind}"), as_it_is).await?)?;
+        let mut mods = vec![];
+        for (i, release) in about.mods.iter().enumerate() {
+            let file = self.newest_file(release, &self.data.join("files").join(&game.id).join(i.to_string()), &format!("mods/{}-{i}", game.id), as_it_is).await?;
+            mods.push((file.file_name().unwrap_or_default().to_string_lossy().into_owned(), read(file)?));
+        }
+        if let Some(helper) = &about.helper {
+            mods.push(("Frapelago.dll".into(), read(self.data.join(format!("runtime/mods/{helper}.dll")))?));
+        }
         let (host, port) = connection.address.rsplit_once(':').or_say(BROKEN)?;
-        steam::install(&found.folder, &store, &read(loader)?, &read(client)?, &helper)?;
+        steam::install(&found.folder, &store, about.loader, &loader, &mods)?;
         steam::on(&found, &store, &format!("{host}\n{port}\n{}\n", connection.name))?;
         Ok(program)
     }
@@ -544,6 +567,18 @@ impl Asset {
     fn stamp(&self) -> String {
         format!("{}\n{}\n{}{}", self.name, self.browser_download_url, self.created_at, self.updated_at)
     }
+}
+
+/// "%2B" is a plus sign, and so on.
+fn unescape(text: &str) -> Vec<u8> {
+    let mut plain = vec![];
+    let mut rest = text.as_bytes();
+    while let Some((&first, after)) = rest.split_first() {
+        let code = (first == b'%').then(|| after.get(..2)).flatten().and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok());
+        plain.push(code.unwrap_or(first));
+        rest = if code.is_some() { &after[2..] } else { after };
+    }
+    plain
 }
 
 fn as_it_is(name: &str, bytes: Vec<u8>) -> Result<Kept> {

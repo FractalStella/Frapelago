@@ -156,8 +156,12 @@ async fn pick_file(handle: AppHandle, app: State<'_, App>, game: String, setting
 /// Open a page about a game, from our own list.
 #[tauri::command]
 fn open_page(game: String, files: bool) -> Result<()> {
-    let Play::Guided(guided) = games::find(&game)?.play else { return Ok(()) };
-    match if files { guided.files } else { guided.guide } {
+    let page = match games::find(&game)?.play {
+        Play::Guided(guided) => if files { guided.files } else { guided.guide },
+        Play::Steam(about) => about.guide,
+        _ => None,
+    };
+    match page {
         Some(page) if page.starts_with("https://") => steam::open(&page),
         _ => Err(Error("This game has no page to open.".into())),
     }

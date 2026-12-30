@@ -31,24 +31,23 @@ function picker(code) {
   clearInterval(timer); current = null;
   let most = SHOWN;
   const search = el("input", { type: "search", placeholder: "Search for a game", autocomplete: "off", spellcheck: false, "aria-label": "Search for a game" });
-  const easy = el("input", { type: "checkbox" }), adult = el("input", { type: "checkbox", checked: localStorage.getItem("adult") === "yes" });
+  const easy = el("input", { type: "checkbox" });
   const list = el("div", { className: "games" }), more = el("button", { type: "button" }, "Show more"), found = el("p", { className: "soft", role: "status" });
   const ordered = [...games].sort((a, b) => effort(a).order - effort(b).order || b.stable - a.stable || a.title.localeCompare(b.title));
 
   function draw() {
     const words = simple(search.value).split(" ");
-    const fits = ordered.filter(g => (adult.checked || !g.adult) && (!easy.checked || effort(g).order < 3) && words.every(w => simple(`${g.title} ${g.game}`).includes(w)));
+    const fits = ordered.filter(g => (!easy.checked || effort(g).order < 3) && words.every(w => simple(`${g.title} ${g.game}`).includes(w)));
     list.replaceChildren(...fits.slice(0, most).map(g => card(g, () => wizard(code, g, () => lobby(code)))));
     more.hidden = fits.length <= most;
     found.textContent = fits.length ? `${fits.length} ${fits.length === 1 ? "game" : "games"}` : "No game with that name. Try fewer letters.";
   }
   search.addEventListener("input", () => { most = SHOWN; draw(); });
   easy.addEventListener("change", draw);
-  adult.addEventListener("change", () => { localStorage.setItem("adult", adult.checked ? "yes" : "no"); draw(); });
   more.addEventListener("click", () => { most += SHOWN; draw(); });
   show("picker",
     el("div", { className: "top" }, el("h1", {}, "Pick your game"), search),
-    el("div", { className: "row filters" }, el("label", {}, easy, "Only games set up for me"), el("label", {}, adult, "Show 18+ and unrated games"), found),
+    el("div", { className: "row filters" }, el("label", {}, easy, "Only games set up for me"), found),
     list, more, el("div", { className: "actions" }, el("button", { type: "button", className: "link", onclick: () => lobby(code) }, "Back")));
   draw(); search.focus(); scrollTo(0, 0);
 }

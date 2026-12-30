@@ -1,7 +1,7 @@
 //! Two players go from nothing to a running game, against a real lobby server and a real Archipelago.
 //! Needs FRAPELAGO_RUNTIME (see tools/bundle.sh) and FRAPELAGO_SERVER.
 
-use frapelago_core::{archipelago::Archipelago, games::{self, Console, GameFile, Play}, lobby::{Connection, Player, Server}, store::Store};
+use frapelago_core::{archipelago::Archipelago, games::{self, Console, GameFile, Loader, Play}, lobby::{Connection, Player, Server}, store::Store};
 use serde_json::json;
 
 #[tokio::test]
@@ -126,6 +126,46 @@ async fn a_steam_game_gets_its_mod() {
     let made = ap.create_game(&[player]).await;
     let log = std::fs::read(data.path().join("create.log")).unwrap_or_default();
     assert!(made.is_ok(), "{}", String::from_utf8_lossy(&log));
+}
+
+/// One real game for each mod loader: everything downloads, and lands where the loader looks.
+#[tokio::test]
+async fn every_mod_loader_installs() {
+    let Ok(runtime) = std::env::var("FRAPELAGO_RUNTIME") else {
+        eprintln!("skipped: FRAPELAGO_RUNTIME is not set");
+        return;
+    };
+    let data = tempfile::tempdir().unwrap();
+    let ap = Archipelago::new(runtime.as_ref(), data.path());
+    let mut tried: Vec<Loader> = vec![];
+    for game in games::all() {
+        let Play::Steam(about) = &game.play else { continue };
+        if tried.contains(&about.loader) || about.helper.is_some() {
+            continue;
+        }
+        tried.push(about.loader);
+        let apps = data.path().join(&game.id).join("steamapps");
+        let folder = apps.join("common/Game");
+        std::fs::create_dir_all(folder.join("Game_Data")).unwrap();
+        std::fs::create_dir_all(apps.join(format!("compatdata/{}/pfx", about.app))).unwrap();
+        std::fs::write(apps.join(format!("compatdata/{}/pfx/user.reg", about.app)), "WINE REGISTRY Version 2\n").unwrap();
+        let mut exe = vec![0; 0x100];
+        exe[0x3c] = 0x80;
+        exe[0x84..0x86].copy_from_slice(&0x8664u16.to_le_bytes());
+        std::fs::write(folder.join("Game.exe"), exe).unwrap();
+        ap.show_folder(about, &folder).unwrap();
+        let connection = Connection { address: "localhost:1234".into(), name: "Żaba".into(), game: game.game.clone() };
+        let done = ap.mod_steam_game(&game, about, &connection).await;
+        assert!(done.is_ok(), "{}: {}", game.title, done.unwrap_err().0);
+        let switch = folder.join(std::fs::read_to_string(folder.join("frapelago-mod.txt")).unwrap());
+        assert!(switch.is_file(), "{}", game.title);
+        let files = std::fs::read_to_string(folder.join("frapelago-files.txt")).unwrap();
+        println!("{:?} {}: {files}", about.loader, game.title);
+        let home = if about.loader.is_bepinex() { "BepInEx" } else { "Mods" };
+        assert!(files.lines().any(|f| f.starts_with(home) && f.ends_with(".dll")), "{}: {files}", game.title);
+        ap.tidy();
+        assert!(!switch.exists(), "{}", game.title);
+    }
 }
 
 /// The settings wizard works on Windows too, and keeps working after an answer it can't give.

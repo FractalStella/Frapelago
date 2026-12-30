@@ -1,14 +1,17 @@
 //! Games the player has in Steam: finding them, and putting a mod in them that is only on while they're played from
-//! here. The mod loader (MelonLoader) wakes up through one file next to the game, the switch: `version.dll` or
+//! here. The mod loader (MelonLoader or BepInEx) wakes up through one file next to the game, the switch: `version.dll` or
 //! `winhttp.dll`, depending on its version. Without that file the game is its normal self.
 
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
+use crate::games::Loader;
 use crate::{Error, OrSay, Result};
 
 /// Names the switch, if it is ours and not from a mod loader the player installed.
 const OURS: &str = "frapelago-mod.txt";
+/// Which mods we put in, and every file of theirs.
+const PLACED: &str = "frapelago-files.txt";
 /// Where the helper mod reads who to connect as.
 const CONNECT: &str = "frapelago.txt";
 const DISK: &str = "Couldn't change the game's files. Close the game and try again.";
@@ -86,22 +89,92 @@ pub fn program(folder: &Path) -> Option<(String, bool)> {
     Some((name, machine == 0x8664))
 }
 
-/// Put the mod loader and mods in the game's folder, switched off. `store` keeps the switch meanwhile.
-pub fn install(folder: &Path, store: &Path, loader: &[u8], mods: &[u8], helper: &[u8]) -> Result<()> {
+/// Steam on Linux gives you a game's own Linux version if it has one, and mods are made for the Windows one.
+pub fn is_for_linux(folder: &Path) -> bool {
+    !cfg!(windows) && std::fs::read_dir(folder).into_iter().flatten().flatten()
+        .any(|e| e.file_name().to_str().is_some_and(|n| n.ends_with(".x86_64") || n.ends_with(".x86") || n == "UnityPlayer.so"))
+}
+
+/// Put the mod loader and mods in the game's folder, switched off. `store` keeps the switch meanwhile. A mod is a file's
+/// name and what's in it.
+pub fn install(folder: &Path, store: &Path, kind: Loader, loader: &[u8], mods: &[(String, Vec<u8>)]) -> Result<()> {
     std::fs::create_dir_all(store).or_say(DISK)?;
     let switch = names(loader)?.into_iter().map(|n| n.trim_start_matches("./").to_string())
         .find(|n| n.ends_with(".dll") && !n.contains(['/', '\\'])).or_say("The mod loader has changed, and Frapelago needs an update to use it.")?;
-    let theirs = !folder.join(OURS).exists() && (folder.join(&switch).exists() || folder.join("MelonLoader").exists());
+    let home = if kind.is_bepinex() { "BepInEx" } else { "MelonLoader" };
+    let theirs = !folder.join(OURS).exists() && (folder.join(&switch).exists() || folder.join(home).exists());
     if !theirs {
         off(folder)?; // an older version may have had another switch
-        unpack(loader, folder, |path| if path == Path::new(&switch) { store.join(&switch) } else { folder.join(path) })?;
-        std::fs::write(folder.join(OURS), switch).or_say(DISK)?;
+        unpack(loader, folder, |path| Some(if path == Path::new(&switch) { store.join(&switch) } else { folder.join(path) }))?;
+        std::fs::write(folder.join(OURS), &switch).or_say(DISK)?;
     }
-    // Some authors put everything in one more folder.
-    let outer = names(mods)?.iter().find_map(|name| name.split_once("Mods/").map(|(outer, _)| outer.to_string())).unwrap_or_default();
-    unpack(mods, folder, |path| folder.join(path.strip_prefix(&outer).unwrap_or(path)))?;
-    std::fs::create_dir_all(folder.join("Mods")).or_say(DISK)?;
-    std::fs::write(folder.join("Mods/Frapelago.dll"), helper).or_say(DISK)
+    // The mods only go in again when one changed, because some keep the player's settings in their own files.
+    let mut sum = <md5::Md5 as md5::Digest>::new();
+    mods.iter().for_each(|(_, bytes)| md5::Digest::update(&mut sum, bytes));
+    let sum = format!("{:x}", md5::Digest::finalize(sum));
+    let list = folder.join(PLACED);
+    let before = std::fs::read_to_string(&list).unwrap_or_default();
+    let mut before = before.lines();
+    if before.next() == Some(&sum) {
+        return Ok(());
+    }
+    for old in before.map(Path::new).filter(|p| p.components().all(|c| matches!(c, Component::Normal(_)))) {
+        let _ = std::fs::remove_file(folder.join(old)); // an older version may use other names
+    }
+    let mut placed = vec![];
+    for (name, bytes) in mods {
+        let own = name.rsplit_once('.').map_or(name.as_str(), |(stem, _)| stem);
+        let mut put = |path: Option<PathBuf>| -> Option<PathBuf> {
+            let path = path?;
+            // Never over a file of the game itself, or of a mod the player installed.
+            if folder.join(&path).exists() && !placed.contains(&path) {
+                return None;
+            }
+            placed.push(path.clone());
+            Some(folder.join(path))
+        };
+        if name.to_lowercase().ends_with(".dll") {
+            if let Some(target) = put(place(kind, own, &[], Path::new(name))) {
+                std::fs::create_dir_all(target.parent().unwrap_or(folder)).or_say(DISK)?;
+                std::fs::write(target, bytes).or_say(DISK)?;
+            }
+        } else {
+            let all = names(bytes)?;
+            unpack(bytes, folder, |path| put(place(kind, own, &all, path)))?;
+        }
+    }
+    let lines: Vec<_> = placed.iter().map(|p| p.display().to_string()).collect();
+    std::fs::write(list, format!("{sum}\n{}\n", lines.join("\n"))).or_say(DISK)
+}
+
+/// Where a file from a mod's download goes in the game's folder, or None if it isn't part of the mod. Authors pack
+/// their mods in many ways: from the game's folder, from the loader's, in one more folder, or as loose files.
+fn place(kind: Loader, name: &str, all: &[String], path: &Path) -> Option<PathBuf> {
+    let parts: Vec<&str> = path.iter().filter_map(|p| p.to_str()).collect();
+    let is = |part: &str, names: &[&str]| names.iter().any(|n| n.eq_ignore_ascii_case(part));
+    let folders: &[&str] = if kind.is_bepinex() { &["plugins", "patchers", "config", "monomod"] } else { &["Mods", "UserLibs", "Plugins", "UserData"] };
+    // How many folders deep the first one of these is, anywhere in the download.
+    let depth = |wanted: &[&str]| all.iter().filter_map(|n| {
+        let parts: Vec<&str> = n.split(['/', '\\']).collect();
+        parts[..parts.len() - 1].iter().position(|p| is(p, wanted))
+    }).min();
+    if kind.is_bepinex() {
+        if let Some(depth) = depth(&["BepInEx"]) {
+            let inside = parts.get(depth).is_some_and(|p| is(p, &["BepInEx"])) && !parts.get(depth + 1).is_some_and(|p| is(p, &["core"]));
+            return inside.then(|| Path::new("BepInEx").join(parts[depth + 1..].iter().collect::<PathBuf>()));
+        }
+    }
+    if let Some(depth) = depth(folders) {
+        let folder = folders.iter().find(|f| parts.len() > depth + 1 && f.eq_ignore_ascii_case(parts[depth]))?;
+        let rest: PathBuf = parts[depth + 1..].iter().collect();
+        return Some(if kind.is_bepinex() { Path::new("BepInEx").join(folder).join(rest) } else { Path::new(folder).join(rest) });
+    }
+    let extra = parts.len() == 1 && path.extension().is_some_and(|e| ["apworld", "yaml", "md", "txt", "png", "json"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+    if kind.is_bepinex() {
+        Some(Path::new("BepInEx/plugins").join(name).join(path))
+    } else {
+        (!extra).then(|| Path::new("Mods").join(path.file_name().unwrap_or_default()))
+    }
 }
 
 /// The file that wakes up the mod loader, if we put it in this game.
@@ -113,7 +186,7 @@ fn names(zipped: &[u8]) -> Result<Vec<String>> {
     Ok(zip::ZipArchive::new(std::io::Cursor::new(zipped)).or_say(DISK)?.file_names().map(String::from).collect())
 }
 
-fn unpack(bytes: &[u8], folder: &Path, place: impl Fn(&Path) -> PathBuf) -> Result<()> {
+fn unpack(bytes: &[u8], folder: &Path, mut place: impl FnMut(&Path) -> Option<PathBuf>) -> Result<()> {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).or_say(DISK)?;
     for i in 0..archive.len() {
         let mut file = archive.by_index(i).or_say(DISK)?;
@@ -122,7 +195,7 @@ fn unpack(bytes: &[u8], folder: &Path, place: impl Fn(&Path) -> PathBuf) -> Resu
         if file.is_dir() {
             continue;
         }
-        let target = place(&path);
+        let Some(target) = place(&path) else { continue };
         std::fs::create_dir_all(target.parent().unwrap_or(folder)).or_say(DISK)?;
         std::io::copy(&mut file, &mut std::fs::File::create(&target).or_say(DISK)?).or_say(DISK)?;
     }
@@ -243,7 +316,8 @@ mod tests {
         std::fs::write(game.prefix.join("user.reg"), "WINE REGISTRY Version 2\n\n[Software\\\\Wine\\\\DllOverrides] 1700000000\n#time=1\n\"atl\"=\"builtin\"\n").unwrap();
         let store = place.path().join("store");
         let loader = zip(&["winhttp.dll", "MelonLoader/net35/MelonLoader.dll"]);
-        install(&folder, &store, &loader, &zip(&["Client v1/UserLibs/Lib.dll", "Client v1/Mods/Other.dll"]), b"helper").unwrap();
+        install(&folder, &store, Loader::MelonLoader, &loader, &[("a.zip".into(), zip(&["Client v1/UserLibs/Lib.dll", "Client v1/Mods/Other.dll"])), ("Frapelago.dll".into(), b"helper".to_vec())]).unwrap();
+        assert!(folder.join("Mods/Frapelago.dll").exists());
         assert!(folder.join("Mods/Other.dll").exists() && folder.join("UserLibs/Lib.dll").exists() && folder.join("MelonLoader/net35/MelonLoader.dll").exists());
         assert!(!folder.join(SWITCH).exists(), "off until played from here");
         on(&game, &store, "somewhere").unwrap();
@@ -260,9 +334,29 @@ mod tests {
         // Someone who already uses MelonLoader keeps it.
         std::fs::remove_file(folder.join(OURS)).unwrap();
         std::fs::write(folder.join(SWITCH), "theirs").unwrap();
-        install(&folder, &store, &loader, &zip(&["Mods/Other.dll"]), b"helper").unwrap();
+        install(&folder, &store, Loader::MelonLoader, &loader, &[("a.zip".into(), zip(&["Mods/New.dll"]))]).unwrap();
+        assert!(folder.join("Mods/New.dll").exists() && !folder.join("Mods/Other.dll").exists(), "the old version goes");
         on(&game, &store, "somewhere").unwrap();
         off(&folder).unwrap();
         assert_eq!(std::fs::read_to_string(folder.join(SWITCH)).unwrap(), "theirs");
+    }
+
+    #[test]
+    fn mods_end_up_where_their_loader_looks() {
+        let to = |kind, all: &[&str], path: &str| {
+            let all: Vec<String> = all.iter().map(|s| s.to_string()).collect();
+            place(kind, "Mod", &all, Path::new(path)).map(|p| p.to_string_lossy().replace('\\', "/"))
+        };
+        use Loader::{BepInEx5, MelonLoader};
+        assert_eq!(to(BepInEx5, &["A/BepInEx/plugins/x/M.dll", "A/winhttp.dll"], "A/BepInEx/plugins/x/M.dll").unwrap(), "BepInEx/plugins/x/M.dll");
+        assert_eq!(to(BepInEx5, &["A/BepInEx/plugins/x/M.dll", "A/winhttp.dll"], "A/winhttp.dll"), None, "it would always be on");
+        assert_eq!(to(BepInEx5, &["BepInEx/core/BepInEx.dll", "BepInEx/plugins/M.dll"], "BepInEx/core/BepInEx.dll"), None, "we bring the loader");
+        assert_eq!(to(BepInEx5, &["plugins/M.dll", "manifest.json"], "plugins/M.dll").unwrap(), "BepInEx/plugins/M.dll");
+        assert_eq!(to(BepInEx5, &["plugins/M.dll", "manifest.json"], "manifest.json"), None);
+        assert_eq!(to(BepInEx5, &["M/M.dll", "M/assets"], "M/assets").unwrap(), "BepInEx/plugins/Mod/M/assets");
+        assert_eq!(to(BepInEx5, &[], "M.dll").unwrap(), "BepInEx/plugins/Mod/M.dll");
+        assert_eq!(to(MelonLoader, &["V/Mods/M.dll", "V/README.md"], "V/Mods/M.dll").unwrap(), "Mods/M.dll");
+        assert_eq!(to(MelonLoader, &["M.dll", "README.md"], "README.md"), None);
+        assert_eq!(to(MelonLoader, &["M.dll", "README.md"], "M.dll").unwrap(), "Mods/M.dll");
     }
 }

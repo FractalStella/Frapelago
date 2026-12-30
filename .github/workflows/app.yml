@@ -72,7 +72,12 @@ jobs:
           "$(cygpath "$LOCALAPPDATA")/Frapelago/frapelago.exe" > app.log 2>&1 &
           mkdir -p "$RUNNER_TEMP/click/pictures" && cp app/tools/clickthrough.mjs "$RUNNER_TEMP/click/" && cd "$RUNNER_TEMP/click"
           npm install --silent --no-save playwright-core
-          curl -sf --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:9222/json/version
+          if ! curl -sf --retry 60 --retry-all-errors --retry-delay 1 http://127.0.0.1:9222/json/version; then
+            cat "$GITHUB_WORKSPACE/app.log"; ls "$(cygpath "$LOCALAPPDATA")/Frapelago" || true
+            powershell -Command "Get-Process | Where-Object { \$_.MainWindowTitle -or \$_.Name -match 'webview|frapelago' } | Format-Table Name,Id,MainWindowTitle; Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\" | Select-Object -First 1 -ExpandProperty CommandLine"
+            powershell -ExecutionPolicy Bypass -File "$(cygpath -w "$GITHUB_WORKSPACE/app/tools/screen.ps1")"
+            exit 1
+          fi
           good=0; node clickthrough.mjs || good=1
           powershell -ExecutionPolicy Bypass -File "$(cygpath -w "$GITHUB_WORKSPACE/app/tools/screen.ps1")"
           for p in pictures/*.png; do echo "PICTURE $p"; base64 -w0 "$p"; echo; done

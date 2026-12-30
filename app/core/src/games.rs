@@ -99,11 +99,49 @@ pub struct Guided {
 pub struct Steam {
     /// The game's number in Steam.
     pub app: u32,
-    /// The mod, as a zip to unpack in the game's folder.
-    pub client: Release,
-    /// Our own small mod that connects without asking, from `app/mods`.
-    pub helper: String,
+    pub loader: Loader,
+    /// The mod and whatever it needs, each a zip or a single file.
+    pub mods: Vec<Release>,
+    /// Our own small mod that connects without asking, from `app/mods`. Without one, the player types in where to connect.
+    #[serde(default)]
+    pub helper: Option<String>,
+    /// The author's guide, for when something is unclear.
+    #[serde(default)]
+    pub guide: Option<String>,
 }
+
+/// What wakes up mods inside a Unity game. A mod is made for one of these.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Loader {
+    MelonLoader,
+    BepInEx5,
+    /// BepInEx 6, for games made with Unity's older way of shipping code, Mono.
+    BepInEx6Mono,
+    BepInEx6Il2cpp,
+}
+
+impl Loader {
+    pub fn release(self, is_64: bool) -> Release {
+        let bits = if is_64 { "x64" } else { "x86" };
+        let (repo, file) = match self {
+            Self::MelonLoader => ("LavaGang/MelonLoader", format!(r"MelonLoader\.{bits}\.zip")),
+            Self::BepInEx5 => ("BepInEx/BepInEx", format!(r"BepInEx_(win_)?{bits}_5\..*\.zip")),
+            Self::BepInEx6Mono => (BEPINEX_BUILDS, format!(r"BepInEx-Unity\.Mono-win-{bits}-.*\.zip")),
+            Self::BepInEx6Il2cpp => (BEPINEX_BUILDS, format!(r"BepInEx-Unity\.IL2CPP-win-{bits}-.*\.zip")),
+        };
+        Release { repo: repo.into(), file, inside: None }
+    }
+
+    pub fn is_bepinex(self) -> bool {
+        self != Self::MelonLoader
+    }
+}
+
+/// BepInEx 6 is only published here for now.
+pub const BEPINEX_BUILDS: &str = "https://builds.bepinex.dev/projects/bepinex_be";
+/// Followed by a mod's author and name.
+pub const THUNDERSTORE: &str = "https://thunderstore.io/api/experimental/package/";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -168,7 +206,8 @@ mod tests {
                 super::Play::Component(_) | super::Play::Guided(_) => {}
                 super::Play::Hook(name) => assert!(super::hook(name).is_some(), "{name}"),
                 super::Play::Steam(steam) => {
-                    regex::Regex::new(&steam.client.file).unwrap();
+                    assert!(!steam.mods.is_empty(), "{}", game.id);
+                    steam.mods.iter().for_each(|m| drop(regex::Regex::new(&m.file).unwrap()));
                 }
                 super::Play::Console(console) => {
                     assert!(!console.files.is_empty(), "{}", game.id);

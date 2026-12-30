@@ -108,6 +108,7 @@ def tidy(addon):
 
 
 def fetch(work, part):
+    import mods  # only this step needs it
     part, parts = map(int, part.split("/"))
     games = json.load(open(f"{HERE}/games.json"))[part::parts]
     releases = {}
@@ -170,11 +171,49 @@ def fetch(work, part):
                 if told["addons"]:
                     break
         try:
+            search = re.sub(r"\(.*?\)|\[.*?\]", "", game["game"]).strip()
+            shop = json.loads(get("https://store.steampowered.com/api/storesearch/?cc=us&l=english&term=" + urllib.parse.quote(search)))
+            letters = lambda name: re.sub(r"[^a-z0-9]", "", name.lower())
+            told["shop"] = [[i["id"], i["name"]] for i in shop.get("items", []) if i.get("type") == "app"][:6]
+            told["steam_id"] = next((i for i, name in told["shop"] if letters(name) == letters(search)), None)
+        except Exception as error:
+            told["fetch_errors"].append(f"steam: {error!r}")
+        try:
             text = guide(game.get("guide")) or guide(game.get("download"))
             told["words"] = {w: n for w in WORDS if (n := len(re.findall(rf"\b{re.escape(w)}\b", text, re.I)))}
             told["steam"] = list(dict.fromkeys(re.findall(r"store\.steampowered\.com/app/(\d+)", text)))[:5]
             told["mentioned"] = list(dict.fromkeys(repo(u) for u in re.findall(r"https?://github\.com/[\w.-]+/[\w.-]+", text)))[:12]
             told["length"] = len(text)
+            told["mods"] = []
+            for owner, name in list(dict.fromkeys(re.findall(r"thunderstore\.io/(?:c/[\w-]+/p|package)/([\w-]+)/([\w-]+)", text + " " + str(game.get("download")))))[:6]:
+                try:
+                    package = json.loads(get(f"https://thunderstore.io/api/experimental/package/{owner}/{name}/"))
+                    mod = mods.inspect(f"{name}.zip", get(package["latest"]["download_url"])) or {"file": f"{name}.zip", "nothing": True}
+                    told["mods"].append({"thunderstore": f"{owner}/{name}", "tag": package["latest"]["version_number"], "needs": package["latest"]["dependencies"], **mod})
+                except Exception as error:
+                    told["fetch_errors"].append(f"{owner}/{name}: {error!r}")
+            sources = [found for name, found in releases.values() if name in told["repos"]]
+            if told["words"].get("BepInEx") or told["words"].get("MelonLoader"):
+                # The mod is often a project of its own, which the guide links to.
+                for other in told["mentioned"]:
+                    if other not in told["repos"] and not re.search(r"(?i)^(bepinex|lavagang|archipelagomw|black-sliver)/|tracker|/(MelonLoader|BepInEx)", other) and len(sources) < 5:
+                        try:
+                            if other not in releases:
+                                releases[other] = releases_of(f"https://github.com/{other}")
+                            sources.append(releases[other][1])
+                        except Exception as error:
+                            told["fetch_errors"].append(f"{other}: {error}")
+            for found in sources:
+                own = [(r, [a for a in r["assets"] if a["name"].lower().endswith((".zip", ".dll")) and a["size"] < 200e6
+                            and not re.search(r"(?i)tracker|^archipelago[_.]\d|^setup|linux|source", a["name"])]) for r in sorted(found, key=lambda r: r["prerelease"])]
+                for release, assets in [(r, a) for r, a in own if a][:1 if len(found) < 60 else 0]:
+                    for asset in assets[:8]:
+                        try:
+                            mod = mods.inspect(asset["name"], get(asset["browser_download_url"]))
+                            if mod:
+                                told["mods"].append({"repo": next(k for k, v in releases.items() if v[1] is found), "tag": release["tag_name"], **mod})
+                        except Exception as error:
+                            told["fetch_errors"].append(f"{asset['name']}: {error!r}")
         except Exception as error:
             told["fetch_errors"].append(f"guide: {error}")
         json.dump(told, open(f"{folder}/told.json", "w"))
@@ -240,7 +279,7 @@ def helper(home, python, component, game, made):
                    "PYTHONOPTIMIZE": "1", "DISPLAY": os.environ.get("DISPLAY", ""), "XAUTHORITY": os.environ.get("XAUTHORITY", ""), "LIBGL_ALWAYS_SOFTWARE": "1", "SDL_AUDIODRIVER": "dummy", "BROWSER": "true"},
            "cwd": home, "stdin": subprocess.DEVNULL, "stderr": subprocess.STDOUT, "start_new_session": True}
     shutil.copy(f"{HERE}/../hooks/client.py", f"{home}/frapelago_client.py")
-    patch = next((n for n in made if not n.endswith((".archipelago", ".txt"))), "")
+    patch = next((n for n in made if not n.endswith((".archipelago", ".txt")) and not re.fullmatch(r"AP_\d+\.zip", os.path.basename(n))), "")
     with open(f"{home}/server.log", "w") as server_log, open(f"{home}/client.log", "w") as client_log:
         server = subprocess.Popen([python, "MultiServer.py", next(n for n in made if n.endswith(".archipelago")), "--port", str(port)], stdout=server_log, **log)
         time.sleep(8)

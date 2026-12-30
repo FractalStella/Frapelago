@@ -5,5 +5,5 @@
   "about": "Solve a mystery aboard a train. Free on Steam, and the mod is set up for you.",
   "stable": true,
   "addon": { "repo": "TwinklePillar/MurderOfSonicAP", "file": "(?i).*\\.apworld" },
-  "play": { "steam": { "app": 2324650, "client": { "repo": "TwinklePillar/MurderOfSonicAP", "file": "(?i).*\\.zip" }, "helper": "tmosth" } }
+  "play": { "steam": { "app": 2324650, "loader": "melonloader", "mods": [{ "repo": "TwinklePillar/MurderOfSonicAP", "file": "(?i).*\\.zip" }], "helper": "tmosth" } }
 }

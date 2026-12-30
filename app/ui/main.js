@@ -133,10 +133,8 @@ function gathering(data, link, refresh) {
   );
 }
 
-/** Steps for a game the player sets up themselves. Everything we can do is a button. */
-function guided(data, me) {
-  const { guide, files, client, patch } = games.find(g => g.game === me.game).play.guided;
-  const page = (label, files) => action(label, "Opening…", () => invoke("open_page", { game: me.game, files }));
+/** The address and name to type in, for games that ask. They show up after a press, because that wakes the game up. */
+function whereTo(data) {
   const copy = (label, value) => {
     const button = el("button", { type: "button", onclick: async () => { await navigator.clipboard.writeText(value); button.textContent = "Copied"; setTimeout(() => button.textContent = "Copy", 1500); } }, "Copy");
     return el("div", { className: "row" }, el("span", {}, label), el("input", { value, readOnly: true, "aria-label": label }), button);
@@ -147,6 +145,26 @@ function guided(data, me) {
     where.replaceChildren(copy("Address", address), copy("Name", name), el("p", { className: "soft" }, "If it asks for a password, leave that empty."));
   });
   where.append(show);
+  return where;
+}
+
+/** A Steam game whose mod we put in, but that asks the player where to connect. */
+function modded(data, me) {
+  const { guide } = games.find(g => g.game === me.game).play.steam;
+  const where = whereTo(data);
+  return el("ol", { className: "steps-list" },
+    el("li", {}, el("h2", {}, "Open the game"), el("p", {}, "The mod is put in for you, and only on while you play from here. The first time can take a few minutes."),
+      action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main")),
+    el("li", {}, el("h2", {}, "Connect"), el("p", {}, "The game asks where to connect, often in its menu or when you start a new save. It's this."), where),
+    guide && el("li", {}, el("h2", {}, "Stuck?"), el("p", {}, "The author's guide shows where to look. Skip its steps about installing."),
+      action("Open the guide", "Opening…", () => invoke("open_page", { game: me.game, files: false }))));
+}
+
+/** Steps for a game the player sets up themselves. Everything we can do is a button. */
+function guided(data, me) {
+  const { guide, files, client } = games.find(g => g.game === me.game).play.guided;
+  const page = (label, files) => action(label, "Opening…", () => invoke("open_page", { game: me.game, files }));
+  const where = whereTo(data);
   return el("ol", { className: "steps-list" },
     (guide || files) && el("li", {}, el("h2", {}, "Set up the game once"), el("p", {}, "Its author's guide explains how. Skip anything about yaml files, creating a game or installing Archipelago. That's done."),
       el("div", { className: "row" }, guide && page("Open the guide", false), files && page("Get its files", true))),
@@ -158,7 +176,7 @@ function guided(data, me) {
 }
 
 function started(data) {
-  const me = data.players.find(p => p.name === data.you);
+  const me = data.players.find(p => p.name === data.you), play = games.find(g => g.game === me.game)?.play || {};
   const name = (p, i) => {
     const tag = el("div", { className: "tag" }, p.name, el("small", {}, p.game));
     tag.style.color = NAMES[i % 8];
@@ -168,7 +186,7 @@ function started(data) {
   show("ready",
     el("div", { className: "together" }, side(0), star({ ...bigStar(data.players.map((_, i) => COLORS[i % 8])), glow: COLORS[0] }), side(1)),
     el("h1", {}, "Ready to play"), el("p", {}, `You're playing ${me.game}. Your progress is saved, so come back any time.`),
-    getIt(data.needs, me.game, "main") || games.find(g => g.game === me.game)?.play.guided && guided(data, me) || action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main"),
+    getIt(data.needs, me.game, "main") || play.guided && guided(data, me) || play.steam && !play.steam.helper && modded(data, me) || action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main"),
     el("div", { className: "actions" }, el("button", { className: "link", onclick: home }, "Back")),
   );
 }
