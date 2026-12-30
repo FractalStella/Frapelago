@@ -526,6 +526,7 @@ impl Archipelago {
         std::fs::write(self.home.join("frapelago_mend.py"), include_str!("../../hooks/mend.py")).or_say(DISK)?;
         std::fs::write(self.home.join("frapelago_crosswords.py"), include_str!("../../hooks/crosswords.py")).or_say(DISK)?;
         std::fs::write(self.home.join("frapelago_advancements.py"), include_str!("../../hooks/advancements.py")).or_say(DISK)?;
+        std::fs::write(self.home.join("frapelago_connect.js"), games::CONNECT_PAGE).or_say(DISK)?;
         std::fs::write(self.home.join(&script), games::hook(name).or_say(BROKEN)?).or_say(DISK)?;
         Ok(self.command(&script))
     }
@@ -764,6 +765,9 @@ impl Archipelago {
             self.connect_mods(&steam::connect_file(&found.folder), steam::placed(&found.folder)).await;
         }
         steam::on(&found, &store, &where_to(connection)?)?;
+        if about.helper.is_none() {
+            self.relay(&steam::connect_file(&found.folder))?;
+        }
         Ok(program)
     }
 
@@ -787,29 +791,7 @@ impl Archipelago {
         steam::install(folder, &self.data.join("store"), about.loader, &loader.finish().or_say(DISK)?.into_inner(), &mods)?;
         let placed = steam::placed(folder);
         let names: Vec<_> = placed.iter().filter(|p| p.extension().is_some_and(|e| e == "dll")).map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned()).take(40).collect();
-        Ok(format!("{} connected, {names:?}", self.connect_mods(&steam::connect_file(folder), placed).await))
-    }
-
-    /// Most mods for .NET games connect through the same library. Have those use what `from` says, whatever is typed in the
-    /// game. Answers with how many did. If it doesn't work, the player can still type it in.
-    pub(crate) async fn connect_mods(&self, from: &Path, files: Vec<PathBuf>) -> usize {
-        let connects = |path: &PathBuf| {
-            path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll") || e.eq_ignore_ascii_case("exe"))
-                && std::fs::metadata(path).is_ok_and(|m| m.len() < 100 << 20)
-                && std::fs::read(path).is_ok_and(|bytes| memchr::memmem::find(&bytes, b"ArchipelagoSessionFactory").is_some())
-        };
-        let files: Vec<_> = files.into_iter().filter(connects).collect();
-        if files.is_empty() {
-            return 0;
-        }
-        let Ok(changer) = self.changer().await else { return 0 };
-        let mut command = tokio::process::Command::new(&changer[0]);
-        command.args(&changer[1..]).arg("connect").arg(from).args(&files);
-        #[cfg(windows)]
-        command.creation_flags(0x0800_0000); // no black window
-        let Ok(told) = command.output().await else { return 0 };
-        eprint!("{}", String::from_utf8_lossy(&told.stderr));
-        String::from_utf8_lossy(&told.stdout).lines().count()
+        Ok(format!("{:?}, {names:?}", self.connect_mods(&steam::connect_file(folder), placed).await))
     }
 
     /// Mods on Thunderstore name the other mods they build on, and so do those.

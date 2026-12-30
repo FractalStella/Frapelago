@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use crate::archipelago::{as_it_is, login, Archipelago, BROKEN, DISK};
 use crate::games::{Emulator, Game, Get, Recipe, Release};
 use crate::lobby::{Connection, Patch};
-use crate::{emulators, steam, Error, OrSay, Result};
+use crate::{connect, emulators, steam, Error, OrSay, Result};
 
 /// Windows libraries that mods stand in for, so that the game opens them too.
 const STAND_INS: &[&str] = &["dwmapi", "winmm", "dinput8", "dinput", "version", "winhttp", "xinput1_3", "xinput1_4", "xinput9_1_0", "d3d8", "d3d9", "d3d11", "d3d12", "d3dx9_43", "dxgi", "dsound", "dwrite", "xapofx1_5", "hid", "opengl32", "ddraw", "wsock32", "ws2_32", "bink2w64", "binkw32", "lua51", "steam_api", "steam_api64"];
@@ -481,6 +481,9 @@ impl Archipelago {
             return Err(Error("This game's add-on only works on Windows for now.".into()));
         }
         let plan = self.prepare_recipe(game, recipe, connection, patch, code).await?;
+        if recipe.type_in {
+            self.relay(&self.connect_file(game))?;
+        }
         let file = self.data.join("plan.json");
         std::fs::write(&file, plan.to_string()).or_say(DISK)?;
         let mut command = self.hook("recipe")?;
@@ -491,6 +494,11 @@ impl Archipelago {
         folders.extend(self.recipe_folder(game, recipe).map(|g| signs(&g.folder)));
         tokio::spawn(undo_after(self.data.clone(), game.id.clone(), folders));
         Ok(child)
+    }
+
+    /// The file that says who a game should connect as, for as long as it's open.
+    fn connect_file(&self, game: &Game) -> PathBuf {
+        self.data.join("connect").join(format!("{}.txt", game.id))
     }
 
     /// Everything but opening it. Answers with what to open, for `hooks/recipe.py`.
@@ -512,6 +520,7 @@ impl Archipelago {
                 return Err(Error("Steam is setting this game up. Once you see it open, close it and press Play again.".into()));
             }
             prefix = for_windows.then(|| found.prefix.clone());
+            values.insert("home", homes(prefix.as_deref()).remove("user").unwrap_or_default());
             values.insert("game", found.folder.display().to_string());
         }
         // A program of the author's own still wants a pretend Windows of its own.
@@ -611,9 +620,16 @@ impl Archipelago {
         let patch = patch.map(|p| self.save_patch(game, p, &self.data.join("play").join(code), code)).transpose()?;
         values.extend(patch.as_ref().map(|p| ("patch", p.display().to_string())));
         values.extend(patch.as_ref().map(|p| ("made", p.with_extension("").display().to_string())));
+        if recipe.write.iter().any(|w| w.to.contains("{godot}")) {
+            let home = std::env::var_os("HOME").unwrap_or_default();
+            let found = [Some(own.as_path()), values.get("game").map(Path::new)].into_iter().flatten().find_map(|f| connect::godot(f, Path::new(&values["roaming"]), Path::new(&home)));
+            // A game that hides its name can still be told where to connect by hand.
+            values.insert("godot", found.unwrap_or_else(|| self.data.join("connect")).display().to_string());
+        }
+        values.insert("connect_js", format!("{{ const to = {};\n{} }}\n", json!({ "host": host, "port": port, "name": connection.name, "site": "" }), crate::games::CONNECT_PAGE));
         for file in &recipe.write {
             let path = as_it_is_spelled(Path::new(&fill(&file.to, &values)));
-            if !path.starts_with(&own) {
+            if !path.starts_with(&own) && !file.merge {
                 journal.about_to_write(&path)?;
             }
             let written = if path.extension().is_some_and(|e| e == "json") {
@@ -622,10 +638,15 @@ impl Archipelago {
             } else {
                 fill(&file.text, &values)
             };
+            let written = if file.merge {
+                connect::merged(&std::fs::read_to_string(&path).unwrap_or_default(), &written, written.starts_with('{'))
+            } else {
+                written
+            };
             write(&path, written.as_bytes())?;
         }
         if recipe.type_in {
-            let from = self.data.join("connect").join(format!("{}.txt", game.id));
+            let from = self.connect_file(game);
             write(&from, crate::archipelago::where_to(connection)?.as_bytes())?;
             let mut files: Vec<_> = journal.placed.iter().map(|p| p.path.clone()).collect();
             if own.is_dir() {
@@ -634,7 +655,7 @@ impl Archipelago {
             let all = files.len();
             let connected = self.connect_mods(&from, files).await;
             if cfg!(test) {
-                println!("RECIPE CONNECTS {}: {connected} of {all} files", game.title);
+                println!("RECIPE CONNECTS {}: {connected:?} of {all} files", game.title);
             }
         }
         // Windows takes a library from the game's own folder first. Proton has to be told to.
@@ -651,15 +672,30 @@ impl Archipelago {
             None => BTreeMap::new(),
         };
         for change in &recipe.change {
-            let path = as_it_is_spelled(Path::new(&fill(&change.to, &values)));
-            let text = std::fs::read(&path).or_say("Open this game once without Frapelago and close it again, so it can set itself up. Then press Play.")?;
-            let text = String::from_utf8_lossy(&text);
-            let after = regex::Regex::new(&change.find).or_say(BROKEN)?.replace(&text, fill(&change.with, &values));
-            if after != text {
+            let to = fill(&change.to, &values);
+            let (file, inside) = to.split_once('!').map_or((&*to, None), |(file, inside)| (file, Some(inside)));
+            let path = as_it_is_spelled(Path::new(file));
+            if change.maybe && !path.is_file() {
+                if cfg!(test) {
+                    println!("RECIPE MISSES {}: {to}", game.title);
+                }
+                continue;
+            }
+            let bytes = std::fs::read(&path).or_say("Open this game once without Frapelago and close it again, so it can set itself up. Then press Play.")?;
+            let find = regex::Regex::new(&change.find).or_say(BROKEN)?;
+            let with = fill(&change.with, &values.iter().map(|(name, value)| (*name, value.replace('$', "$$"))).collect());
+            let after = match inside {
+                Some(inside) => connect::in_zip(&bytes, inside, |text| find.replace(text, &with).into_owned())?,
+                None => find.replace(&String::from_utf8_lossy(&bytes), &with).as_bytes().to_vec(),
+            };
+            if cfg!(test) && change.maybe && after == bytes {
+                println!("RECIPE MISSES {}: {} in {to}", game.title, change.find);
+            }
+            if after != bytes {
                 if !path.starts_with(&own) {
                     journal.about_to_write(&path)?;
                 }
-                write(&path, after.as_bytes())?;
+                write(&path, &after)?;
             }
         }
         let steps = recipe.open_on_linux.as_ref().filter(|_| !cfg!(windows)).unwrap_or(&recipe.open);
@@ -688,15 +724,19 @@ impl Archipelago {
                 words.extend([kind, self.data.join("minecraft").display().to_string(), values["own"].clone(), code.into(), connection.address.clone(), connection.name.clone(), extra]);
                 words.extend(patch.iter().map(|p| p.display().to_string()));
             } else if let (true, Some(_)) = (first == "web", &web) {
-                let page = as_it_is_spelled(Path::new(&words[1])).display().to_string();
-                wait_for = Some(page.clone());
-                words = vec![values["python"].clone(), self.home.join("frapelago_web.py").display().to_string(), page];
+                let mut page = words[1].clone();
+                if !page.starts_with("https://") {
+                    page = as_it_is_spelled(Path::new(&page)).display().to_string();
+                    wait_for = Some(page.clone());
+                }
+                words = vec![values["python"].clone(), self.home.join("frapelago_web.py").display().to_string(), page, host.into(), port.into(), connection.name.clone(), code.into()];
             } else if first == "page" {
                 // The launcher itself shows it. What comes after is what the page should remember.
                 let us = std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok()).or_say(BROKEN)?;
                 let script = as_it_is_spelled(Path::new(&words[2])).display().to_string();
                 wait_for = Some(script.clone());
-                words = [us.display().to_string(), "--page".into(), words[1].clone(), script, own.join("browser").display().to_string()].into_iter().chain(words.drain(3..)).collect();
+                let to = json!({ "host": host, "port": port, "name": connection.name, "site": "" }).to_string();
+                words = [us.display().to_string(), "--page".into(), words[1].clone(), script, own.join("browser").display().to_string(), to].into_iter().chain(words.drain(3..)).collect();
             } else if first == "changer" {
                 words.splice(..1, changer.iter().cloned());
             } else if first == "emulator" {
@@ -817,6 +857,7 @@ async fn undo_after(data: PathBuf, id: String, folders: Vec<String>) {
         quiet = if open().await { 0 } else { quiet + 1 };
     }
     let _ = Journal::open(&data, &id).undo();
+    let _ = std::fs::remove_file(data.join("connect").join(format!("{id}.txt")));
 }
 
 #[cfg(test)]
@@ -972,6 +1013,12 @@ mod tests {
         }
         let connection = Connection { address: "localhost:1234".into(), name: "Żaba".into(), game: game.game.clone() };
         let plan = ap.prepare_recipe(game, &recipe, &connection, None, "CODE").await.map_err(|e| e.0)?;
+        if let (Ok(check), Some(open)) = (std::env::var("FRAPELAGO_CHECK_PAGES"), plan["open"][0]["command"].as_array().filter(|c| c.iter().any(|w| w.as_str().is_some_and(|w| w.ends_with("frapelago_web.py"))))) {
+            let mut look = std::process::Command::new(check);
+            look.arg("survey/pages.py").args(open.iter().filter_map(|w| w.as_str())).current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."));
+            let told = look.output().map_err(|e| e.to_string())?;
+            println!("PAGE {}: {} {}", game.title, String::from_utf8_lossy(&told.stdout).trim(), String::from_utf8_lossy(&told.stderr).trim().lines().last().unwrap_or_default());
+        }
         let ours: Vec<String> = Journal::open(&data, &game.id).placed.iter().map(|p| p.path.strip_prefix(place).unwrap_or(&p.path).display().to_string()).collect();
         notes.push(format!("{} files placed, such as {:?}", ours.len(), &ours[..ours.len().min(4)]));
         let _ = walk(&data.join("play"), &mut |path| {

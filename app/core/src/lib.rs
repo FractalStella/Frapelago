@@ -2,6 +2,7 @@
 //! getting a player's own game running.
 
 pub mod archipelago;
+mod connect;
 pub mod emulators;
 pub mod games;
 pub mod lobby;

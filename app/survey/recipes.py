@@ -1472,6 +1472,73 @@ for name, to, text in (
     ("Starship Titanic", "{roaming}/StarshipTitanicAp/connection.json", '{"Server": "{address}", "Slot": "{name}", "Password": "", "HideConnectionInfo": false}'),
 ):
     fill(name, to, text)
+
+# The mod keeps other things in these too, so only where to connect changes in them.
+AP_REF = '{"APHost": "{address}", "APSlot": "{name}"}'
+CREDS = "{host}\n{port}\n{name}\n\n"
+for name, to, text in (
+    *((game, "{game}/reframework/data/AP_REF.json", AP_REF) for game in ("Resident Evil 2 Remake", "Resident Evil 3 Remake", "Resident Evil 7", "Monster Hunter Rise", "Dead Rising Deluxe Remastered")),
+    ("Bat to the Heavens", "{godot}/BTTHArchipelago/network_info.sav", '{"server_url": "{host}", "server_port": "{port}", "slot_name": "{name}"}'),
+    ("Cassette Beasts", "{godot}/archipelago_mod_settings.cfg", '[apSettings]\nserverUrl="{address}"\nplayer="{name}"\n'),
+    ("Funi Raccoon Game", "{godot}/ap_connect.json", '{"ap_server": "{address}", "ap_player": "{name}", "ap_password": ""}'),
+    ("Pronoun Palace", "{godot}/archipelago_connection.cfg", '[connection]\nserver="{address}"\nslot="{name}"\n'),
+    ("WEBFISHING", "{godot}/ap_data/conncache.save", '{"url": "{host}", "port": "{port}", "slot_name": "{name}"}'),
+    ("Balatro", "{roaming}/Balatro/APSettings.json", '{"APAddress": "{host}", "APPort": "{port}", "APSlot": "{name}", "APPassword": ""}'),
+    ("Death Road to Canada", "{home}/.drtc_ap_client.json", '{"server": "{address}", "slot": "{name}"}'),
+    ("Super Meat Boy", "{home}/.smb_ap_client.json", '{"server": "{address}", "slot": "{name}"}'),
+    ("Duke Nukem 3D", "{own}/rednukem.cfg", '[AP]\nServer = "{address}"\nUser = "{name}"\nPassword = ""\n'),
+    ("Faxanadu", "{roaming}/Daxanadu/usersettings.cfg", "ap_address\n{address}\nap_slot\n{name}\n"),
+    ("Dark Souls III", "{own}/apconfig.json", '{"url": "{address}", "slot": "{name}"}'),
+    ("DOOM Eternal", "{own}/ap_config.json", '{"server_address": "{address}", "slot": "{name}"}'),
+    ("Geometry Dash", "{local}/GeometryDash/geode/mods/1257plays.archipelagogd/saved.json", '{"recent-url": "{address}", "recent-slot": "{name}", "recent-pass": ""}'),
+    ("Sonic Adventure 2 Battle", "{game}/mods/SA2B_Archipelago/config.ini", "[AP]\nIP={address}\nPlayerName={name}\n"),
+    ("Sonic Adventure DX", "{game}/mods/SADX_Archipelago/config.ini", "[AP]\nIP={address}\nPlayerName={name}\n"),
+    ("Star Wars: Episode 1 Racer", "{game}/SWR_AP_Client.ini", "[Archipelago]\nServer={address}\nPlayer={name}\nPassword=\n"),
+    ("Ys Origin", "{game}/yso_ap.cfg", "host=ws://{host}\nport={port}\nslot={name}\npassword=\nautoconnect=1\n"),
+    ("VIVIDLOPE", "{game}/ap_settings.json", '{"server": "{host}", "port": "{port}", "name": "{name}", "password": "", "uuid": "{name}-{port}"}'),
+    ("Minecraft: Vault Hunters (Modpack)", "{game}/config/vhapmod_connection.json", '{"host": "{host}", "port": {port}, "slotName": "{name}", "password": "", "autoConnect": true}'),
+    ("One Must Fall: 2097", "{roaming}/OpenOMF/openomf.conf", 'ap_server = "{address}"\nap_slot = "{name}"\n'),
+    ("OpenTTD Cargolock", "{own}/ap_connection.cfg", "host={host}\nport={port}\nslot={name}\npass=\nssl=0\n"),
+    ("OpenTTD Cargolock", "{own}/openttd.cfg", "[misc]\nlanguage = english.lng\n"),  # so that it keeps its things in its own folder
+):
+    fill(name, to, text)
+    RECIPES[name]["write"][-1]["merge"] = True
+
+
+# Some mods only keep it in their own code, where it can be put before the game opens.
+def tell(name, to, *changes):
+    """Put where to connect in the mod itself. Each change is what to look for and what it becomes."""
+    recipe = RECIPES[name]
+    recipe["change"] = [*recipe.get("change", []), *({"to": to, "find": find, "with": put, "maybe": True} for find, put in changes)]
+    recipe["filled"] = True
+
+
+BUCKSHOT = "{game}/Buckshot Roulette_windows/mods/asdfwyay-APBuckshot-*.zip!scripts/APClient.gd"
+tell("Buckshot Roulette", BUCKSHOT, (r'(?m)^var slot: String = ""', 'var slot: String = "{name}"'), (r'(?m)^var hostname: String = "[^"]*"', 'var hostname: String = "{host}"'), (r'(?m)^var port: String = "[^"]*"', 'var port: String = "{port}"'))
+tell("Brotato", "{game}/../../workshop/content/1942280/3369699033/RampagingHippy-Archipelago.zip!manifest.json",
+     (r'(?s)("ap_server".*?"default": )"[^"]*"', '$1"{address}"'), (r'(?s)("ap_player".*?"default": )"[^"]*"', '$1"{name}"'))
+tell("Nodebuster", "{game}/mods/NodebusterAP.zip!mod_main.gd", (r"(?m)^var local_server: String[ \t]*$", 'var local_server: String = "{address}"'), (r"(?m)^var local_name: String[ \t]*$", 'var local_name: String = "{name}"'))
+for name in ("Noita", "Noita - Enemysanity"):
+    tell(name, "{game}/mods/archipelago/init.lua", (r'(?m)^(\s*local host = )ModSettingGet\("archipelago.server_address"\)', '$1"{host}"'),
+         (r'(?m)^(\s*local port = )ModSettingGet\("archipelago.server_port"\)', '$1"{port}"'), (r'(?m)^(\s*local slot_name = )(?:tostring\()?ModSettingGet\("archipelago.slot_name"\)+', '$1"{name}"'))
+tell("Into the Breach", "{game}/mods/randomizer/scripts/ap/ap_ui.lua", (r'modApi:readProfileData\("server"\) or "[^"]*"', '"{address}"'), (r'modApi:readProfileData\("slot"\) or "[^"]*"', '"{name}"'))
+tell("Clair Obscur Expedition 33", "{game}/Sandfall/Binaries/Win64/ue4ss/Mods/COE33AP/Scripts/main.lua", (r"(local hostStr = )[^\r\n]*", '$1"{host}"'), (r"(local portStr = )[^\r\n]*", '$1"{port}"'), (r"(local slotStr = )[^\r\n]*", '$1"{name}"'))
+tell("Three Goblin Wobblin'", "{game}/WobblinGame/Binaries/Win64/ue4ss/Mods/RandomizerMod/Scripts/main.lua", (r"(host = )Address:Get\(\):ToString\(\)", '$1"{address}"'), (r"(slot = )SlotName:Get\(\):ToString\(\)", '$1"{name}"'))
+tell("Look Outside", "{game}/js/plugins/LookOutsideAPClient.js", (r'ConfigManager\.slotName \|\| ""', '"{name}"'), (r'ConfigManager\.roomId \|\| ""', '"{address}"'))
+tell("Spelunky 2", "{game}/Mods/Packs/Spelunky2-Archipelago/src/ap/Menu.lua", (r'(?m)^(\s*slotName = )""', '$1"{name}"'), (r'(?m)^(\s*serverIP = )"[^"]*"', '$1"{host}"'), (r'(?m)^(\s*serverPort = )"[^"]*"', '$1"{port}"'), (r"private\.(slotName|serverIP|serverPort) = loginData\.\w+", ""))
+for name, to in (
+    ("CrossCode", "{game}/assets/mods/CCMultiworldRandomizer-*.ccmod!mw-rando/plugin.js"),
+    ("Alabaster Dawn", "{game}/mods/APClient.mod.zip!.js"),
+    ("shapez", "{roaming}/shapez.io/mods/shapezipelago@*.js"),
+):
+    tell(name, to, (r"\A", "{connect_js}"))
+# It's a part that its own download leaves out.
+RECIPES["Horse Magnifier: The Full Horse"]["get"].append(get("=https://github.com/EmilyV99/GodotAP/archive/refs/tags/0.4.1.zip", ".*", "{game}/godot_ap", only="[^/]*/godot_ap/"))
+
 for recipe in RECIPES.values():
     if recipe.get("type_in") and "{name}" in str(recipe.get("write", "")):
         recipe["filled"] = True
+# A game that is a web page goes through a small server of ours, which has it connect to the right place.
+for recipe in RECIPES.values():
+    if recipe.get("type_in"):
+        recipe["open"] = [["web", *step] if step[0].startswith("https://") or step[0].endswith(".html") else step for step in recipe.get("open", [])]

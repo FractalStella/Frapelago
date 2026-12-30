@@ -210,15 +210,22 @@ pub struct Get {
 pub struct Write {
     pub to: String,
     pub text: String,
+    /// It's the mod's own file and holds other things too. Only set these in it, and leave it there afterwards.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub merge: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Change {
+    /// After a `!` is a file inside a zip.
     pub to: String,
     /// Pattern for what to replace. If it isn't there, nothing changes.
     pub find: String,
     pub with: String,
+    /// It only saves the player some typing, so it's fine if the file isn't there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub maybe: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -410,6 +417,9 @@ pub struct GameFile {
     pub has: Option<String>,
 }
 
+/// What makes a game that is a web page connect to the right place. A page gets it with where that is.
+pub const CONNECT_PAGE: &str = include_str!("../../hooks/connect.js");
+
 pub fn hook(name: &str) -> Option<&'static str> {
     match name {
         "cave_story" => Some(include_str!("../../hooks/cave_story.py")),
@@ -419,6 +429,7 @@ pub fn hook(name: &str) -> Option<&'static str> {
         "own_client" => Some(include_str!("../../hooks/own_client.py")),
         "recipe" => Some(include_str!("../../hooks/recipe.py")),
         "minecraft" => Some(include_str!("../../hooks/minecraft.py")),
+        "relay" => Some(include_str!("../../hooks/relay.py")),
         "web" => Some(include_str!("../../hooks/web.py")),
         "snes" => Some(include_str!("../../hooks/snes.py")),
         "wizard" => Some(include_str!("../../hooks/wizard.py")),
@@ -462,7 +473,7 @@ mod tests {
                     assert!(!recipe.open.is_empty() || recipe.client.is_some(), "{} opens nothing", game.id);
                     let text = serde_json::to_string(recipe).unwrap();
                     assert!(!text.contains("{game}") || recipe.steam.is_some() || recipe.program.is_some(), "{} needs a folder", game.id);
-                    let known = ["game", "own", "documents", "roaming", "local", "user", "file", "host", "port", "address", "name", "emulator", "program", "ap", "python", "patch", "file2", "file3", "file4", "beside", "above", "made", "exe", "programs", "own_slashed"];
+                    let known = ["game", "own", "documents", "roaming", "local", "user", "file", "host", "port", "address", "name", "emulator", "program", "ap", "python", "patch", "file2", "file3", "file4", "beside", "above", "made", "exe", "programs", "own_slashed", "home", "godot", "connect_js"];
                     names.captures_iter(&text).for_each(|n| assert!(known.contains(&&n[1]), "{} asks for {}", game.id, &n[1]));
                 }
                 super::Play::Hook(name) => assert!(super::hook(name).is_some(), "{name}"),

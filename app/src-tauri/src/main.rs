@@ -300,15 +300,15 @@ fn open_invite(handle: &AppHandle, link: String) {
 /// A web page in a window of its own, with a script its author wrote for players to add to it. Browsers only take those
 /// after installing an extension. What the page keeps, such as where to connect, stays apart for each shared game.
 fn show_page(words: &[String]) {
-    let [address, script, folder, kept @ ..] = words else { return };
+    let [address, script, folder, to, kept @ ..] = words else { return };
     let address: tauri::Url = address.parse().expect("not a web page");
     let script = std::fs::read_to_string(script).expect("the page's script is missing");
     let about = script.split("==/UserScript==").next().unwrap_or_default();
     let kept: Vec<(&str, &str)> = kept.iter().filter_map(|k| k.split_once('=')).collect();
     let run = if about.contains("@top-level-await") { format!("(async () => {{\n{script}\n}})()") } else { script.clone() };
     let when = if about.contains("document-start") { "run()" } else { "document.readyState === 'complete' ? run() : addEventListener('load', run)" };
-    let script = format!("if (location.hostname === {} && !window.frapelago) {{ window.frapelago = true; const kept = {}; for (const [key, value] of kept) if (key[0] !== '#') localStorage.setItem(key, value); SHIMS const run = () => {{\n{run}\n}}; {when}; }}",
-        serde_json::json!(address.host_str()), serde_json::json!(kept));
+    let script = format!("if (location.hostname === {} && !window.frapelago) {{ window.frapelago = true; (to => {{\n{}\n}})({to}); const kept = {}; for (const [key, value] of kept) if (key[0] !== '#') localStorage.setItem(key, value); SHIMS const run = () => {{\n{run}\n}}; {when}; }}",
+        serde_json::json!(address.host_str()), games::CONNECT_PAGE, serde_json::json!(kept));
     // What browsers' extensions add for such scripts, and typing in where to connect once there's a place for it.
     const SHIMS: &str = "Object.assign(window, { unsafeWindow: window, GM_info: { script: {} }, GM_addStyle: css => document.head.append(Object.assign(document.createElement('style'), { textContent: css })), \
         GM_setValue: (key, value) => localStorage.setItem('GM_' + key, JSON.stringify(value)), GM_getValue: (key, other) => JSON.parse(localStorage.getItem('GM_' + key) ?? 'null') ?? other }); \

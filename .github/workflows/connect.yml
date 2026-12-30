@@ -2,7 +2,7 @@ name: Connect
 # Tells which games connect to the right place by themselves, with their real mods. Only runs when that part changes.
 on:
   push:
-    paths: [app/tools/changer/Connect.cs, .github/workflows/connect.yml]
+    paths: [app/tools/changer/Connect.cs, app/core/src/connect.rs, app/hooks/web.py, app/hooks/connect.js, app/survey/pages.py, .github/workflows/connect.yml]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -33,6 +33,11 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev xvfb
       - name: Bundle Python and Archipelago
         run: app/tools/bundle.sh
+      - name: Get a browser, for the games that are web pages
+        run: |
+          uv venv -q "$RUNNER_TEMP/pages" && uv pip install -q --python "$RUNNER_TEMP/pages/bin/python" playwright websockets
+          "$RUNNER_TEMP/pages/bin/playwright" install --with-deps chromium >/dev/null
+          echo "FRAPELAGO_CHECK_PAGES=$RUNNER_TEMP/pages/bin/python" >> "$GITHUB_ENV"
       - name: Set up every game that asks where to connect
         working-directory: app
         env: { FRAPELAGO_TEST_CONNECT: "${{ matrix.part }}", GH_TOKEN: "${{ github.token }}", FRAPELAGO_GITHUB: "http://127.0.0.1:8789" }
