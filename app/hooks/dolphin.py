@@ -1,7 +1,5 @@
 """Opens a GameCube or Wii game in Dolphin, together with the add-on's own Archipelago program."""
 import json
-import logging
-import multiprocessing
 import os
 import subprocess
 import sys
@@ -14,9 +12,9 @@ sys.argv = [sys.argv[0]]
 # On Linux, a program may only look into another one's memory if it opened it. So Dolphin has to be opened from here.
 os.environ["DME_DOLPHIN_PROCESS_NAME"] = os.path.basename(emulator[0])
 
+import frapelago_open  # noqa: E402
 import psutil  # noqa: E402
 import settings  # noqa: E402
-from worlds.LauncherComponents import components  # noqa: E402
 
 DISCS = (".iso", ".gcm", ".ciso", ".rvz", ".wbfs", ".gcz", ".wia", ".elf", ".dol")
 Popen = subprocess.Popen
@@ -81,31 +79,6 @@ def without_others(*rest, **more):
         yield process
 
 
-class Here:
-    """Many programs open themselves in a process of their own, where our changes would be gone."""
-    waiting = []
-
-    def __init__(self, group=None, target=None, name=None, args=(), kwargs=None, **_):
-        self.run = lambda: target(*args, **(kwargs or {}))
-
-    def start(self):
-        self.waiting.append(self.run)
-
-    def join(self, *_):
-        pass
-
-
-def start(component, arguments):
-    Here.waiting.clear()
-    real, multiprocessing.Process = multiprocessing.Process, Here
-    try:
-        component.func(*arguments)
-    finally:
-        multiprocessing.Process = real
-    for run in Here.waiting:
-        run()
-
-
 if __name__ == "__main__":
     chosen = settings.get_settings()
     for setting, file in files.items():
@@ -113,26 +86,10 @@ if __name__ == "__main__":
         if group in chosen:
             setattr(chosen[group], key, file)
             point_at_dolphin(chosen[group])
-    component = next(c for c in components if c.display_name == name)
     subprocess.Popen = OurDolphin
     psutil.process_iter = without_others
     if disc == "made":
         threading.Thread(target=open_when_made, daemon=True).start()
     elif disc:
         subprocess.Popen([emulator[0], disc])
-    link = [f"archipelago://{address}"]
-    ways = [["--connect", address], link, []]
-    if component.supports_uri:
-        ways.insert(0, link)
-    if patch and component.handles_file(patch):
-        ways = [[patch, "--connect", address], [patch], *ways]
-    for arguments in ways:
-        began = time.time()
-        try:
-            start(component, arguments)
-            break
-        except (SystemExit, TypeError, ValueError, NotImplementedError) as error:
-            # 2 means it didn't understand what we asked. Once it has been open for a while, it did.
-            if isinstance(error, SystemExit) and error.code != 2 or time.time() - began > 15 or arguments == []:
-                raise
-            logging.warning("%s doesn't take %s: %r", name, arguments, error)
+    frapelago_open.open_connected(name, address, patch)

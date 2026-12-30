@@ -2,8 +2,10 @@
 //! getting a player's own game running.
 
 pub mod archipelago;
+pub mod emulators;
 pub mod games;
 pub mod lobby;
+pub mod recipe;
 pub mod steam;
 pub mod store;
 

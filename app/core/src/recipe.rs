@@ -1,0 +1,733 @@
+//! Games that are set up from a recipe: what to download, where it goes, and what to open. Whatever goes in the
+//! player's own copy of a game is written down first, and taken out again when they stop playing.
+
+use std::collections::BTreeMap;
+use std::path::{Component, Path, PathBuf};
+use std::process::Stdio;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+use crate::archipelago::{as_it_is, login, Archipelago, BROKEN, DISK};
+use crate::games::{Game, Get, Recipe, Release};
+use crate::lobby::{Connection, Patch};
+use crate::{emulators, steam, Error, OrSay, Result};
+
+/// Windows libraries that mods stand in for, so that the game opens them too.
+const STAND_INS: &[&str] = &["dwmapi", "winmm", "dinput8", "dinput", "version", "winhttp", "xinput1_3", "xinput1_4", "xinput9_1_0", "d3d8", "d3d9", "d3d11", "dxgi", "dsound", "hid", "opengl32", "ddraw", "wsock32", "ws2_32", "bink2w64", "binkw32", "lua51", "steam_api", "steam_api64"];
+
+/// A file we put somewhere of the player's, and what was there before.
+#[derive(Debug, Serialize, Deserialize)]
+struct Placed {
+    path: PathBuf,
+    before: Option<PathBuf>,
+}
+
+/// What we changed in one game, on disk before we change it, so it can always be undone.
+struct Journal {
+    list: PathBuf,
+    store: PathBuf,
+    placed: Vec<Placed>,
+}
+
+impl Journal {
+    fn open(data: &Path, id: &str) -> Self {
+        let store = data.join("placed").join(id);
+        let list = store.join("list.json");
+        let placed = std::fs::read(&list).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
+        Self { list, store, placed }
+    }
+
+    /// Get ready to write here: keep what is there now.
+    fn about_to_write(&mut self, path: &Path) -> Result<()> {
+        if self.placed.iter().any(|p| p.path == path) {
+            return Ok(());
+        }
+        std::fs::create_dir_all(&self.store).or_say(DISK)?;
+        let before = path.is_file().then(|| self.store.join(self.placed.len().to_string()));
+        if let Some(copy) = &before {
+            std::fs::copy(path, copy).or_say(DISK)?;
+        }
+        self.placed.push(Placed { path: path.into(), before });
+        std::fs::write(&self.list, json!(self.placed).to_string()).or_say(DISK)
+    }
+
+    /// Something of the player's is about to be changed by another program.
+    fn keep(&mut self, path: &Path) -> Result<()> {
+        if !path.is_dir() {
+            return self.about_to_write(path);
+        }
+        let mut files = vec![];
+        walk(path, &mut |file| { files.push(file.to_path_buf()); Ok(()) })?;
+        files.iter().try_for_each(|file| self.about_to_write(file))
+    }
+
+    fn undo(mut self) -> Result<()> {
+        while let Some(last) = self.placed.pop() {
+            match &last.before {
+                Some(copy) if copy.is_file() => { std::fs::copy(copy, &last.path).or_say(DISK)?; }
+                Some(_) => {}
+                None if last.path.is_dir() => std::fs::remove_dir_all(&last.path).or_say(DISK)?,
+                None => match std::fs::remove_file(&last.path) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e).or_say(DISK),
+                    _ => {
+                        // Folders that were only there for us go too. This stops at the first one with something in it.
+                        let mut folder = last.path.parent();
+                        while let Some(empty) = folder.filter(|f| std::fs::remove_dir(f).is_ok()) {
+                            folder = empty.parent();
+                        }
+                    }
+                }
+            }
+        }
+        match std::fs::remove_dir_all(&self.store) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e).or_say(DISK),
+            _ => Ok(()),
+        }
+    }
+}
+
+type Files = Vec<(PathBuf, Vec<u8>)>;
+
+/// The files in a download, whatever it's packed as. None if it's a plain file.
+fn unpacked(name: &str, bytes: &[u8]) -> Option<Result<Files>> {
+    let lower = name.to_lowercase();
+    let good = |path: PathBuf| -> Option<PathBuf> {
+        let path: PathBuf = path.components().filter(|c| *c != Component::CurDir).collect();
+        (path.components().next().is_some() && path.components().all(|c| matches!(c, Component::Normal(_)))).then_some(path)
+    };
+    if lower.ends_with(".7z") || lower.ends_with(".rar") {
+        return Some((|| {
+            let folder = std::env::temp_dir().join(format!("frapelago-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&folder);
+            if lower.ends_with(".7z") {
+                sevenz_rust2::decompress(std::io::Cursor::new(bytes), &folder).or_say(DISK)?;
+            } else {
+                // The archive itself stays outside the folder, so it isn't taken for one of its files.
+                let archive = folder.with_extension("rar");
+                std::fs::write(&archive, bytes).or_say(DISK)?;
+                let mut reader = unrar::Archive::new(&archive).open_for_processing().or_say(DISK)?;
+                while let Some(entry) = reader.read_header().or_say(DISK)? {
+                    let path = good(entry.entry().filename.to_string_lossy().replace('\\', "/").into()).filter(|_| entry.entry().is_file());
+                    reader = match path { Some(path) => entry.extract_to(folder.join(path)), None => entry.skip() }.or_say(DISK)?;
+                }
+                let _ = std::fs::remove_file(archive);
+            }
+            let mut files = vec![];
+            walk(&folder, &mut |path| {
+                files.push((path.strip_prefix(&folder).or_say(DISK)?.to_path_buf(), std::fs::read(path).or_say(DISK)?));
+                Ok(())
+            })?;
+            let _ = std::fs::remove_dir_all(&folder);
+            Ok(files)
+        })());
+    }
+    if lower.ends_with(".tar.gz") || lower.ends_with(".tgz") {
+        return Some((|| {
+            let mut files = vec![];
+            for entry in tar::Archive::new(flate2::read::GzDecoder::new(bytes)).entries().or_say(DISK)? {
+                let mut entry = entry.or_say(DISK)?;
+                let path = entry.path().or_say(DISK)?.into_owned();
+                let Some(path) = good(path).filter(|_| entry.header().entry_type().is_file()) else { continue };
+                let mut data = vec![];
+                std::io::copy(&mut entry, &mut data).or_say(DISK)?;
+                files.push((path, data));
+            }
+            Ok(files)
+        })());
+    }
+    if !bytes.starts_with(b"PK\x03\x04") || [".apworld", ".jar", ".ccmod", ".geode", ".sdkmod", ".lmlm", ".xpi"].iter().any(|e| lower.ends_with(e)) {
+        return None;
+    }
+    Some((|| {
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).or_say(DISK)?;
+        let mut files = vec![];
+        for i in 0..archive.len() {
+            let mut file = archive.by_index(i).or_say(DISK)?;
+            let name = file.name().replace('\\', "/");
+            let Some(path) = good(name.clone().into()).filter(|_| !file.is_dir() && !name.ends_with('/')) else { continue };
+            let mut data = vec![];
+            std::io::copy(&mut file, &mut data).or_say(DISK)?;
+            files.push((path, data));
+        }
+        Ok(files)
+    })())
+}
+
+fn walk(folder: &Path, each: &mut impl FnMut(&Path) -> Result<()>) -> Result<()> {
+    for entry in std::fs::read_dir(folder).or_say(DISK)? {
+        let path = entry.or_say(DISK)?.path();
+        if path.is_dir() { walk(&path, each)? } else { each(&path)? }
+    }
+    Ok(())
+}
+
+/// Windows doesn't mind whether it's `mods` or `Mods`, and authors rely on that. Linux does.
+fn as_it_is_spelled(path: &Path) -> PathBuf {
+    let mut real = PathBuf::new();
+    for part in path.components() {
+        let next = real.join(part);
+        real = if cfg!(windows) || next.exists() { next } else {
+            let name = part.as_os_str().to_string_lossy().to_lowercase();
+            let found = std::fs::read_dir(&real).into_iter().flatten().flatten().find(|e| e.file_name().to_string_lossy().to_lowercase() == name);
+            found.map_or(next, |e| e.path())
+        };
+    }
+    real
+}
+
+/// Fill in the places and the connection.
+fn fill(text: &str, values: &BTreeMap<&str, String>) -> String {
+    values.iter().fold(text.to_string(), |text, (name, value)| text.replace(&format!("{{{name}}}"), value))
+}
+
+fn write(path: &Path, bytes: &[u8]) -> Result<()> {
+    std::fs::create_dir_all(path.parent().or_say(DISK)?).or_say(DISK)?;
+    std::fs::write(path, bytes).or_say(DISK)?;
+    #[cfg(unix)]
+    if bytes.starts_with(b"\x7fELF") || bytes.starts_with(b"#!") {
+        std::fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).or_say(DISK)?;
+    }
+    Ok(())
+}
+
+/// Change one file into the player's own version, with the changes an author published.
+fn change(file: &Path, name: &str, changes: &[u8]) -> Result<Vec<u8>> {
+    const WRONG: &str = "The mod doesn't fit this version of the game. Update the game in Steam, or wait for its author to update the mod.";
+    if name.to_lowercase().ends_with(".bsdiff") {
+        let before = std::fs::read(file).or_say(WRONG)?;
+        let mut after = vec![];
+        qbsdiff::Bspatch::new(changes).or_say(WRONG)?.apply(&before, &mut after).or_say(WRONG)?;
+        return Ok(after);
+    }
+    let work = std::env::temp_dir().join(format!("frapelago-change-{}", std::process::id()));
+    std::fs::create_dir_all(&work).or_say(DISK)?;
+    std::fs::write(work.join("changes"), changes).or_say(DISK)?;
+    let done = xdelta_rs::decode(Some(file), &work.join("changes"), &work.join("after"), &mut |_| {}).or_say(WRONG).and_then(|_| std::fs::read(work.join("after")).or_say(DISK));
+    let _ = std::fs::remove_dir_all(work);
+    done
+}
+
+/// Puts one download where the recipe says. `before` is told about each file first.
+fn put(get: &Get, name: &str, bytes: &[u8], values: &BTreeMap<&str, String>, before: &mut dyn FnMut(&Path) -> Result<()>) -> Result<()> {
+    let to = fill(&get.to, values);
+    let (folder, renamed) = match to.split_once('=') { Some((folder, name)) => (folder.to_string(), Some(name)), None => (to, None) };
+    let folder = PathBuf::from(folder);
+    let mut place = |path: &Path, bytes: &[u8]| -> Result<()> {
+        let target = as_it_is_spelled(&folder.join(path));
+        before(&target)?;
+        write(&target, bytes)
+    };
+    let inside = if get.packed { None } else { unpacked(name, bytes) };
+    let mut files = match inside {
+        Some(files) => files?,
+        None => vec![(PathBuf::from(name), bytes.to_vec())],
+    };
+    if let Some(only) = &get.only {
+        let only = regex::Regex::new(&format!("(?i)^(?:{only})")).or_say(BROKEN)?;
+        files = files.into_iter().filter_map(|(path, data)| {
+            let text = path.to_string_lossy().replace('\\', "/");
+            let rest = text[only.find(&text)?.end()..].to_string();
+            Some((if rest.is_empty() { path.file_name()?.into() } else { rest.into() }, data))
+        }).collect();
+    }
+    if files.is_empty() {
+        eprintln!("nothing to take from {name}");
+        return Err(Error("This game's mod has changed, and Frapelago needs an update to use it.".into()));
+    }
+    if get.changes {
+        let (patch, data) = &files[0];
+        let file = as_it_is_spelled(&folder.join(renamed.or_say(BROKEN)?));
+        let after = change(&file, &patch.to_string_lossy(), data)?;
+        before(&file)?;
+        return write(&file, &after);
+    }
+    for (path, data) in files {
+        place(renamed.map(Path::new).unwrap_or(&path), &data)?;
+    }
+    Ok(())
+}
+
+/// Where Windows keeps the player's own folders, or the game's pretend Windows does.
+fn homes(prefix: Option<&Path>) -> BTreeMap<&'static str, String> {
+    let mut found = BTreeMap::new();
+    let mut add = |name, path: PathBuf| { found.insert(name, path.display().to_string()); };
+    if let Some(prefix) = prefix {
+        let user = prefix.join("drive_c/users/steamuser");
+        add("documents", user.join("Documents"));
+        add("roaming", user.join("AppData/Roaming"));
+        add("local", user.join("AppData/Local"));
+        add("user", user);
+    } else {
+        let user = PathBuf::from(std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default());
+        let variable = |name: &str, or: &str| std::env::var_os(name).map_or_else(|| user.join(or), PathBuf::from);
+        add("roaming", variable("APPDATA", "AppData/Roaming"));
+        add("local", variable("LOCALAPPDATA", "AppData/Local"));
+        #[cfg(windows)]
+        let documents = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+            .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders")
+            .and_then(|k| k.get_value::<String, _>("Personal")).map_or_else(|_| user.join("Documents"), PathBuf::from);
+        #[cfg(not(windows))]
+        let documents = user.join("Documents");
+        add("documents", documents);
+        add("user", user);
+    }
+    found
+}
+
+/// Whether anything from this folder is open.
+fn is_open(folders: &[String]) -> bool {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let mut system = System::new();
+    system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always).with_exe(UpdateKind::Always));
+    let plain = |text: &str| text.replace('\\', "/").to_lowercase();
+    let own = sysinfo::get_current_pid().ok();
+    system.processes().iter().filter(|(pid, _)| Some(**pid) != own).any(|(_, p)| {
+        let mut said: Vec<String> = p.cmd().iter().map(|c| plain(&c.to_string_lossy())).collect();
+        said.extend(p.exe().map(|e| plain(&e.to_string_lossy())));
+        said.iter().any(|s| folders.iter().any(|f| s.contains(f.as_str())))
+    })
+}
+
+/// How this game's folder shows up in what is running. Proton calls the drive something else, so only the end counts.
+fn signs(folder: &Path) -> String {
+    let parts: Vec<_> = folder.iter().map(|p| p.to_string_lossy().to_lowercase()).collect();
+    format!("/{}/", parts[parts.len().saturating_sub(2)..].join("/"))
+}
+
+impl Archipelago {
+    /// Where the player has a recipe's game, if it needs to be anywhere.
+    pub fn recipe_folder(&self, game: &Game, recipe: &Recipe) -> Option<steam::Installed> {
+        let shown = std::fs::read_to_string(self.data.join(format!("steam/{}.txt", game.id))).ok().map(PathBuf::from).filter(|f| f.is_dir());
+        match (recipe.steam, shown) {
+            (Some(app), Some(folder)) => Some(steam::Installed::at(folder, app)),
+            (Some(app), None) => steam::find(app),
+            (None, Some(folder)) => Some(steam::Installed { folder, prefix: self.data.join("proton").join(&game.id).join("pfx") }),
+            (None, None) => None,
+        }
+    }
+
+    pub fn show_recipe_folder(&self, game: &Game, recipe: &Recipe, folder: &Path) -> Result<()> {
+        let is_it = match recipe.program.as_deref().filter(|p| !p.is_empty()) {
+            Some(program) => as_it_is_spelled(&folder.join(program)).is_file(),
+            None => std::fs::read_dir(folder).into_iter().flatten().flatten().any(|e| e.file_name().to_string_lossy().to_lowercase().ends_with(".exe")),
+        };
+        if !is_it {
+            return Err(Error(match recipe.program.as_deref().filter(|p| !p.is_empty()) {
+                Some(program) => format!("The game isn't in that folder. Pick the folder that has {program} in it."),
+                None => "The game isn't in that folder. Pick the folder that has the game's .exe in it.".into(),
+            }));
+        }
+        std::fs::create_dir_all(self.data.join("steam")).or_say(DISK)?;
+        std::fs::write(self.data.join(format!("steam/{}.txt", game.id)), folder.to_str().or_say(DISK)?).or_say(DISK)
+    }
+
+    /// The Workshop mods that Steam hasn't downloaded yet.
+    pub fn missing_from_workshop(&self, game: &Game, recipe: &Recipe) -> Vec<u64> {
+        let Some(place) = self.recipe_folder(game, recipe).zip(recipe.steam).and_then(|(g, app)| Some(g.folder.parent()?.parent()?.join(format!("workshop/content/{app}")))) else { return vec![] };
+        recipe.workshop.iter().copied().filter(|id| !place.join(id.to_string()).is_dir()).collect()
+    }
+
+    /// Get the .NET a program was made for. Answers with what to tell the program about it.
+    async fn dotnet(&self, version: &str) -> Result<BTreeMap<String, String>> {
+        let (version, bits) = version.split_once('-').unwrap_or((version, "x64"));
+        let folder = self.data.join("dotnet").join(format!("{version}-{bits}"));
+        if !folder.join("ready").exists() {
+            for part in ["dotnet-runtime", "windowsdesktop-runtime"] {
+                let release = Release { repo: format!("=https://aka.ms/dotnet/{version}/{part}-win-{bits}.zip"), file: ".*".into(), inside: None };
+                let file = self.newest_file(&release, &folder.join("download"), &format!("mods/{part}-{version}-{bits}"), as_it_is).await?;
+                let to = folder.clone();
+                tokio::task::spawn_blocking(move || {
+                    for (path, bytes) in unpacked("x.zip", &std::fs::read(&file).or_say(DISK)?).or_say(BROKEN)?? {
+                        write(&to.join(path), &bytes)?;
+                    }
+                    Ok::<_, Error>(())
+                }).await.or_say(DISK)??;
+            }
+            let _ = std::fs::remove_dir_all(folder.join("download"));
+            std::fs::write(folder.join("ready"), "").or_say(DISK)?;
+        }
+        let place = folder.display().to_string();
+        let place = if cfg!(windows) { place } else { format!("Z:{}", place.replace('/', "\\")) };
+        Ok(["DOTNET_ROOT".into(), format!("DOTNET_ROOT_{}", bits.to_uppercase())].map(|name| (name, place.clone())).into())
+    }
+
+    pub(crate) async fn play_recipe(&self, game: &Game, recipe: &Recipe, connection: &Connection, patch: Option<Patch>, code: &str) -> Result<tokio::process::Child> {
+        if recipe.windows_only && !cfg!(windows) {
+            return Err(Error("This game's add-on only works on Windows for now.".into()));
+        }
+        let plan = self.prepare_recipe(game, recipe, connection, patch, code).await?;
+        let file = self.data.join("plan.json");
+        std::fs::write(&file, plan.to_string()).or_say(DISK)?;
+        let mut command = self.hook("recipe")?;
+        command.arg(&file);
+        let log = std::fs::File::create(self.data.join("play.log")).or_say(DISK)?;
+        let child = command.stdout(log.try_clone().or_say(DISK)?).stderr(log).spawn().or_say(BROKEN)?;
+        let mut folders = vec!["frapelago_recipe.py".to_string()];
+        folders.extend(self.recipe_folder(game, recipe).map(|g| signs(&g.folder)));
+        tokio::spawn(undo_after(self.data.clone(), game.id.clone(), folders));
+        Ok(child)
+    }
+
+    /// Everything but opening it. Answers with what to open, for `hooks/recipe.py`.
+    pub async fn prepare_recipe(&self, game: &Game, recipe: &Recipe, connection: &Connection, patch: Option<Patch>, code: &str) -> Result<Value> {
+        self.install_addon(game).await?;
+        let own = self.data.join("play").join(code).join(&game.id);
+        let mut prefix = None;
+        let mut values = BTreeMap::new();
+        if recipe.steam.is_some() || recipe.program.is_some() {
+            let found = self.recipe_folder(game, recipe).or_say("Install this game first, then press Play again.")?;
+            if is_open(&[signs(&found.folder)]) {
+                return Err(Error("The game is already open. Close it, then press Play again.".into()));
+            }
+            // A Linux version of a game has no pretend Windows, and needs none.
+            let for_windows = !cfg!(windows) && !steam::is_for_linux(&found.folder);
+            let text = serde_json::to_string(recipe).or_say(BROKEN)?;
+            if let (true, true, Some(app)) = (for_windows, found.is_new(), recipe.steam.filter(|_| ["{documents}", "{roaming}", "{local}", "{user}", ".exe", ".dll"].iter().any(|t| text.contains(t)))) {
+                steam::ask(&format!("rungameid/{app}"))?;
+                return Err(Error("Steam is setting this game up. Once you see it open, close it and press Play again.".into()));
+            }
+            prefix = for_windows.then(|| found.prefix.clone());
+            values.insert("game", found.folder.display().to_string());
+        }
+        // A program of the author's own still wants a pretend Windows of its own.
+        let prefix = prefix.or_else(|| (!cfg!(windows)).then(|| self.data.join("proton").join(&game.id).join("pfx")));
+        values.extend(homes(prefix.as_deref()));
+        let (host, port) = connection.address.rsplit_once(':').or_say(BROKEN)?;
+        for (name, value) in [("host", host), ("port", port), ("address", &connection.address), ("name", &connection.name)] {
+            values.insert(name, value.into());
+        }
+        let shown = self.files();
+        if let Some(file) = recipe.files.iter().find(|f| !f.setting.ends_with("_bios")) {
+            values.insert("file", shown.get(&file.setting).or_say("Pick your own copy of this game first.")?.display().to_string());
+        }
+        if let Some(emulator) = &recipe.emulator {
+            values.insert("emulator", emulators::home(&self.data, emulator.kind).display().to_string());
+        }
+        Journal::open(&self.data, &game.id).undo()?;
+
+        values.insert("ap", self.home.display().to_string());
+        for path in &recipe.keep {
+            Journal::open(&self.data, &game.id).keep(&as_it_is_spelled(Path::new(&fill(path, &values))))?;
+        }
+        let own_part = own.with_extension("part");
+        let own_is_new = !own.exists();
+        let _ = std::fs::remove_dir_all(&own_part);
+        for (i, get) in recipe.get.iter().enumerate() {
+            let ours = get.to.starts_with("{own}");
+            if ours && !own_is_new {
+                continue; // a shared game stays with the version it was started with
+            }
+            if get.repo.is_empty() {
+                let file = as_it_is_spelled(Path::new(&fill(&get.file, &values)));
+                let bytes = std::fs::read(&file).or_say("Part of this game is missing. Check its files in Steam, then press Play again.")?;
+                values.insert("own", own_part.display().to_string());
+                put(get, &file.file_name().unwrap_or_default().to_string_lossy(), &bytes, &values, &mut |path| if ours { Ok(()) } else { Journal::open(&self.data, &game.id).about_to_write(path) })?;
+                continue;
+            }
+            let release = Release { repo: get.repo.clone(), file: get.linux.as_ref().filter(|_| !cfg!(windows)).unwrap_or(&get.file).clone(), inside: None };
+            let file = self.newest_file(&release, &self.data.join("files").join(&game.id).join(i.to_string()), &format!("mods/{}-{i}", game.id), as_it_is).await?;
+            let mut values = values.clone();
+            values.insert("own", own_part.display().to_string());
+            let (get, data, id) = (get.clone(), self.data.clone(), game.id.clone());
+            tokio::task::spawn_blocking(move || {
+                let bytes = std::fs::read(&file).or_say(DISK)?;
+                let mut journal = Journal::open(&data, &id);
+                put(&get, &file.file_name().unwrap_or_default().to_string_lossy(), &bytes, &values, &mut |path| if ours { Ok(()) } else { journal.about_to_write(path) })
+            }).await.or_say(DISK)??;
+        }
+        if own_is_new {
+            std::fs::create_dir_all(&own_part).or_say(DISK)?;
+            std::fs::rename(&own_part, &own).or_say(DISK)?;
+        }
+        values.insert("own", own.display().to_string());
+        let mut journal = Journal::open(&self.data, &game.id);
+        let emulator = match &recipe.emulator {
+            Some(emulator) => Some(emulators::ready(self, emulator, &own, &shown).await?),
+            None => None,
+        };
+        values.extend(emulator.as_ref().map(|e| ("program", e.command[0].clone())));
+        for file in &recipe.write {
+            let path = as_it_is_spelled(Path::new(&fill(&file.to, &values)));
+            if !path.starts_with(&own) {
+                journal.about_to_write(&path)?;
+            }
+            let written = if path.extension().is_some_and(|e| e == "json") {
+                let safe = |value: &String| json!(value).to_string().trim_matches('"').to_string();
+                fill(&file.text, &values.iter().map(|(name, value)| (*name, safe(value))).collect())
+            } else {
+                fill(&file.text, &values)
+            };
+            write(&path, written.as_bytes())?;
+        }
+        // Windows takes a library from the game's own folder first. Proton has to be told to.
+        if let Some(prefix) = prefix.as_deref().filter(|p| p.join("user.reg").exists()) {
+            for file in journal.placed.iter().filter(|p| p.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll"))) {
+                let name = file.path.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
+                if STAND_INS.contains(&name.as_str()) {
+                    steam::allow_in_proton(prefix, &name)?;
+                }
+            }
+        }
+        let dotnet = match &recipe.dotnet {
+            Some(version) => self.dotnet(version).await?,
+            None => BTreeMap::new(),
+        };
+        for change in &recipe.change {
+            let path = as_it_is_spelled(Path::new(&fill(&change.to, &values)));
+            let text = std::fs::read(&path).or_say("Open this game once without Frapelago and close it again, so it can set itself up. Then press Play.")?;
+            let text = String::from_utf8_lossy(&text);
+            let after = regex::Regex::new(&change.find).or_say(BROKEN)?.replace(&text, fill(&change.with, &values));
+            if after != text {
+                journal.about_to_write(&path)?;
+                write(&path, after.as_bytes())?;
+            }
+        }
+        if let (Some(to), Some(patch)) = (&recipe.patch, &patch) {
+            let name = format!("{}{}", connection.name, patch.suffix);
+            put(to, &name, &patch.bytes, &values, &mut |path| if path.starts_with(&own) { Ok(()) } else { journal.about_to_write(path) })?;
+        }
+        let patch = patch.map(|p| self.save_patch(game, p, &self.data.join("play").join(code), code)).transpose()?;
+        let steps = recipe.open_on_linux.as_ref().filter(|_| !cfg!(windows)).unwrap_or(&recipe.open);
+        let ready = |step: &Vec<String>| -> Result<Value> {
+            let mut words: Vec<String> = step.iter().map(|w| fill(w, &values)).collect();
+            let first = words.first().cloned().or_say(BROKEN)?;
+            let (mut env, mut folder) = (json!(dotnet), self.data.clone());
+            let mut wait_for = None;
+            if first == "steam" {
+                words = opener(&format!("steam://rungameid/{}", recipe.steam.or_say(BROKEN)?));
+            } else if first == "emulator" {
+                let emulator = emulator.as_ref().or_say(BROKEN)?;
+                words = emulator.command.iter().cloned().chain(words.drain(1..)).collect();
+                env = json!(emulator.env);
+            } else if first.starts_with("https://") || first.starts_with("steam://") {
+                words = opener(&first);
+            } else {
+                let program = as_it_is_spelled(Path::new(&first));
+                folder = program.parent().or_say(BROKEN)?.into();
+                words[0] = program.display().to_string();
+                wait_for = Some(words[0].clone());
+                if let Some(app) = recipe.steam {
+                    env["SteamAppId"] = json!(app.to_string()); // so that it doesn't close to have Steam open the original
+                }
+                if !cfg!(windows) && first.to_lowercase().ends_with(".exe") {
+                    let (with, more) = steam::proton(prefix.as_deref().or_say(BROKEN)?, &words)?;
+                    words = with;
+                    for (name, value) in more {
+                        env[name] = json!(value);
+                    }
+                }
+            }
+            Ok(json!({ "command": words, "env": env, "folder": folder, "wait_for": wait_for }))
+        };
+        let open: Vec<Value> = steps.iter().map(ready).collect::<Result<_>>()?;
+        let then: Vec<Value> = recipe.then.iter().map(ready).collect::<Result<_>>()?;
+        let settings: BTreeMap<_, _> = recipe.settings.iter().map(|(k, v)| (k.clone(), fill(v, &values)))
+            .chain(recipe.files.iter().filter_map(|f| Some((f.setting.clone(), shown.get(&f.setting)?.display().to_string()))).filter(|(k, _)| !k.starts_with("frapelago."))).collect();
+        Ok(json!({
+            "settings": settings, "client": recipe.client, "say": recipe.say.iter().map(|s| fill(s, &values)).collect::<Vec<_>>(), "open": open, "then": then,
+            "address": login(connection), "patch": patch.unwrap_or_default(), "emulator": emulator,
+            // Steam's own program ends right after it told Steam, and so does a browser.
+            "close_with_game": recipe.then.last().or(steps.last()).is_some_and(|s| s[0] == "emulator" || s[0].starts_with("{own}") || s[0].starts_with("{ap}")),
+        }))
+    }
+
+    /// Take out of the player's games what was left in, in case Frapelago closed before it could.
+    pub(crate) fn tidy_recipe(&self, game: &Game, recipe: &Recipe) {
+        if self.data.join("placed").join(&game.id).exists() && !self.recipe_folder(game, recipe).is_some_and(|g| is_open(&[signs(&g.folder)])) {
+            let _ = Journal::open(&self.data, &game.id).undo();
+        }
+    }
+
+    /// Install or update a program that comes as an archive, in `folder`. Answers with where it is.
+    pub(crate) async fn newest_program(&self, release: &Release, folder: &Path, open: bool) -> Result<PathBuf> {
+        let app = folder.join("app");
+        let stamp = folder.join("frapelago.txt");
+        let have = std::fs::read_to_string(&stamp).ok().filter(|_| app.is_dir());
+        if open && have.is_some() {
+            return Ok(app);
+        }
+        let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        match self.newest_file(release, &folder.join("download"), &format!("mods/{name}"), as_it_is).await {
+            Ok(file) => {
+                let now = std::fs::read_to_string(self.data.join(format!("mods/{name}.txt"))).unwrap_or_default();
+                if have.as_deref() != Some(now.as_str()) {
+                    let (part, to) = (folder.join("part"), app.clone());
+                    tokio::task::spawn_blocking(move || {
+                        let _ = std::fs::remove_dir_all(&part);
+                        let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                        if name.ends_with(".AppImage") {
+                            // Unpacked, it also starts on computers that can't open an AppImage.
+                            std::fs::create_dir_all(&part).or_say(DISK)?;
+                            #[cfg(unix)]
+                            std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o755)).or_say(DISK)?;
+                            let done = std::process::Command::new(&file).arg("--appimage-extract").current_dir(&part).stdout(Stdio::null()).status().or_say(DISK)?;
+                            done.success().then_some(()).or_say(DISK)?;
+                            let inner = part.with_extension("inner");
+                            let _ = std::fs::remove_dir_all(&inner);
+                            std::fs::rename(part.join("squashfs-root"), &inner).or_say(DISK)?;
+                            std::fs::remove_dir_all(&part).or_say(DISK)?;
+                            std::fs::rename(inner, &part).or_say(DISK)?;
+                        } else {
+                            for (path, bytes) in unpacked(&name, &std::fs::read(&file).or_say(DISK)?).or_say(BROKEN)?? {
+                                write(&part.join(path), &bytes)?;
+                            }
+                        }
+                        let _ = std::fs::remove_dir_all(&to);
+                        std::fs::rename(part, to).or_say(DISK)?;
+                        std::fs::write(stamp, now).or_say(DISK)
+                    }).await.or_say(DISK)??;
+                }
+            }
+            Err(error) if have.is_none() => return Err(error),
+            Err(_) => {}
+        }
+        Ok(app)
+    }
+}
+
+fn opener(what: &str) -> Vec<String> {
+    vec![if cfg!(windows) { "explorer".into() } else { "xdg-open".into() }, what.into()]
+}
+
+async fn undo_after(data: PathBuf, id: String, folders: Vec<String>) {
+    let open = || { let f = folders.clone(); async move { tokio::task::spawn_blocking(move || is_open(&f)).await.unwrap_or(false) } };
+    // The game takes a moment to appear, and our own script is there until then or until it's done.
+    let mut quiet = 0;
+    while quiet < 10 {
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        quiet = if open().await { 0 } else { quiet + 1 };
+    }
+    let _ = Journal::open(&data, &id).undo();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn what_goes_in_a_game_comes_out_again() {
+        let place = tempfile::tempdir().unwrap();
+        let (data, game) = (place.path().join("data"), place.path().join("Game"));
+        std::fs::create_dir_all(game.join("Mods")).unwrap();
+        std::fs::write(game.join("data.win"), "before").unwrap();
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        for name in ["mod-1.2/mods\\inner\\a.txt", "mod-1.2/data.win", "readme.txt"] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(b"after").unwrap();
+        }
+        let zip = zip.finish().unwrap().into_inner();
+        let get: Get = serde_json::from_value(json!({ "repo": "a/b", "file": "x", "to": "{game}", "only": "mod-[^/]+/" })).unwrap();
+        let values = BTreeMap::from([("game", game.display().to_string())]);
+        let mut journal = Journal::open(&data, "x");
+        put(&get, "mod.zip", &zip, &values, &mut |p| journal.about_to_write(p)).unwrap();
+        assert_eq!(std::fs::read_to_string(game.join("data.win")).unwrap(), "after");
+        assert!(game.join("Mods/inner/a.txt").exists() && !game.join("readme.txt").exists());
+        Journal::open(&data, "x").undo().unwrap();
+        assert_eq!(std::fs::read_to_string(game.join("data.win")).unwrap(), "before");
+        assert!(!game.join("Mods/inner").exists() && !data.join("placed/x").exists());
+    }
+
+    #[test]
+    fn a_running_game_is_noticed() {
+        assert_eq!(signs(Path::new("/home/me/Steam/steamapps/common/Some Game")), "/common/some game/");
+        assert!(!is_open(&["/common/no such game/".into()]));
+    }
+
+    /// Every recipe with the real downloads, in a pretend copy of each game. Says for each one whether it all fits.
+    #[tokio::test]
+    async fn recipes_work() {
+        let (Ok(part), Ok(runtime)) = (std::env::var("FRAPELAGO_TEST_RECIPES"), std::env::var("FRAPELAGO_RUNTIME")) else {
+            eprintln!("skipped: FRAPELAGO_TEST_RECIPES and FRAPELAGO_RUNTIME are not set");
+            return;
+        };
+        let (part, parts) = part.split_once('/').unwrap();
+        let games: Vec<Game> = crate::games::all().into_iter().filter(|g| matches!(g.play, crate::games::Play::Recipe(_))).collect();
+        let mut bad = vec![];
+        for game in games.iter().skip(part.parse().unwrap()).step_by(parts.parse().unwrap()) {
+            let crate::games::Play::Recipe(recipe) = &game.play else { continue };
+            if recipe.windows_only && !cfg!(windows) {
+                continue;
+            }
+            let place = tempfile::tempdir().unwrap();
+            match try_recipe(place.path(), runtime.as_ref(), game, *recipe.clone()).await {
+                Ok(notes) => println!("RECIPE GOOD {}: {notes}", game.title),
+                Err(why) => { println!("RECIPE BAD {}: {why}", game.title); bad.push(&game.title) }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+
+    async fn try_recipe(place: &Path, runtime: &Path, game: &Game, mut recipe: Recipe) -> std::result::Result<String, String> {
+        let data = place.join("data");
+        let ap = Archipelago::new(runtime, &data);
+        let steam = place.join("Steam");
+        std::env::set_var("FRAPELAGO_STEAM", &steam);
+        let folder = steam.join("steamapps/common/Pretend");
+        let touch = |path: &Path| { std::fs::create_dir_all(path.parent().unwrap()).unwrap(); if !path.exists() { std::fs::write(path, "pretend").unwrap() } };
+        touch(&folder.join("Pretend.exe"));
+        touch(&steam.join("steamapps/common/Proton/proton"));
+        if let Some(app) = recipe.steam {
+            std::fs::write(steam.join(format!("steamapps/appmanifest_{app}.acf")), "\"StateFlags\" \"4\"\n\"installdir\" \"Pretend\"").unwrap();
+            touch(&steam.join(format!("steamapps/compatdata/{app}/pfx/user.reg")));
+        } else if let Some(program) = &recipe.program {
+            if !program.is_empty() { touch(&folder.join(program)) }
+            ap.show_recipe_folder(game, &recipe, &folder).map_err(|e| e.0)?;
+        }
+        let prefix = (!cfg!(windows)).then(|| ap.recipe_folder(game, &recipe).map_or_else(|| data.join("proton").join(&game.id).join("pfx"), |g| g.prefix));
+        let mut values = homes(prefix.as_deref());
+        values.insert("game", folder.display().to_string());
+        values.insert("ap", data.join("archipelago").display().to_string());
+        let mut notes = vec![];
+        for get in &mut recipe.get {
+            if get.repo.is_empty() {
+                touch(Path::new(&fill(&get.file, &values)));
+            }
+            if get.changes { // there's no real game to change
+                get.changes = false;
+                get.to = "{own}/changes".into();
+                notes.push("changes the game's own file".to_string());
+            }
+        }
+        recipe.change.iter().map(|c| fill(&c.to, &values)).filter(|p| !p.starts_with('{')).for_each(|p| touch(Path::new(&p)));
+        for file in &recipe.files {
+            let shown = place.join("shown").join(format!("{}.iso", file.setting));
+            touch(&shown);
+            let mut all = ap.files();
+            all.insert(file.setting.clone(), shown);
+            std::fs::create_dir_all(&data).unwrap();
+            std::fs::write(data.join("game-files.json"), json!(all).to_string()).unwrap();
+        }
+        let connection = Connection { address: "localhost:1234".into(), name: "Żaba".into(), game: game.game.clone() };
+        let plan = ap.prepare_recipe(game, &recipe, &connection, None, "CODE").await.map_err(|e| e.0)?;
+        let ours: Vec<String> = Journal::open(&data, &game.id).placed.iter().map(|p| p.path.strip_prefix(place).unwrap_or(&p.path).display().to_string()).collect();
+        notes.push(format!("{} files placed, such as {:?}", ours.len(), &ours[..ours.len().min(4)]));
+        for step in plan["open"].as_array().unwrap() {
+            let Some(program) = step["wait_for"].as_str().map(Path::new) else { continue };
+            if !program.is_file() {
+                match program.strip_prefix(&folder) {
+                    Ok(theirs) => notes.push(format!("opens the game's own {}", theirs.display())),
+                    Err(_) => {
+                        let near: Vec<_> = std::fs::read_dir(data.join("play/CODE").join(&game.id)).into_iter().flatten().flatten().map(|e| e.file_name()).take(12).collect();
+                        return Err(format!("there is no {} but {near:?}", program.display()));
+                    }
+                }
+            }
+        }
+        std::fs::write(data.join("plan.json"), plan.to_string()).unwrap();
+        let mut command = ap.hook("recipe").map_err(|e| e.0)?;
+        let check = command.arg(data.join("plan.json")).env("FRAPELAGO_CHECK", "1").kill_on_drop(true).output();
+        let said = tokio::time::timeout(Duration::from_secs(180), check).await.map_err(|_| "its program takes too long")?.map_err(|e| e.to_string())?;
+        if !said.status.success() {
+            let text = String::from_utf8_lossy(&said.stdout).into_owned() + &String::from_utf8_lossy(&said.stderr);
+            return Err(text.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" / "));
+        }
+        Journal::open(&data, &game.id).undo().map_err(|e| e.0)?;
+        if let Some(left) = ours.iter().find(|p| !p.contains("Pretend.exe") && place.join(p).is_file() && std::fs::read(place.join(p)).unwrap() != b"pretend") {
+            return Err(format!("{left} stayed behind"));
+        }
+        Ok(notes.join("; "))
+    }
+}

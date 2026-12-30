@@ -74,7 +74,7 @@ async function lobby(code) {
   const refresh = async () => {
     const data = await invoke("lobby", { code });
     const mine = games.find(g => g.game === data.players.find(p => p.name === data.you)?.game);
-    data.needs = mine ? await invoke("needs", { game: mine.game }) : { steam: false, files: [] };
+    data.needs = mine ? await invoke("needs", { game: mine.game }) : { files: [] };
     const chosen = [...new Set(data.players.map(p => p.game).filter(name => games.some(g => g.game === name)))];
     data.toCreate = data.state === "open" && data.players.find(p => p.name === data.you)?.host ? await invoke("needs_to_create", { games: chosen }) : [];
     if (current !== code) return;
@@ -95,9 +95,14 @@ function crew(data) {
 
 /** What the player still has to get or show us, or nothing if they can play. */
 function getIt(needs, game, main) {
+  if (needs.windows) return el("div", { className: "missing" }, el("p", {}, `${game} can only connect on Windows for now. You can pick another game, or play this one on a Windows computer.`));
+  if (needs.folder) return el("div", { className: "missing" }, el("p", {}, `You need your own copy of ${game}. Show us the folder it's in, and you won't be asked again.`),
+    action("Find my game", "Pick the game's folder…", () => invoke("find_myself", { game }), main));
   if (needs.steam) return el("div", { className: "missing" }, el("p", {}, `You need ${game} from Steam. This page notices when it's installed.`),
     action("Get it in Steam", "Opening Steam…", async () => { await invoke("get_in_steam", { game }); await new Promise(r => setTimeout(r, 3000)); }, main),
     action("I have it, find it myself", "Pick the game's folder…", () => invoke("find_myself", { game }), "link"));
+  if (needs.workshop?.length) return el("div", { className: "missing" }, el("p", {}, `${game} needs ${needs.workshop.length > 1 ? "these add-ons" : "an add-on"} from Steam's Workshop. Press Subscribe on the page that opens. This page notices when it's there.`),
+    ...needs.workshop.map((id, i) => action(needs.workshop.length > 1 ? `Open add-on ${i + 1}` : "Open it in Steam", "Opening Steam…", () => invoke("open_workshop", { id }), main)));
   if (needs.files.length) return el("div", { className: "missing" }, el("p", {}, "This game needs your own copy, as a file on this computer. You only have to show it once."),
     ...needs.files.map(file => action(`Pick ${file.title}`, "Pick the file…", () => invoke("pick_file", { game, setting: file.setting }), main)));
   return null;
@@ -148,14 +153,16 @@ function whereTo(data) {
   return where;
 }
 
-/** A Steam game whose mod we put in, but that asks the player where to connect. */
+/** A game that we set up, but that asks the player where to connect. */
 function modded(data, me) {
-  const { guide } = games.find(g => g.game === me.game).play.steam;
+  const { steam, recipe } = games.find(g => g.game === me.game).play, { guide } = steam || recipe;
   const where = whereTo(data);
+  const once = recipe?.once;
   return el("ol", { className: "steps-list" },
-    el("li", {}, el("h2", {}, "Open the game"), el("p", {}, "The mod is put in for you, and only on while you play from here. The first time can take a few minutes."),
+    once && el("li", {}, el("h2", {}, "Do this once"), el("p", {}, once)),
+    el("li", {}, el("h2", {}, "Open the game"), el("p", {}, "Everything it needs is put in for you, and only on while you play from here. The first time can take a few minutes."),
       action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main")),
-    el("li", {}, el("h2", {}, "Connect"), el("p", {}, "The game asks where to connect, often in its menu or when you start a new save. It's this."), where),
+    (!recipe || recipe.type_in) && el("li", {}, el("h2", {}, "Connect"), el("p", {}, "The game asks where to connect, often in its menu or when you start a new save. It's this."), where),
     guide && el("li", {}, el("h2", {}, "Stuck?"), el("p", {}, "The author's guide shows where to look. Skip its steps about installing."),
       action("Open the guide", "Opening…", () => invoke("open_page", { game: me.game, files: false }))));
 }
@@ -186,7 +193,7 @@ function started(data) {
   show("ready",
     el("div", { className: "together" }, side(0), star({ ...bigStar(data.players.map((_, i) => COLORS[i % 8])), glow: COLORS[0] }), side(1)),
     el("h1", {}, "Ready to play"), el("p", {}, `You're playing ${me.game}. Your progress is saved, so come back any time.`),
-    getIt(data.needs, me.game, "main") || play.guided && guided(data, me) || play.steam && !play.steam.helper && modded(data, me) || action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main"),
+    getIt(data.needs, me.game, "main") || play.guided && guided(data, me) || (play.steam && !play.steam.helper || play.recipe?.type_in || play.recipe?.once) && modded(data, me) || action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main"),
     el("div", { className: "actions" }, el("button", { className: "link", onclick: home }, "Back")),
   );
 }

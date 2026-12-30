@@ -14,18 +14,18 @@ use crate::games::{self, Console, Files, Game, GameFile, Guided, Play, Release};
 use crate::lobby::{Connection, Patch, Player};
 use crate::{steam, Error, OrSay, Result};
 
-const BROKEN: &str = "Frapelago is missing some of its files. Please install it again.";
-const DISK: &str = "Couldn't write to your disk. Is it full?";
+pub(crate) const BROKEN: &str = "Frapelago is missing some of its files. Please install it again.";
+pub(crate) const DISK: &str = "Couldn't write to your disk. Is it full?";
 const DOWNLOAD: &str = "Couldn't download what this game needs. Check your internet connection and try again.";
 
 pub struct Archipelago {
     /// `runtime.tar.gz` and `runtime.version`, made by `app/tools/bundle.sh`. Packed up because installers choke on
     /// the thousands of files inside.
     shipped: PathBuf,
-    data: PathBuf,
+    pub(crate) data: PathBuf,
     python: PathBuf,
     /// Unpacked somewhere writable: Archipelago keeps its settings and add-ons next to its code.
-    home: PathBuf,
+    pub(crate) home: PathBuf,
     github: String,
     wizard: tokio::sync::Mutex<Option<Wizard>>,
 }
@@ -49,7 +49,7 @@ struct Published {
 }
 
 /// What a downloaded file is saved as: its name and contents.
-type Kept = (String, Vec<u8>);
+pub(crate) type Kept = (String, Vec<u8>);
 
 #[derive(Deserialize)]
 struct Asset {
@@ -127,7 +127,7 @@ impl Archipelago {
     }
 
     /// Keep the newest version of a file from a GitHub project in `folder`. Offline, the one we already have will do.
-    async fn newest_file(&self, release: &Release, folder: &Path, record: &str, keep: impl Fn(&str, Vec<u8>) -> Result<Kept>) -> Result<PathBuf> {
+    pub(crate) async fn newest_file(&self, release: &Release, folder: &Path, record: &str, keep: impl Fn(&str, Vec<u8>) -> Result<Kept>) -> Result<PathBuf> {
         std::fs::create_dir_all(folder).or_say(DISK)?;
         let record = self.data.join(format!("{record}.txt"));
         let have = std::fs::read_to_string(&record).unwrap_or_default();
@@ -189,6 +189,27 @@ impl Archipelago {
             // Named after the mod, because each mod gets a folder with its file's name.
             let name = format!("{}.zip", release.repo.trim_end_matches('/').rsplit('/').next().unwrap_or("mod"));
             return Ok(Asset { name, ..whole(url.into()) });
+        }
+        if let Some(file) = release.repo.strip_prefix('=') {
+            return Ok(whole(file.into()));
+        }
+        if let Some(number) = release.repo.strip_prefix(games::GAMEBANANA) {
+            let page: Value = serde_json::from_slice(&download(&format!("https://gamebanana.com/apiv11/Mod/{number}/DownloadPage")).await?).or_say(DOWNLOAD)?;
+            let mut files: Vec<_> = page["_aFiles"].as_array().or_say(DOWNLOAD)?.iter().filter_map(|f| {
+                let (name, url) = (f["_sFile"].as_str()?, f["_sDownloadUrl"].as_str()?);
+                (pattern.is_match(name) && !name.contains(['/', '\\'])).then(|| (f["_tsDateAdded"].as_i64().unwrap_or(0), Asset { name: name.into(), ..whole(url.into()) }))
+            }).collect();
+            files.sort_by_key(|f| f.0);
+            return files.pop().map(|f| f.1).or_say(DOWNLOAD);
+        }
+        if let Some(project) = release.repo.strip_prefix(games::GITLAB) {
+            let list: Value = serde_json::from_slice(&download(&format!("https://gitlab.com/api/v4/projects/{}/releases?per_page=30", project.replace('/', "%2F"))).await?).or_say(DOWNLOAD)?;
+            return list.as_array().or_say(DOWNLOAD)?.iter().flat_map(|r| r["assets"]["links"].as_array().into_iter().flatten())
+                .find_map(|l| {
+                    let (name, url) = (l["name"].as_str()?, l["direct_asset_url"].as_str().or(l["url"].as_str())?);
+                    let file = whole(url.into());
+                    (pattern.is_match(&file.name) || pattern.is_match(name)).then_some(file)
+                }).or_say(DOWNLOAD);
         }
         let url = match release.repo.starts_with("https://") {
             true => format!("{}/releases?limit=50", release.repo),
@@ -443,8 +464,9 @@ impl Archipelago {
     }
 
     /// Write one of our scripts beside Archipelago's code, so it can import it, and get ready to run it.
-    fn hook(&self, name: &str) -> Result<Command> {
+    pub(crate) fn hook(&self, name: &str) -> Result<Command> {
         let script = format!("frapelago_{name}.py");
+        std::fs::write(self.home.join("frapelago_open.py"), include_str!("../../hooks/open.py")).or_say(DISK)?;
         std::fs::write(self.home.join(&script), games::hook(name).or_say(BROKEN)?).or_say(DISK)?;
         Ok(self.command(&script))
     }
@@ -454,9 +476,12 @@ impl Archipelago {
         if let Play::Steam(about) = &game.play {
             return self.play_in_steam(game, about, connection).await.map(|_| None);
         }
+        if let Play::Recipe(recipe) = &game.play {
+            return self.play_recipe(game, recipe, connection, patch, code).await.map(Some);
+        }
         self.install_addon(game).await?;
         let mut command = match &game.play {
-            Play::Steam(_) => return Ok(None), // handled above
+            Play::Recipe(_) | Play::Steam(_) => return Ok(None), // handled above
             Play::Guided(Guided { client: None, .. }) => return Ok(None),
             Play::Guided(Guided { client: Some(client), .. }) => {
                 let file = patch.map(|p| self.save_patch(game, p, &self.data.join("play").join(code), code)).transpose()?;
@@ -528,15 +553,18 @@ impl Archipelago {
     }
 
     /// The game files the player has shown us, by the setting that wants them.
-    fn files(&self) -> BTreeMap<String, PathBuf> {
+    pub(crate) fn files(&self) -> BTreeMap<String, PathBuf> {
         let text = std::fs::read(self.data.join("game-files.json")).unwrap_or_default();
         serde_json::from_slice(&text).unwrap_or_default()
     }
 
     /// The files the player still has to show us before they can play this.
     pub fn missing(&self, game: &Game) -> Vec<GameFile> {
-        let Play::Console(Console { rom: None, files, .. }) = &game.play else { return vec![] };
-        self.not_shown(files)
+        match &game.play {
+            Play::Console(Console { rom: None, files, .. }) => self.not_shown(files),
+            Play::Recipe(recipe) => self.not_shown(&recipe.files),
+            _ => vec![],
+        }
     }
 
     /// The files the host still has to show us before a shared game with this one can be created.
@@ -662,6 +690,9 @@ impl Archipelago {
     /// Switch off mods that were left on, in case Frapelago closed before it could.
     pub fn tidy(&self) {
         for game in games::all() {
+            if let Play::Recipe(recipe) = &game.play {
+                self.tidy_recipe(&game, recipe);
+            }
             let Play::Steam(about) = &game.play else { continue };
             let Some(found) = self.installed(about) else { continue };
             if steam::program(&found.folder).is_some_and(|(program, _)| !steam::is_running(&program)) {
@@ -705,7 +736,7 @@ fn unescape(text: &str) -> Vec<u8> {
     plain
 }
 
-fn as_it_is(name: &str, bytes: Vec<u8>) -> Result<Kept> {
+pub(crate) fn as_it_is(name: &str, bytes: Vec<u8>) -> Result<Kept> {
     Ok((name.into(), bytes))
 }
 
@@ -739,7 +770,7 @@ fn addon(inside: Option<&str>, name: &str, bytes: Vec<u8>) -> Result<Kept> {
 }
 
 /// How Archipelago's programs are told who to connect as.
-fn login(connection: &Connection) -> String {
+pub(crate) fn login(connection: &Connection) -> String {
     let name: String = connection.name.bytes()
         .map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") })
         .collect();

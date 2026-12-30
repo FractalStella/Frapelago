@@ -109,25 +109,31 @@ async fn start(app: State<'_, App>, code: String) -> Result<()> {
     app.server.start(&seat, made).await
 }
 
-fn steam_game(name: &str) -> Result<games::Steam> {
-    match games::find(name)?.play {
-        Play::Steam(about) => Ok(about),
-        _ => Err(Error("That game doesn't come from Steam.".into())),
-    }
-}
 
 /// What the player still has to get or show us before they can play this game.
 #[derive(serde::Serialize)]
 struct Needs {
     steam: bool,
+    /// The game isn't in Steam, so the player has to show us its folder.
+    folder: bool,
+    windows: bool,
+    /// Mods from Steam's Workshop the player still has to press Subscribe for.
+    workshop: Vec<u64>,
     files: Vec<GameFile>,
 }
 
 #[tauri::command]
 async fn needs(app: State<'_, App>, game: String) -> Result<Needs> {
     let game = games::find(&game)?;
-    let steam = matches!(&game.play, Play::Steam(about) if app.archipelago.installed(about).is_none());
-    Ok(Needs { steam, files: app.archipelago.missing(&game) })
+    let (steam, folder, windows, workshop) = match &game.play {
+        Play::Steam(about) => (app.archipelago.installed(about).is_none(), false, false, vec![]),
+        Play::Recipe(recipe) => {
+            let missing = app.archipelago.recipe_folder(&game, recipe).is_none();
+            (missing && recipe.steam.is_some(), missing && recipe.steam.is_none() && recipe.program.is_some(), recipe.windows_only && !cfg!(windows), app.archipelago.missing_from_workshop(&game, recipe))
+        }
+        _ => (false, false, false, vec![]),
+    };
+    Ok(Needs { steam, folder, windows, workshop, files: app.archipelago.missing(&game) })
 }
 
 /// What the host still has to show us before this shared game can be created: files, and whose game each is for.
@@ -159,12 +165,18 @@ fn open_page(game: String, files: bool) -> Result<()> {
     let page = match games::find(&game)?.play {
         Play::Guided(guided) => if files { guided.files } else { guided.guide },
         Play::Steam(about) => about.guide,
+        Play::Recipe(recipe) => recipe.guide,
         _ => None,
     };
     match page {
         Some(page) if page.starts_with("https://") => steam::open(&page),
         _ => Err(Error("This game has no page to open.".into())),
     }
+}
+
+#[tauri::command]
+fn open_workshop(id: u64) -> Result<()> {
+    steam::ask(&format!("url/CommunityFilePage/{id}"))
 }
 
 #[tauri::command]
@@ -185,17 +197,26 @@ async fn save_patch(handle: AppHandle, app: State<'_, App>, code: String) -> Res
 
 #[tauri::command]
 fn get_in_steam(game: String) -> Result<()> {
-    steam::ask(&format!("install/{}", steam_game(&game)?.app))
+    let app = match games::find(&game)?.play {
+        Play::Steam(about) => Some(about.app),
+        Play::Recipe(recipe) => recipe.steam,
+        _ => None,
+    };
+    steam::ask(&format!("install/{}", app.ok_or(Error("That game doesn't come from Steam.".into()))?))
 }
 
 /// Let the player show us where a game is. False if they changed their mind.
 #[tauri::command]
 async fn find_myself(handle: AppHandle, app: State<'_, App>, game: String) -> Result<bool> {
-    let about = steam_game(&game)?;
+    let game = games::find(&game)?;
     let (send, picked) = tokio::sync::oneshot::channel();
     handle.dialog().file().set_title("Where is the game?").pick_folder(move |folder| drop(send.send(folder)));
     let Some(folder) = picked.await.ok().flatten().and_then(|f| f.into_path().ok()) else { return Ok(false) };
-    app.archipelago.show_folder(&about, &folder).map(|_| true)
+    match &game.play {
+        Play::Steam(about) => app.archipelago.show_folder(about, &folder),
+        Play::Recipe(recipe) => app.archipelago.show_recipe_folder(&game, recipe, &folder),
+        _ => Err(Error("That game doesn't have a folder to show.".into())),
+    }.map(|_| true)
 }
 
 #[tauri::command]
@@ -272,7 +293,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, needs_to_create, pick_file, open_page, connection, save_patch, get_in_steam, find_myself, play
+            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, needs_to_create, pick_file, open_page, open_workshop, connection, save_patch, get_in_steam, find_myself, play
         ])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");

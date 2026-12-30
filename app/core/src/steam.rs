@@ -257,7 +257,7 @@ pub fn off(folder: &Path) -> Result<()> {
 }
 
 /// Proton uses its own copy of the switch unless this game's settings say otherwise. Harmless when the mod is off.
-fn allow_in_proton(prefix: &Path, library: &str) -> Result<()> {
+pub fn allow_in_proton(prefix: &Path, library: &str) -> Result<()> {
     let file = prefix.join("user.reg");
     let text = std::fs::read_to_string(&file).or_say(DISK)?;
     const SECTION: &str = "[Software\\\\Wine\\\\DllOverrides]";
@@ -302,6 +302,30 @@ pub fn own_libraries() -> Vec<(&'static str, std::ffi::OsString)> {
             Some((name, std::env::join_paths(others).ok()?))
         })
         .collect()
+}
+
+/// How to open a Windows program on Linux, in the pretend Windows at `prefix`. A game and its helper have to use the
+/// same Proton to see each other, so this is the game's own if it has one.
+pub fn proton(prefix: &Path, words: &[String]) -> Result<(Vec<String>, std::collections::BTreeMap<&'static str, String>)> {
+    let home = prefix.parent().or_say(DISK)?;
+    let about = std::fs::read_to_string(home.join("config_info")).unwrap_or_default();
+    let of_the_game = about.lines().find_map(|l| ["/files/", "/dist/"].iter().find_map(|part| l.split_once(part)).map(|(folder, _)| PathBuf::from(folder).join("proton")));
+    let roots = roots();
+    let newest = || {
+        let mut found: Vec<PathBuf> = roots.iter().flat_map(|r| [r.join("steamapps/common"), r.join("compatibilitytools.d")])
+            .flat_map(|f| std::fs::read_dir(f).into_iter().flatten().flatten().map(|e| e.path().join("proton"))).filter(|p| p.is_file()).collect();
+        found.sort_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
+        found.pop()
+    };
+    let Some(proton) = of_the_game.filter(|p| p.is_file()).or_else(newest) else {
+        let _ = ask("install/1493710");
+        return Err(Error("This is a Windows program, which needs Proton to run here. Steam is asking to install it now. Press Play again when it's done.".into()));
+    };
+    std::fs::create_dir_all(home).or_say(DISK)?;
+    let words = words.iter().enumerate().map(|(i, w)| if i > 0 && w.starts_with('/') { format!("Z:{}", w.replace('/', "\\")) } else { w.clone() });
+    let command = [proton.display().to_string(), "run".into()].into_iter().chain(words).collect();
+    let steam = roots.first().map(|r| r.display().to_string()).unwrap_or_default();
+    Ok((command, [("STEAM_COMPAT_DATA_PATH", home.display().to_string()), ("STEAM_COMPAT_CLIENT_INSTALL_PATH", steam)].into()))
 }
 
 /// Open a page or folder in whatever the player uses for it.

@@ -7,6 +7,8 @@ import re
 import sys
 import unicodedata
 
+from recipes import RECIPES
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OWN = {json.load(open(f"{HERE}/../games/{f}"))["game"] for f in os.listdir(f"{HERE}/../games") if f != "list.json"}
 
@@ -136,6 +138,23 @@ MAKES = {"Custom Robo", "Mega Man X Command Mission"}  # these leave opening the
 SAVE_SLOT_3 = {"Create", "Marbles! Balance Challenge"}
 
 
+USED = set()
+
+
+def recipe(game, told, client):
+    """What we wrote down for this game, completed with what the survey found."""
+    written = dict(RECIPES[game["game"]])
+    app = game.get("steam_id") or next(iter(game.get("steam") or []), None)
+    if app and not {"program", "emulator"} & set(written) and ("steam" in str(written.get("open")) + str(written.get("then")) or "{game}" in json.dumps(written)):
+        written.setdefault("steam", int(app))
+    if client:
+        written.setdefault("client", client)
+    if link := https(game.get("guide")):
+        written.setdefault("guide", link)
+    written["files"] = [{**f, "setting": f["setting"] + told["id"] if f["setting"] == "frapelago." else f["setting"]} for f in written.get("files", [])]
+    return {k: v for k, v in written.items() if v}
+
+
 def describe(game, addon, report, world):
     name = world["game"]
     files = [f for f in world.get("files") or [] if f["kind"].endswith(("FilePath", "RomPath")) and not f["kind"].startswith("Optional") and not f["exe"]
@@ -187,6 +206,15 @@ def describe(game, addon, report, world):
         client = "SNI Client" if any(s["game"] == name for s in report.get("sni") or []) else "BizHawk Client" if emulated else None
     if not addon and name in CLIENTS:
         client = CLIENTS[name]
+    if game["game"] in RECIPES:
+        USED.add(game["game"])
+        told["play"] = {"recipe": recipe(game, told, client)}
+        for setting in [*told["play"]["recipe"].get("settings", {}), *(f["setting"] for f in told["play"]["recipe"].get("files", []))]:
+            if setting.rpartition(".")[0] not in (world["settings_key"], "frapelago"):
+                notes.append(("WRONG SETTING", game["game"], f"{setting} but it has {world['settings_key']}"))
+        if not told["play"]["recipe"].keys() & {"client", "type_in", "write"}:
+            notes.append(("NOT CONNECTED", game["game"], "no program, no file and nothing to type in"))
+        return told
     if client and name in DOLPHIN:
         version, setting = DOLPHIN[name]
         file = {"setting": f"{world['settings_key']}.{setting}" if setting else f"frapelago.{told['id']}", "title": f"{game['game'].split(' (')[0]} ({version})"}
@@ -245,6 +273,7 @@ for told in listed.values():
         told["id"] += "_" + format(sum(map(ord, told["game"])), "x")
 with open(f"{HERE}/../games/list.json", "w") as out:
     out.write("[\n" + ",\n".join(json.dumps(g, ensure_ascii=False) for g in sorted(listed.values(), key=lambda g: g["title"].lower())) + "\n]\n")
+notes += [("NO SUCH GAME", name, "in recipes.py") for name in RECIPES.keys() - USED]
 for note in sorted(notes):
     print(*note, sep=" | ")
 print(collections.Counter("broken" if g.get("broken") else next(iter(g["play"])) for g in listed.values()), len(listed))
