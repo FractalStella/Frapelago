@@ -4,26 +4,35 @@ import json
 import os
 import subprocess
 import sys
+import threading
 
-patch, address, rom, setting, emulator = sys.argv[1:6]
-emulator = json.loads(emulator)
+patch, address, files, emulator = sys.argv[1:5]  # without a patch, the player's own game file is played as it is
+files, emulator = json.loads(files), json.loads(emulator)
 sys.argv = [sys.argv[0], "--nogui"]
 
 import settings  # noqa: E402
 import Utils  # noqa: E402
 from worlds._bizhawk import context  # noqa: E402
 
-group, name = setting.split(".")
-setattr(settings.get_settings()[group], name, rom)
+for setting, file in files.items():
+    group, name = setting.split(".")
+    if group in settings.get_settings():
+        setattr(settings.get_settings()[group], name, file)
 
 
-async def run_game(game):
+def open_game(game):
     script = Utils.local_path("data", "lua", "connector_bizhawk_generic.lua")
     process = subprocess.Popen([*emulator["command"], f"--lua={script}", os.path.realpath(game)], cwd=emulator["folder"],
                                env={**os.environ, **emulator["env"]}, stdin=subprocess.DEVNULL)
-    while process.poll() is None:
-        await asyncio.sleep(1)
-    os._exit(0)  # the player closed the game, so there is nothing left to connect
+
+    def wait():
+        process.wait()
+        os._exit(0)  # the player closed the game, so there is nothing left to connect
+    threading.Thread(target=wait, daemon=True).start()
+
+
+async def run_game(game):
+    open_game(game)
 
 connect = context.connect
 
@@ -40,4 +49,6 @@ async def connect_to_bizhawk(ctx):
 
 context._run_game = run_game
 context.connect = connect_to_bizhawk
-context.launch(patch, "--connect", address, "--nogui")
+if not patch:
+    open_game(next(iter(files.values())))
+context.launch(*([patch] if patch else []), "--connect", address, "--nogui")

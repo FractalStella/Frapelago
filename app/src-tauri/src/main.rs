@@ -3,7 +3,7 @@
 
 use std::sync::Mutex;
 
-use frapelago_core::{archipelago::Archipelago, games::{self, Game, Play}, lobby::{clean_code, Lobby, Server}, steam, store::{Saved, Store}, Error, Result};
+use frapelago_core::{archipelago::Archipelago, games::{self, Game, GameFile, Play}, lobby::{clean_code, Connection, Lobby, Server}, steam, store::{Saved, Store}, Error, Result};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -116,9 +116,55 @@ fn steam_game(name: &str) -> Result<games::Steam> {
     }
 }
 
+/// What the player still has to get or show us before they can play this game.
+#[derive(serde::Serialize)]
+struct Needs {
+    steam: bool,
+    files: Vec<GameFile>,
+}
+
 #[tauri::command]
-async fn installed(app: State<'_, App>, game: String) -> Result<bool> {
-    Ok(app.archipelago.installed(&steam_game(&game)?).is_some())
+async fn needs(app: State<'_, App>, game: String) -> Result<Needs> {
+    let game = games::find(&game)?;
+    let steam = matches!(&game.play, Play::Steam(about) if app.archipelago.installed(about).is_none());
+    Ok(Needs { steam, files: app.archipelago.missing(&game) })
+}
+
+/// Let the player show us their copy of a console game. False if they changed their mind.
+#[tauri::command]
+async fn pick_file(handle: AppHandle, app: State<'_, App>, game: String, setting: String) -> Result<bool> {
+    let wanted = app.archipelago.missing(&games::find(&game)?).into_iter().find(|f| f.setting == setting);
+    let Some(wanted) = wanted else { return Ok(true) };
+    let (send, picked) = tokio::sync::oneshot::channel();
+    handle.dialog().file().set_title(format!("Where is {}?", wanted.title)).pick_file(move |file| drop(send.send(file)));
+    let Some(file) = picked.await.ok().flatten().and_then(|f| f.into_path().ok()) else { return Ok(false) };
+    app.archipelago.show_file(&wanted, &file).map(|_| true)
+}
+
+/// Open a page about a game, from our own list.
+#[tauri::command]
+fn open_page(game: String, files: bool) -> Result<()> {
+    let Play::Guided(guided) = games::find(&game)?.play else { return Ok(()) };
+    match if files { guided.files } else { guided.guide } {
+        Some(page) if page.starts_with("https://") => steam::open(&page),
+        _ => Err(Error("This game has no page to open.".into())),
+    }
+}
+
+#[tauri::command]
+async fn connection(app: State<'_, App>, code: String) -> Result<Connection> {
+    app.server.connect(&app.store.seat(&code)?).await
+}
+
+/// Put the player's own game file in their downloads, for games they set up themselves.
+#[tauri::command]
+async fn save_patch(handle: AppHandle, app: State<'_, App>, code: String) -> Result<String> {
+    let seat = app.store.seat(&code)?;
+    let game = games::find(&app.server.connect(&seat).await?.game)?;
+    let folder = handle.path().download_dir().map_err(|_| Error("Couldn't find your downloads folder.".into()))?;
+    let file = app.archipelago.save_patch(&game, app.server.patch(&seat).await?, &folder, &code)?;
+    let _ = steam::open(&folder.to_string_lossy());
+    Ok(file.file_name().unwrap_or_default().to_string_lossy().into())
 }
 
 #[tauri::command]
@@ -142,7 +188,7 @@ async fn play(app: State<'_, App>, code: String) -> Result<()> {
     let seat = app.store.seat(&code)?;
     let connection = app.server.connect(&seat).await?;
     let game = games::find(&connection.game)?;
-    let patch = if matches!(game.play, Play::Console(_)) { Some(app.server.patch(&seat).await?) } else { None };
+    let patch = if app.server.show(&seat).await?.has_patch { Some(app.server.patch(&seat).await?) } else { None };
     app.archipelago.play(&game, &connection, patch, &code).await.map(drop)
 }
 
@@ -199,7 +245,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, installed, get_in_steam, find_myself, play
+            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, pick_file, open_page, connection, save_patch, get_in_steam, find_myself, play
         ])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");

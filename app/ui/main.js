@@ -11,12 +11,12 @@ function el(tag, props = {}, ...children) {
     else if (key in node) node[key] = value;
     else node.setAttribute(key, value);
   }
-  node.append(...children.filter(c => c !== null && c !== false));
+  node.append(...children.filter(Boolean));
   return node;
 }
 
 function show(className, ...nodes) { screen.className = className; screen.replaceChildren(...nodes.filter(Boolean)); }
-function say(error) { errorBox.textContent = typeof error === "string" ? error : "Something went wrong. Please try again."; errorBox.hidden = !error; }
+function say(error, good) { errorBox.textContent = typeof error === "string" ? error : "Something went wrong. Please try again."; errorBox.hidden = !error; errorBox.className = good ? "fine" : ""; }
 
 /** A button that shows what it's doing and can't be pressed twice. */
 function action(label, busy, work, className = "") {
@@ -74,7 +74,7 @@ async function lobby(code) {
   const refresh = async () => {
     const data = await invoke("lobby", { code });
     const mine = games.find(g => g.game === data.players.find(p => p.name === data.you)?.game);
-    data.missing = Boolean(mine?.play.steam) && !await invoke("installed", { game: mine.game });
+    data.needs = mine ? await invoke("needs", { game: mine.game }) : { steam: false, files: [] };
     if (current !== code) return;
     const now = JSON.stringify(data);
     if (now !== drawn) { drawn = now; (data.state === "open" ? gathering : started)(data, link, refresh); }
@@ -91,15 +91,19 @@ function crew(data) {
       el("small", {}, p.game || "picking a game…", p.ready && " ", p.ready && el("span", { className: "good" }, "✓ Ready"))))));
 }
 
-/** Shown while a game that comes from Steam isn't on this computer yet. */
-function getIt(game, main) {
-  return el("div", { className: "missing" }, el("p", {}, `You need ${game} from Steam. This page notices when it's installed.`),
+/** What the player still has to get or show us, or nothing if they can play. */
+function getIt(needs, game, main) {
+  if (needs.steam) return el("div", { className: "missing" }, el("p", {}, `You need ${game} from Steam. This page notices when it's installed.`),
     action("Get it in Steam", "Opening Steam…", async () => { await invoke("get_in_steam", { game }); await new Promise(r => setTimeout(r, 3000)); }, main),
     action("I have it, find it myself", "Pick the game's folder…", () => invoke("find_myself", { game }), "link"));
+  if (needs.files.length) return el("div", { className: "missing" }, el("p", {}, "This game needs your own copy, as a file on this computer. You only have to show it once."),
+    ...needs.files.map(file => action(`Pick ${file.title}`, "Pick the file…", () => invoke("pick_file", { game, setting: file.setting }), main)));
+  return null;
 }
 
 function gathering(data, link, refresh) {
   const me = data.players.find(p => p.name === data.you);
+  const mine = games.find(g => g.game === me.game), pick = g => wizard(data.code, g, () => lobby(data.code));
   const waiting = data.players.filter(p => !p.ready).map(p => p.name);
   const invite = el("input", { value: link.replace("https://", ""), readOnly: true, "aria-label": "Invite link", onfocus: e => e.target.select() });
   const copy = el("button", { type: "button" }, "Copy");
@@ -114,23 +118,37 @@ function gathering(data, link, refresh) {
       me.host ? el("div", { className: "row" }, invite, copy) : el("p", {}, "Pick your game. It starts when everyone is ready.")),
     crew(data),
     el("h2", {}, "Your game"),
-    el("div", { className: "games" }, ...games.map(g => {
-      const pick = el("button", { type: "button", className: "game", "aria-pressed": String(me.game === g.game) },
-        g.title, el("small", {}, g.about),
-        !g.stable && el("small", { className: "warn" }, "Still rough: it may break partway through."));
-      pick.addEventListener("click", async () => {
-        say("");
-        const label = pick.firstChild; label.textContent = "Getting the settings…"; pick.disabled = true;
-        try { await wizard(data.code, g, () => lobby(data.code)); } catch (error) { say(error); }
-        label.textContent = g.title; pick.disabled = false;
-      });
-      return pick;
-    })),
-    me.ready && me.game && el("p", { className: "yours" }, settingsLine(data.code, me.game)),
-    data.missing && getIt(me.game, ""),
+    mine ? el("div", { className: "mine" }, card(mine, () => pick(mine)), el("div", {},
+      me.ready && el("p", {}, settingsLine(data.code, me.game)), el("button", { type: "button", onclick: () => picker(data.code) }, "Pick another game")))
+      : el("button", { type: "button", className: "main", onclick: () => picker(data.code) }, "Pick your game"),
+    getIt(data.needs, me.game, ""),
     me.host && start,
     el("div", { className: "actions" }, ...leave(data, me.host ? "Close this game" : "Leave")),
   );
+}
+
+/** Steps for a game the player sets up themselves. Everything we can do is a button. */
+function guided(data, me) {
+  const { guide, files, client, patch } = games.find(g => g.game === me.game).play.guided;
+  const page = (label, files) => action(label, "Opening…", () => invoke("open_page", { game: me.game, files }));
+  const copy = (label, value) => {
+    const button = el("button", { type: "button", onclick: async () => { await navigator.clipboard.writeText(value); button.textContent = "Copied"; setTimeout(() => button.textContent = "Copy", 1500); } }, "Copy");
+    return el("div", { className: "row" }, el("span", {}, label), el("input", { value, readOnly: true, "aria-label": label }), button);
+  };
+  const where = el("div", { className: "where" });
+  const show = action("Show where to connect", "Waking up the game…", async () => {
+    const { address, name } = await invoke("connection", { code: data.code });
+    where.replaceChildren(copy("Address", address), copy("Name", name), el("p", { className: "soft" }, "If it asks for a password, leave that empty."));
+  });
+  where.append(show);
+  return el("ol", { className: "steps-list" },
+    (guide || files) && el("li", {}, el("h2", {}, "Set up the game once"), el("p", {}, "Its author's guide explains how. Skip anything about yaml files, creating a game or installing Archipelago. That's done."),
+      el("div", { className: "row" }, guide && page("Open the guide", false), files && page("Get its files", true))),
+    data.has_patch && el("li", {}, el("h2", {}, "Get your game file"), el("p", {}, "This one is yours alone. The guide says what to do with it."),
+      action("Save my file", "Saving…", async () => { const name = await invoke("save_patch", { code: data.code }); say(`Saved in your downloads as ${name}`, true); })),
+    client && el("li", {}, el("h2", {}, "Open its helper"), el("p", {}, "It passes things between your game and your friends. Keep it open while you play."),
+      action("Open the helper", "Opening…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main")),
+    el("li", {}, el("h2", {}, client ? "Start the game" : "Start the game and connect"), el("p", {}, client ? "If the game or its helper asks where to connect, it's this." : "The game asks where to connect. It's this."), where));
 }
 
 function started(data) {
@@ -144,7 +162,7 @@ function started(data) {
   show("ready",
     el("div", { className: "together" }, side(0), star({ ...bigStar(data.players.map((_, i) => COLORS[i % 8])), glow: COLORS[0] }), side(1)),
     el("h1", {}, "Ready to play"), el("p", {}, `You're playing ${me.game}. Your progress is saved, so come back any time.`),
-    data.missing ? getIt(me.game, "main") : action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main"),
+    getIt(data.needs, me.game, "main") || games.find(g => g.game === me.game)?.play.guided && guided(data, me) || action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main"),
     el("div", { className: "actions" }, el("button", { className: "link", onclick: home }, "Back")),
   );
 }

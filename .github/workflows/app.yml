@@ -74,7 +74,7 @@ jobs:
           npm install --silent --no-save playwright-core
           curl -sf --retry 30 --retry-all-errors --retry-delay 1 http://127.0.0.1:9222/json/version
           good=0; node clickthrough.mjs || good=1
-          powershell -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap $s.Width,$s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save("pictures/screen.png")'
+          powershell -ExecutionPolicy Bypass -File "$(cygpath -w "$GITHUB_WORKSPACE/app/tools/screen.ps1")"
           for p in pictures/*.png; do echo "PICTURE $p"; base64 -w0 "$p"; echo; done
           log=$(cygpath "$APPDATA")/io.github.fractalstella.frapelago/play.log
           tail -15 "$log"; grep -q "has joined" "$log" || good=1

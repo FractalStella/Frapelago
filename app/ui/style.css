@@ -100,3 +100,18 @@ input[type=range] { min-height: 32px; padding: 0; border: 0; background: none; a
 
 .missing { display: grid; justify-items: start; gap: 10px; margin: 0 0 18px; padding: 16px 18px; border: 2px solid var(--line); background: var(--box); }
 .ready .missing { justify-items: center; border: 0; background: none; }
+
+/* Picking a game */
+.picker .top { gap: 20px; } .picker .top input { flex: 1; }
+.filters { flex-wrap: wrap; gap: 8px 26px; margin: 12px 0; } .filters p { margin-left: auto; }
+.filters label { display: flex; align-items: center; gap: 9px; font: 17px "Source Sans 3", system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
+input[type=checkbox] { width: 20px; min-height: 20px; margin: 0; accent-color: var(--go); }
+.game small.good { color: var(--good); }
+.mine { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: center; margin: 10px 0 16px; } .mine p { margin-bottom: 10px; }
+
+/* Setting a game up from its guide */
+.steps-list { display: grid; gap: 18px; width: 100%; max-width: 660px; margin: 6px auto 20px; padding: 0; list-style: none; counter-reset: step; text-align: left; }
+.steps-list li { padding: 14px 18px 18px; border: 2px solid var(--line); background: var(--box); counter-increment: step; }
+.steps-list h2::before { content: counter(step) ". "; } .steps-list p { margin: 6px 0 12px; }
+.where { display: grid; gap: 10px; } .where .row span { width: 72px; } .where p { margin: 0; }
+#error.fine { color: var(--good); border-color: var(--good); background: #08140c; }

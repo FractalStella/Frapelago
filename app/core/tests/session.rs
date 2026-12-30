@@ -50,7 +50,7 @@ async fn from_nothing_to_playing(game: &str, opened: &str) {
 
     if std::env::var("FRAPELAGO_TEST_PLAY").is_ok() {
         // Opens the real game window and waits for the server to see it join.
-        let patch = if matches!(game.play, Play::Console(_)) { Some(server.patch(&friend).await.unwrap()) } else { None };
+        let patch = if server.show(&friend).await.unwrap().has_patch { Some(server.patch(&friend).await.unwrap()) } else { None };
         let mut child = ap.play(&game, &connection, patch, &host.code).await.unwrap().unwrap();
         let mut seen = false;
         for _ in 0..150 { // a slow computer takes a while to open BizHawk
@@ -64,9 +64,13 @@ async fn from_nothing_to_playing(game: &str, opened: &str) {
                 break;
             }
         }
-        if !seen && cfg!(target_os = "linux") {
+        if !seen {
             let look = "xwininfo -root -tree | grep '\"'; import -window root -resize 700x -colors 32 /tmp/shot.png; echo SHOT; base64 -w0 /tmp/shot.png; echo";
-            let _ = std::process::Command::new("sh").args(["-c", look]).status();
+            let _ = if cfg!(windows) {
+                std::process::Command::new("powershell").args(["-ExecutionPolicy", "Bypass", "-File", "../tools/screen.ps1"]).status()
+            } else {
+                std::process::Command::new("sh").args(["-c", look]).status()
+            };
         }
         let _ = child.kill().await;
         assert!(seen, "{}", std::fs::read_to_string(data.path().join("play.log")).unwrap_or_default());

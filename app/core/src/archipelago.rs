@@ -1,5 +1,6 @@
 //! Runs the copy of Archipelago that ships inside Frapelago. Players never see it.
 
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -9,7 +10,7 @@ use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
-use crate::games::{self, Files, Game, Play, Release};
+use crate::games::{self, Console, Files, Game, GameFile, Guided, Play, Release};
 use crate::lobby::{Connection, Patch, Player};
 use crate::{steam, Error, OrSay, Result};
 
@@ -42,14 +43,19 @@ struct Published {
     tag_name: String,
     #[serde(default)]
     prerelease: bool,
+    #[serde(default)]
     zipball_url: String,
     assets: Vec<Asset>,
 }
+
+/// What a downloaded file is saved as: its name and contents.
+type Kept = (String, Vec<u8>);
 
 #[derive(Deserialize)]
 struct Asset {
     name: String,
     browser_download_url: String,
+    #[serde(default, alias = "created_at")]
     updated_at: String,
 }
 
@@ -105,26 +111,28 @@ impl Archipelago {
     pub async fn install_addon(&self, game: &Game) -> Result<()> {
         self.prepare().await?;
         let Some(release) = &game.addon else { return Ok(()) };
-        self.newest_file(release, &self.home.join("custom_worlds"), &format!("addons/{}", game.id)).await.map(drop)
+        let keep = |name: &str, bytes: Vec<u8>| addon(release.inside.as_deref(), name, bytes);
+        self.newest_file(release, &self.home.join("custom_worlds"), &format!("addons/{}", game.id), keep).await.map(drop)
     }
 
     /// Keep the newest version of a file from a GitHub project in `folder`. Offline, the one we already have will do.
-    async fn newest_file(&self, release: &Release, folder: &Path, record: &str) -> Result<PathBuf> {
+    async fn newest_file(&self, release: &Release, folder: &Path, record: &str, keep: impl Fn(&str, Vec<u8>) -> Result<Kept>) -> Result<PathBuf> {
         std::fs::create_dir_all(folder).or_say(DISK)?;
         let record = self.data.join(format!("{record}.txt"));
         let have = std::fs::read_to_string(&record).unwrap_or_default();
-        let have_file = have.lines().next().filter(|f| !f.is_empty()).map(|f| folder.join(f)).filter(|f| f.is_file());
+        let (have_file, have) = have.split_once('\n').unwrap_or_default();
+        let have_file = Some(folder.join(have_file)).filter(|f| f.is_file());
         match self.newest_asset(release).await {
             Ok(asset) if have_file.is_none() || have != asset.stamp() => {
-                let bytes = download(&asset.browser_download_url).await?;
+                let (name, bytes) = keep(&asset.name, download(&asset.browser_download_url).await?)?;
                 std::fs::write(folder.join("download.part"), bytes).or_say(DISK)?;
                 if let Some(old) = have_file {
                     let _ = std::fs::remove_file(old);
                 }
-                let file = folder.join(&asset.name);
+                let file = folder.join(&name);
                 std::fs::rename(folder.join("download.part"), &file).or_say(DISK)?;
                 std::fs::create_dir_all(record.parent().unwrap()).or_say(DISK)?;
-                std::fs::write(record, asset.stamp()).or_say(DISK)?;
+                std::fs::write(record, format!("{name}\n{}", asset.stamp())).or_say(DISK)?;
                 Ok(file)
             }
             Ok(_) => have_file.or_say(DOWNLOAD),
@@ -136,7 +144,16 @@ impl Archipelago {
     /// newest release that has the file, and only takes a preview if nothing else does.
     async fn newest_asset(&self, release: &Release) -> Result<Asset> {
         let pattern = regex::Regex::new(&format!("^(?:{})$", release.file)).or_say(BROKEN)?;
-        let url = format!("{}/repos/{}/releases?per_page=50", self.github, release.repo);
+        if release.repo.ends_with(".apworld") {
+            // Not a project but the file itself. It doesn't say when it changed, so it's downloaded once a day.
+            let day = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs() / 86400);
+            let name = release.repo.rsplit('/').next().unwrap_or_default().into();
+            return Ok(Asset { name, browser_download_url: release.repo.clone(), updated_at: day.to_string() });
+        }
+        let url = match release.repo.starts_with("https://") {
+            true => format!("{}/releases?limit=50", release.repo),
+            false => format!("{}/repos/{}/releases?per_page=50", self.github, release.repo),
+        };
         let mut found: Vec<Published> = serde_json::from_slice(&download(&url).await?).or_say(DOWNLOAD)?;
         found.sort_by_key(|r| r.prerelease); // keeps newest first within each kind
         let names: Vec<_> = found.iter().flat_map(|r| &r.assets).map(|a| a.name.clone()).collect();
@@ -258,6 +275,7 @@ impl Archipelago {
     /// Install or update BizHawk, which plays the console games. Answers with how to start it.
     async fn emulator(&self) -> Result<serde_json::Value> {
         let release = Release {
+            inside: None,
             repo: "TASEmulators/BizHawk".into(),
             file: if cfg!(windows) { r"BizHawk-.*win-x64\.zip" } else { r"BizHawk-.*linux-x64\.tar\.gz" }.into(),
         };
@@ -322,6 +340,13 @@ impl Archipelago {
         self.install_addon(game).await?;
         let mut command = match &game.play {
             Play::Steam(_) => return Ok(None), // handled above
+            Play::Guided(Guided { client: None, .. }) => return Ok(None),
+            Play::Guided(Guided { client: Some(client), .. }) => {
+                let file = patch.map(|p| self.save_patch(game, p, &self.data.join("play").join(code), code)).transpose()?;
+                let mut command = self.hook("client")?;
+                command.arg(client).arg(login(connection)).arg(file.unwrap_or_default());
+                command
+            }
             Play::Component(name) => {
                 let mut command = self.command("Launcher.py");
                 command.arg(name).arg("--").arg(format!("archipelago://{}", login(connection)));
@@ -337,21 +362,58 @@ impl Archipelago {
                 command
             }
             Play::Console(console) => {
-                let patch = patch.or_say(BROKEN)?;
                 let emulator = self.emulator().await?;
-                let rom = self.newest_file(&console.rom, &self.data.join("files").join(&game.id), &format!("roms/{}", game.id)).await?;
+                let mut files = self.files();
+                if let Some(rom) = &console.rom {
+                    let file = self.newest_file(rom, &self.data.join("files").join(&game.id), &format!("roms/{}", game.id), as_it_is).await?;
+                    files.insert(console.files[0].setting.clone(), file);
+                }
+                files.retain(|setting, _| console.files.iter().any(|f| &f.setting == setting));
+                if files.is_empty() {
+                    return Err(Error("Pick your own copy of this game first.".into()));
+                }
                 // BizHawk names saves after the file, so every shared game gets its own name.
-                let folder = self.data.join("play").join(code);
-                std::fs::create_dir_all(&folder).or_say(DISK)?;
-                let file = folder.join(format!("{} {code}{}", game.id, patch.suffix));
-                std::fs::write(&file, patch.bytes).or_say(DISK)?;
+                let file = patch.map(|p| self.save_patch(game, p, &self.data.join("play").join(code), code)).transpose()?;
                 let mut command = self.hook("bizhawk")?;
-                command.arg(file).arg(login(connection)).arg(rom).arg(&console.setting).arg(emulator.to_string());
+                command.arg(file.unwrap_or_default()).arg(login(connection)).arg(json!(files).to_string()).arg(emulator.to_string());
                 command
             }
         };
         let log = std::fs::File::create(self.data.join("play.log")).or_say(DISK)?;
         command.stdout(log.try_clone().or_say(DISK)?).stderr(log).spawn().map(Some).or_say(BROKEN)
+    }
+
+    /// Put a player's own changes to a game in a folder.
+    pub fn save_patch(&self, game: &Game, patch: Patch, folder: &Path, code: &str) -> Result<PathBuf> {
+        std::fs::create_dir_all(folder).or_say(DISK)?;
+        let file = folder.join(format!("{} {code}{}", game.id, patch.suffix));
+        std::fs::write(&file, patch.bytes).or_say(DISK)?;
+        Ok(file)
+    }
+
+    /// The game files the player has shown us, by the setting that wants them.
+    fn files(&self) -> BTreeMap<String, PathBuf> {
+        let text = std::fs::read(self.data.join("game-files.json")).unwrap_or_default();
+        serde_json::from_slice(&text).unwrap_or_default()
+    }
+
+    /// The files the player still has to show us before they can play this.
+    pub fn missing(&self, game: &Game) -> Vec<GameFile> {
+        let Play::Console(Console { rom: None, files }) = &game.play else { return vec![] };
+        let have = self.files();
+        files.iter().filter(|f| !have.get(&f.setting).is_some_and(|p| p.is_file())).cloned().collect()
+    }
+
+    /// Remember where the player keeps a game file, if it's one that works.
+    pub fn show_file(&self, wanted: &GameFile, path: &Path) -> Result<()> {
+        let bytes = std::fs::read(path).or_say("Couldn't open that file.")?;
+        let sum = format!("{:x}", <md5::Md5 as md5::Digest>::digest(&bytes));
+        if !wanted.md5s.is_empty() && !wanted.md5s.iter().any(|m| m.eq_ignore_ascii_case(&sum)) {
+            return Err(Error(format!("That file isn't the version of {} that works. Another region or release might.", wanted.title)));
+        }
+        let mut files = self.files();
+        files.insert(wanted.setting.clone(), path.into());
+        std::fs::write(self.data.join("game-files.json"), json!(files).to_string()).or_say(DISK)
     }
 
     /// Where a Steam game is on this computer, if it is.
@@ -391,9 +453,9 @@ impl Archipelago {
             return Err(Error("Steam is setting this game up. Once you see it open, close it and press Play again.".into()));
         }
         let bits = if is_64 { "x64" } else { "x86" };
-        let loader = Release { repo: "LavaGang/MelonLoader".into(), file: format!(r"MelonLoader\.{bits}\.zip") };
-        let loader = self.newest_file(&loader, &self.data.join("files/melonloader"), &format!("mods/melonloader-{bits}")).await?;
-        let client = self.newest_file(&about.client, &self.data.join("files").join(&game.id), &format!("mods/{}", game.id)).await?;
+        let loader = Release { repo: "LavaGang/MelonLoader".into(), file: format!(r"MelonLoader\.{bits}\.zip"), inside: None };
+        let loader = self.newest_file(&loader, &self.data.join("files/melonloader"), &format!("mods/melonloader-{bits}"), as_it_is).await?;
+        let client = self.newest_file(&about.client, &self.data.join("files").join(&game.id), &format!("mods/{}", game.id), as_it_is).await?;
         let read = |path: PathBuf| std::fs::read(path).or_say(BROKEN);
         let helper = read(self.data.join(format!("runtime/mods/{}.dll", about.helper)))?;
         let store = self.data.join("files/melonloader").join(bits);
@@ -435,6 +497,25 @@ impl Asset {
     fn stamp(&self) -> String {
         format!("{}\n{}\n{}", self.name, self.browser_download_url, self.updated_at)
     }
+}
+
+fn as_it_is(name: &str, bytes: Vec<u8>) -> Result<Kept> {
+    Ok((name.into(), bytes))
+}
+
+/// Archipelago only loads an add-on whose file is named after the folder inside it, and some are named differently.
+fn addon(inside: Option<&str>, name: &str, bytes: Vec<u8>) -> Result<Kept> {
+    const BAD: &str = "This game's add-on is damaged. Its author may have to fix it.";
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).or_say(BAD)?;
+    if let Some(inside) = inside {
+        let path = archive.file_names().find(|n| n.rsplit('/').next() == Some(inside)).map(String::from).or_say(BAD)?;
+        let mut found = vec![];
+        std::io::copy(&mut archive.by_name(&path).or_say(BAD)?, &mut found).or_say(BAD)?;
+        return addon(None, inside, found);
+    }
+    let folder = archive.file_names().next().and_then(|n| n.split_once('/')).map(|(folder, _)| folder.to_string());
+    drop(archive);
+    Ok((folder.filter(|f| !f.starts_with('.')).map_or(name.into(), |f| format!("{f}.apworld")), bytes))
 }
 
 /// How Archipelago's programs are told who to connect as.

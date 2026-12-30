@@ -11,6 +11,7 @@ const press = name => page.getByRole("button", { name }).click();
 try {
   await page.getByLabel("Your name").fill("Żaba"); await page.waitForTimeout(1500); await picture();
   await press("New game"); await page.getByRole("heading", { name: "Invite your friends" }).waitFor(); await page.waitForTimeout(1500); await picture();
+  await press("Pick your game"); await page.getByLabel("Search for a game").fill("apquest"); await page.waitForTimeout(500); await picture();
   await press(/^APQuest/); await page.locator(".checks b").waitFor(); await picture();
   await press("Skip, use the defaults"); await press(/^Start$/);
   await page.getByRole("heading", { name: "Ready to play" }).waitFor(); await page.waitForTimeout(1500); await picture();

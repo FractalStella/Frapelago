@@ -5,7 +5,7 @@
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
-use crate::{OrSay, Result};
+use crate::{Error, OrSay, Result};
 
 /// Names the switch, if it is ours and not from a mod loader the player installed.
 const OURS: &str = "frapelago-mod.txt";
@@ -178,9 +178,13 @@ pub fn is_running(program: &str) -> bool {
 
 /// Ask Steam to do something, such as `rungameid/123` or `install/123`.
 pub fn ask(what: &str) -> Result<()> {
-    let link = format!("steam://{what}");
+    open(&format!("steam://{what}")).map_err(|_| Error("Couldn't open Steam. Is it installed?".into()))
+}
+
+/// Open a page or folder in whatever the player uses for it.
+pub fn open(what: &str) -> Result<()> {
     let mut command = if cfg!(windows) { std::process::Command::new("explorer") } else { std::process::Command::new("xdg-open") };
-    command.env_remove("LD_LIBRARY_PATH").arg(link).spawn().map(drop).or_say("Couldn't open Steam. Is it installed?")
+    command.env_remove("LD_LIBRARY_PATH").arg(what).spawn().map(drop).or_say("Couldn't open that.")
 }
 
 /// Wait for the game to open and close again, then switch the mod off.
