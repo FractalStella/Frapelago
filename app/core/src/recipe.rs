@@ -1029,7 +1029,7 @@ mod tests {
                 notes.push("changes the game's own file".to_string());
             }
         }
-        recipe.change.iter().map(|c| fill(&c.to, &values)).filter(|p| !p.starts_with('{')).for_each(|p| touch(Path::new(&p)));
+        recipe.change.iter().filter(|c| !c.maybe).map(|c| fill(&c.to, &values)).filter(|p| !p.starts_with('{')).for_each(|p| touch(Path::new(&p)));
         for file in &recipe.files {
             let shown = place.join("shown").join(format!("{}.{}", file.setting, if file.page.is_some() { "zip" } else { "iso" }));
             touch(&shown);
