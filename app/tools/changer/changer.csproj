@@ -18,6 +18,7 @@
     <Compile Include="$(Sources)/etrian/src/**/*.cs" Exclude="$(Sources)/etrian/src/Program.cs;$(Sources)/etrian/src/obj/**;$(Sources)/etrian/src/bin/**" />
     <EmbeddedResource Include="$(Sources)/etrian/src/Resource.resx" LogicalName="etrian_odyssey_ap_patcher.Resource.resources" />
     <PackageReference Include="SharpZipLib" Version="1.4.2" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
     <ProjectReference Include="$(Sources)/openkh/OpenKh.Patcher/OpenKh.Patcher.csproj" />
     <ProjectReference Include="$(Sources)/openkh/OpenKh.Egs/OpenKh.Egs.csproj" />
   </ItemGroup>

@@ -1,6 +1,7 @@
 // Does what two programs with windows of their own do, without the player having to press anything in them.
 //   openkh <game> <where the game is> <folder for the finished mods> <mod> ...   the last mod wins
 //   etrian <the player's game> <their patch> <the new game>
+//   hammerwatch <where the game is>   makes one of its files wake up the mod beside it, like the mod's own installer
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -12,6 +13,7 @@ return args switch
     ["openkh", var game, var place, var to, .. var mods] => KingdomHearts.Build(game, place, to, mods),
     ["openkh-files", var game, var place, var to, .. var names] => KingdomHearts.TakeOut(game, place, to, names.SelectMany(n => n.StartsWith('@') ? File.ReadAllLines(n[1..]) : [n])),
     ["etrian", var from, var patch, var to] => Etrian.Change(from, patch, to),
+    ["hammerwatch", var place] => Hammerwatch.WakeUp(place),
     _ => 2,
 };
 
@@ -149,6 +151,35 @@ static class Etrian
         game.ApplyAPPatch(changes);
         game.ApplyAPGameTitle();
         File.WriteAllBytes(to, game.SavePatchedRom());
+        return 0;
+    }
+}
+
+static class Hammerwatch
+{
+    public static int WakeUp(string place)
+    {
+        const string mod = "HammerwatchAP.dll";
+        var file = Path.Combine(place, "SDL2-CS.dll");
+        using var ours = Mono.Cecil.AssemblyDefinition.ReadAssembly(Path.Combine(place, mod));
+        using var library = Mono.Cecil.AssemblyDefinition.ReadAssembly(new MemoryStream(File.ReadAllBytes(file)));
+        var module = library.MainModule;
+        if (module.AssemblyReferences.Any(r => r.Name == ours.Name.Name))
+            return 0;
+        // The game runs on an older .NET than this, so its own idea of these has to be named.
+        var assembly = new Mono.Cecil.TypeReference("System.Reflection", "Assembly", module, module.TypeSystem.CoreLibrary);
+        var load = new Mono.Cecil.MethodReference("LoadFrom", assembly, assembly);
+        load.Parameters.Add(new(module.TypeSystem.String));
+        var start = module.ImportReference(ours.MainModule.GetType("HammerwatchAP.HammerwatchAP").Methods[0]);
+        var first = module.GetType("SDL2.SDL").Methods.First(m => m.IsConstructor && m.IsStatic).Body;
+        var (writer, end) = (first.GetILProcessor(), first.Instructions[^1]);
+        foreach (var step in new[]
+        {
+            writer.Create(Mono.Cecil.Cil.OpCodes.Ldstr, mod), writer.Create(Mono.Cecil.Cil.OpCodes.Call, load),
+            writer.Create(Mono.Cecil.Cil.OpCodes.Pop), writer.Create(Mono.Cecil.Cil.OpCodes.Call, start),
+        })
+            writer.InsertBefore(end, step);
+        library.Write(file);
         return 0;
     }
 }

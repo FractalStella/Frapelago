@@ -2,6 +2,7 @@
 
 Import this before the add-ons load, and call settle() after."""
 import dataclasses
+import enum
 
 import BaseClasses
 import Options
@@ -42,6 +43,17 @@ BaseClasses.CollectionState.item_count = BaseClasses.CollectionState.count
 rule_builder.__getattr__ = not_in_ours
 
 
+def with_a_puzzle(world, begin):
+    """Without a puzzle of the player's own, take one of ours."""
+    def generate_early(self):
+        o = self.options
+        if not any(getattr(getattr(o, name, None), "value", "") for name in ("puz_file_path", "puz_file_contents", "puzzle_library_glob")):
+            import frapelago_crosswords
+            o.puz_file_contents.value = self.random.choice(frapelago_crosswords.PUZZLES)
+        begin(self)
+    world.generate_early = generate_early
+
+
 def settle():
     """Once the add-ons are loaded: give every setting a default that it allows itself."""
     settings._world_settings_name_cache_updated = False  # an add-on that looks at its settings while it loads would leave out the ones after it
@@ -51,7 +63,11 @@ def settle():
             world.options_dataclass = dataclasses.make_dataclass("TheirOptions", world.option_definitions.items(), bases=(Options.PerGameCommonOptions,))
         if isinstance(kind := world.__dict__.get("__annotations__", {}).get("settings"), str) and "type[" in kind:
             world.__annotations__["settings"] = kind.rpartition("type[")[2].rstrip("]")
+        if game == "Crossword":
+            with_a_puzzle(world, world.generate_early)
         for name, option in world.options_dataclass.type_hints.items():
+            if isinstance(getattr(option, "default", None), enum.IntEnum):  # written down, those look like other words
+                option.default = int(option.default)
             better = BETTER.get(game, {}).get(name)
             if better is not None:
                 option.default = option.from_any(better).value
@@ -60,5 +76,9 @@ def settle():
                 named = getattr(option, "special_range_names", {}).values()
                 if not low <= option.default <= high and option.default not in named:
                     option.default = min(max(option.default, low), high)
-            elif isinstance(option, type) and issubclass(option, Options.Choice) and isinstance(option.default, int) and option.default not in option.name_lookup and option.name_lookup:
-                option.default = min(option.name_lookup)
+            elif isinstance(option, type) and issubclass(option, Options.Choice) and isinstance(option.default, int):
+                try:
+                    if option.name_lookup and option.default not in option.name_lookup:
+                        option.default = min(option.name_lookup)
+                except AttributeError:  # some work out their choices from their own settings, which can't be read yet
+                    pass

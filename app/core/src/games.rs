@@ -34,6 +34,9 @@ pub struct Game {
     /// The community add-on, for games that don't come with Archipelago.
     #[serde(default)]
     pub addon: Option<Release>,
+    /// Other add-ons that this one builds on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<Release>,
     /// The game itself, for free games that may be passed on.
     #[serde(default)]
     pub files: Option<Files>,
@@ -291,6 +294,10 @@ pub const GITLAB: &str = "https://gitlab.com/";
 pub const GAMEBANANA: &str = "https://gamebanana.com/mods/";
 /// BepInEx 6 is only published here for now.
 pub const DOLPHIN: &str = "https://dl.dolphin-emu.org/releases";
+/// Part of the address of every game's page there.
+pub const ITCH: &str = ".itch.io/";
+/// Followed by the name of a mod for Vintage Story.
+pub const VINTAGE_STORY: &str = "vintagestory:";
 /// Followed by the name of a mod for Hollow Knight, or by nothing for what wakes them up.
 pub const HOLLOW_KNIGHT: &str = "modlinks:";
 pub const BEPINEX_BUILDS: &str = "https://builds.bepinex.dev/projects/bepinex_be";
@@ -309,6 +316,7 @@ pub struct Console {
     #[serde(default)]
     pub snes: bool,
     /// The web page that connects such a game, instead of Archipelago's own program. `{address}` is where the game is.
+    /// Or `patch`, the page that makes the player's own version, and how the file that it gives them ends.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<String>,
     /// What in the add-on makes the player's own version out of their patch and their game, as `add_on.module.function`,

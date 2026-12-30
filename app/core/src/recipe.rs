@@ -88,10 +88,10 @@ impl Journal {
     }
 }
 
-type Files = Vec<(PathBuf, Vec<u8>)>;
+pub(crate) type Files = Vec<(PathBuf, Vec<u8>)>;
 
 /// The files in a download, whatever it's packed as. None if it's a plain file.
-fn unpacked(name: &str, bytes: &[u8]) -> Option<Result<Files>> {
+pub(crate) fn unpacked(name: &str, bytes: &[u8]) -> Option<Result<Files>> {
     let lower = name.to_lowercase();
     let good = |path: PathBuf| -> Option<PathBuf> {
         let path: PathBuf = path.components().filter(|c| *c != Component::CurDir).collect();

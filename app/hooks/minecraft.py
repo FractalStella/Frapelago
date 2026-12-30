@@ -79,6 +79,43 @@ def open_launcher():
     sys.exit("Install Minecraft's own launcher first, then press Play again.")
 
 
+def world(folder, name, parts, resources, replace):
+    """A map to play on. These are gigabytes, so they go to disk piece by piece. `replace` is what its Archipelago version changes in it."""
+    to = folder / "saves" / name
+    if to.is_dir():
+        return
+    part = folder / "getting-world"
+    shutil.rmtree(part, ignore_errors=True)
+    part.mkdir(parents=True)
+    for url in parts:
+        print("getting", url, flush=True)
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Frapelago"}), timeout=60) as reply:
+            if CHECK:
+                continue
+            with open(folder / "world.zip", "wb") as file:
+                shutil.copyfileobj(reply, file, 1 << 20)
+        with zipfile.ZipFile(folder / "world.zip") as archive:
+            archive.extractall(part)
+        os.remove(folder / "world.zip")
+    if not CHECK:
+        (folder / "resourcepacks").mkdir(exist_ok=True)
+        (folder / "resourcepacks" / f"{name}.zip").write_bytes(fetch(resources))
+        inner = next(part.rglob("level.dat")).parent
+        packs = inner / "datapacks"
+        packs.mkdir(exist_ok=True)
+        old = next(packs.glob(replace + "*"), packs / f"{replace}.zip")  # the world only knows it by this name
+        new = next((own / "datapacks").glob("*.zip"))
+        if old.is_dir():
+            shutil.rmtree(old)
+            with zipfile.ZipFile(new) as archive:
+                archive.extractall(old)
+        else:
+            shutil.copy(new, old)
+        to.parent.mkdir(exist_ok=True)
+        os.replace(inner, to)
+    shutil.rmtree(part, ignore_errors=True)
+
+
 def fabric():
     mods = own / "mods"
     needs, had = {}, set()
@@ -109,6 +146,8 @@ def fabric():
     entry = home() / "versions" / profile["id"] / f"{profile['id']}.json"
     entry.parent.mkdir(parents=True, exist_ok=True)
     entry.write_text(json.dumps(profile), encoding="utf-8")
+    if (own / "world.json").is_file():
+        world(folder, **json.loads((own / "world.json").read_text(encoding="utf-8")))
     add_entry(home(), folder, profile["id"])
     print("ready", version, loader, sorted(p.name for p in to.iterdir()), flush=True)
     open_launcher()

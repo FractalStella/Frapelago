@@ -123,7 +123,12 @@ impl Archipelago {
         self.prepare().await?;
         let Some(release) = &game.addon else { return Ok(()) };
         let keep = |name: &str, bytes: Vec<u8>| addon(release.inside.as_deref(), name, bytes);
-        self.newest_file(release, &self.home.join("custom_worlds"), &format!("addons/{}", game.id), keep).await.map(drop)
+        self.newest_file(release, &self.home.join("custom_worlds"), &format!("addons/{}", game.id), keep).await?;
+        for (i, other) in game.also.iter().enumerate() {
+            let keep = |name: &str, bytes: Vec<u8>| addon(other.inside.as_deref(), name, bytes);
+            self.newest_file(other, &self.home.join("custom_worlds"), &format!("addons/{}-{i}", game.id), keep).await?;
+        }
+        Ok(())
     }
 
     /// Keep the newest version of a file from a GitHub project in `folder`. Offline, the one we already have will do.
@@ -200,6 +205,13 @@ impl Archipelago {
         }
         if let Some(file) = release.repo.strip_prefix('=') {
             return Ok(whole(file.into()));
+        }
+        if let Some(name) = release.repo.strip_prefix(games::VINTAGE_STORY) {
+            let told: Value = serde_json::from_slice(&download(&format!("https://mods.vintagestory.at/api/mod/{name}")).await?).or_say(DOWNLOAD)?;
+            return told["mod"]["releases"].as_array().into_iter().flatten().find(|r| r["retracted"].is_null()).and_then(|r| r["mainfile"].as_str()).map(|url| whole(url.into())).or_say(DOWNLOAD);
+        }
+        if release.repo.contains(games::ITCH) {
+            return itch(&release.repo, &pattern).await;
         }
         if let Some(number) = release.repo.strip_prefix(games::GAMEBANANA) {
             let page: Value = serde_json::from_slice(&download(&format!("https://gamebanana.com/apiv11/Mod/{number}/DownloadPage")).await?).or_say(DOWNLOAD)?;
@@ -484,6 +496,7 @@ impl Archipelago {
         let script = format!("frapelago_{name}.py");
         std::fs::write(self.home.join("frapelago_open.py"), include_str!("../../hooks/open.py")).or_say(DISK)?;
         std::fs::write(self.home.join("frapelago_mend.py"), include_str!("../../hooks/mend.py")).or_say(DISK)?;
+        std::fs::write(self.home.join("frapelago_crosswords.py"), include_str!("../../hooks/crosswords.py")).or_say(DISK)?;
         std::fs::write(self.home.join(&script), games::hook(name).or_say(BROKEN)?).or_say(DISK)?;
         Ok(self.command(&script))
     }
@@ -776,7 +789,7 @@ impl Wizard {
 
 impl Asset {
     fn stamp(&self) -> String {
-        format!("{}\n{}\n{}{}", self.name, self.browser_download_url, self.created_at, self.updated_at)
+        format!("{}\n{}\n{}{}", self.name, self.browser_download_url.split('?').next().unwrap_or_default(), self.created_at, self.updated_at)
     }
 }
 
@@ -799,6 +812,14 @@ pub(crate) fn as_it_is(name: &str, bytes: Vec<u8>) -> Result<Kept> {
 /// Archipelago only loads an add-on whose file is named after the folder inside it, and some are named differently.
 fn addon(inside: Option<&str>, name: &str, bytes: Vec<u8>) -> Result<Kept> {
     const BAD: &str = "This game's add-on is damaged. Its author may have to fix it.";
+    if [".7z", ".rar"].iter().any(|e| name.to_lowercase().ends_with(e)) {
+        let mut packed = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        for (path, bytes) in crate::recipe::unpacked(name, &bytes).or_say(BAD)?? {
+            packed.start_file(path.to_string_lossy().replace('\\', "/"), zip::write::SimpleFileOptions::default()).or_say(BAD)?;
+            std::io::copy(&mut &bytes[..], &mut packed).or_say(BAD)?;
+        }
+        return addon(inside, "", packed.finish().or_say(BAD)?.into_inner());
+    }
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).or_say(BAD)?;
     if let Some((name, folder)) = inside.and_then(|i| i.split_once('=')) {
         // Its author only publishes what it's made of.
@@ -856,6 +877,47 @@ async fn download(url: &str) -> Result<Vec<u8>> {
     let http = reqwest::Client::builder().user_agent("Frapelago").connect_timeout(Duration::from_secs(20)).build().or_say(DOWNLOAD)?;
     let response = http.get(url).send().await.and_then(|r| r.error_for_status()).or_say(DOWNLOAD)?;
     Ok(response.bytes().await.or_say(DOWNLOAD)?.to_vec())
+}
+
+/// The newest file on an itch.io page that anyone may have for free. Its links only work for a while, and are given out
+/// the way the page's own Download button does it.
+async fn itch(page: &str, pattern: &regex::Regex) -> Result<Asset> {
+    let http = reqwest::Client::builder().user_agent("Frapelago").connect_timeout(Duration::from_secs(20)).build().or_say(DOWNLOAD)?;
+    let find = |what: &str, text: &str| Some(regex::Regex::new(what).ok()?.captures(text)?[1].to_string());
+    let unescape_html = |text: &str| [("&quot;", "\""), ("&#039;", "'"), ("&#43;", "+"), ("&#x3D;", "="), ("&amp;", "&")].iter().fold(text.to_string(), |t, (from, to)| t.replace(from, to));
+    let first = http.get(page).send().await.and_then(|r| r.error_for_status()).or_say(DOWNLOAD)?;
+    let page = first.url().as_str().trim_end_matches('/').to_string(); // people rename their pages
+    let cookies: Vec<_> = first.headers().get_all("set-cookie").iter().filter_map(|c| c.to_str().ok()?.split(';').next()).map(String::from).collect();
+    let mut text = first.text().await.or_say(DOWNLOAD)?;
+    let token = unescape_html(&find(r#"name="csrf_token" value="([^"]+)""#, &text).or_say(DOWNLOAD)?);
+    let ask = |url: String| {
+        let request = http.post(url).header("cookie", cookies.join("; ")).form(&[("csrf_token", &token)]);
+        async move {
+            let told: Value = serde_json::from_slice(&request.send().await.and_then(|r| r.error_for_status()).or_say(DOWNLOAD)?.bytes().await.or_say(DOWNLOAD)?).or_say(DOWNLOAD)?;
+            told["url"].as_str().map(String::from).ok_or_else(|| told.to_string()).or_say(DOWNLOAD)
+        }
+    };
+    let mut from = "view_game".to_string();
+    if !text.contains("data-upload_id") {
+        let list = ask(format!("{page}/download_url")).await?; // it asks for a tip first
+        text = String::from_utf8_lossy(&download(&list).await?).into();
+        from = format!("game_download&key={}", list.rsplit('/').next().unwrap_or_default());
+    }
+    let mut names = vec![];
+    for part in text.split("data-upload_id=\"").skip(1) {
+        let id: String = part.chars().take_while(char::is_ascii_digit).collect();
+        let Some(mut name) = find(r#"title="([^"]+)" class="name""#, part).or_else(|| find(r#"class="name" title="([^"]+)""#, part)).map(|n| unescape_html(&n)) else { continue };
+        if pattern.is_match(&name) && !name.contains(['/', '\\']) {
+            if !name.ends_with(".apworld") && name.to_lowercase().contains("apworld") {
+                name += ".apworld"; // some have a title there instead
+            }
+            let changed = find(r#"(?s)class="(?:version_name|upload_date)"[^>]*>(?:\s*<abbr title=")?([^"<]+)"#, part).unwrap_or_default();
+            let url = ask(format!("{page}/file/{id}?source={from}&as_props=1&after_download_lightbox=true")).await?;
+            return Ok(Asset { name, browser_download_url: url, created_at: changed, updated_at: id });
+        }
+        names.push(name);
+    }
+    Err(format!("nothing like {pattern} on {page}, but {names:?}")).or_say(DOWNLOAD)
 }
 
 /// Unpack one folder of a GitHub source zip, whose files all sit inside one more folder.

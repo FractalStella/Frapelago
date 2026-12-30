@@ -10,6 +10,7 @@ import concurrent.futures
 import difflib
 import glob
 import gzip
+import html
 import io
 import json
 import os
@@ -52,8 +53,38 @@ def repo(url):
     return f"{m[1]}/{m[2].removesuffix('.git')}" if m else None
 
 
+def itch(page):
+    """The files on an itch.io page that anyone may have for free, the way the page's own Download button gives them out."""
+    http = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+    http.addheaders = [("User-Agent", "frapelago-survey")]
+    first = http.open(page, timeout=60)
+    page, text = first.url.rstrip("/"), first.read().decode()
+    token = html.unescape(re.search(r'name="csrf_token" value="([^"]+)"', text)[1])
+
+    def ask(url):
+        told = json.loads(http.open(url, urllib.parse.urlencode({"csrf_token": token}).encode(), timeout=60).read())
+        if "url" not in told:
+            raise RuntimeError(told)
+        return told["url"]
+    source = "view_game"
+    if "data-upload_id" not in text:  # it asks for a tip first
+        listed = ask(f"{page}/download_url")
+        text, source = http.open(listed, timeout=60).read().decode(), "game_download&key=" + listed.rsplit("/", 1)[1]
+    files = []
+    for part in text.split('data-upload_id="')[1:]:
+        name = re.search(r'title="([^"]+)" class="name"|class="name" title="([^"]+)"', part)
+        name = html.unescape(name[1] or name[2]) if name else ""
+        print("ITCH", page, part[:part.index('"')], name, flush=True)
+        name += ".apworld" * ("apworld" in name.lower() and not name.endswith(".apworld"))
+        if name.endswith((".apworld", ".zip")):
+            files.append({"name": name, "size": 0, "browser_download_url": ask(f"{page}/file/{part[:part.index(chr(34))]}?source={source}&as_props=1&after_download_lightbox=true")})
+    return [{"tag_name": "", "prerelease": False, "published_at": "", "assets": files}]
+
+
 def releases_of(url):
     """A project's releases, in GitHub's words, wherever it is hosted."""
+    if ".itch.io/" in url:
+        return url, itch(url)
     if repo(url):
         found = []
         for page in range(1, 9):  # some authors keep many games in one place
@@ -107,6 +138,29 @@ def tidy(addon):
     return min((n for n in names if n.endswith("/__init__.py")), key=len).split("/")[0]
 
 
+def contents(name, bytes):
+    """What's in an archive, to know what to do with it."""
+    with tempfile.TemporaryDirectory() as there:
+        open(f"{there}/file", "wb").write(bytes)
+        listed = subprocess.run(["7z", "l", "-ba", "-slt", f"{there}/file"], capture_output=True, text=True, errors="replace").stdout
+    names = [n.replace("\\", "/") for n in re.findall(r"^Path = (.*)$", listed, re.M)]
+    return list(dict.fromkeys("/".join(n.split("/")[:3]) + ("/..." if n.count("/") > 2 else "") for n in sorted(names, key=lambda n: (n.count("/"), n))))
+
+
+def ask(other):
+    """Print what a project publishes. For working out a recipe by hand."""
+    for release in releases_of(f"https://github.com/{other}")[1][:3]:
+        for asset in release["assets"]:
+            packed = asset["name"].lower().endswith((".zip", ".7z", ".rar", ".exe")) and asset["size"] < 150e6 and release["tag_name"]
+            bytes = get(asset["browser_download_url"]) if packed else b""
+            names = contents(asset["name"], bytes) if packed else []
+            if other == "newman55/unity-mod-manager":
+                with zipfile.ZipFile(io.BytesIO(bytes)) as archive:
+                    known = next(archive.read(n).decode(errors="replace") for n in archive.namelist() if n.endswith("UnityModManagerConfig.xml"))
+                print("KNOWN", re.findall(r"(?s)<GameInfo Name=.Derail.*?</GameInfo>", known), flush=True)
+            print("ASKED", other, release["tag_name"], asset["name"], asset["size"], len(names), json.dumps(names[:90]), flush=True)
+
+
 def fetch(work, part):
     import mods  # only this step needs it
     part, parts = map(int, part.split("/"))
@@ -114,6 +168,11 @@ def fetch(work, part):
     links = json.load(open(f"{HERE}/links.json"))
     games = [{**g, **links[g["game"]], "game": g["game"]} for g in json.load(open(f"{HERE}/games.json")) if g["game"] in links or not links][part::parts]
     releases = {}
+    for other in json.load(open(f"{HERE}/ask.json"))[part::parts]:
+        try:
+            ask(other)
+        except Exception as error:
+            print("ASKED", other, repr(error), flush=True)
     for number, game in enumerate(games):
         folder = f"{work}/{number:03}"
         os.makedirs(folder)
@@ -133,12 +192,27 @@ def fetch(work, part):
                     if name.endswith(".apworld"):
                         add(link, os.path.basename(name), release["tag_name"], archive.read(name), inside=asset["name"])
 
-        if game.get("source"):
+        if game.get("source", "").startswith("vintagestory:"):
+            try:
+                releases_there = json.loads(get("https://mods.vintagestory.at/api/mod/" + game["source"].partition(":")[2]))["mod"]["releases"]
+                file = next(r["mainfile"] for r in releases_there if not r.get("retracted"))
+                with zipfile.ZipFile(io.BytesIO(get(file))) as archive:
+                    print("VINTAGE STORY", file, archive.namelist(), archive.read("modinfo.json").decode()[:600], flush=True)
+                    add(game["source"], game["inside"], "", archive.read(game["inside"]), inside=file.rpartition("/")[2])
+            except Exception as error:
+                told["fetch_errors"].append(f"{game['source']}: {error!r}")
+        elif game.get("source"):
             link = f"https://github.com/{game['source']}/archive/{'refs/heads/' + game['branch'] if game.get('branch') else 'HEAD'}.zip"
+            link = game["source"][1:] if game["source"].startswith("=") else link
             try:
                 name, path = game["inside"].split("=")
-                packed = io.BytesIO()
-                with zipfile.ZipFile(io.BytesIO(get(link))) as archive, zipfile.ZipFile(packed, "w") as made:
+                packed, bytes = io.BytesIO(), get(link)
+                if link.endswith(".7z"):
+                    with tempfile.TemporaryDirectory() as there:
+                        open(f"{there}/all.7z", "wb").write(bytes)
+                        subprocess.run(["7z", "x", f"-o{there}/all", f"{there}/all.7z"], check=True, stdout=subprocess.DEVNULL)
+                        bytes = open(shutil.make_archive(f"{there}/made", "zip", f"{there}/all"), "rb").read()
+                with zipfile.ZipFile(io.BytesIO(bytes)) as archive, zipfile.ZipFile(packed, "w") as made:
                     for file in archive.namelist():
                         inner = file.partition("/")[2]
                         if inner.lower().startswith(path.lower()) and len(inner) > len(path):
@@ -152,7 +226,7 @@ def fetch(work, part):
                 add(direct, os.path.basename(direct), "", get(direct.replace("/blob/", "/raw/")))
             except Exception as error:
                 told["fetch_errors"].append(f"{direct}: {error}")
-        for link in dict.fromkeys(u for u in (game.get("download"), game.get("guide")) if u and (repo(u) or "/releases" in u or "gitlab" in u)):
+        for link in dict.fromkeys(u for u in (game.get("download"), game.get("guide")) if u and (repo(u) or "/releases" in u or "gitlab" in u or ".itch.io/" in u)):
             if game.get("core") or (repo(link) or "").lower() == "archipelagomw/archipelago" or repo(link) in told["repos"]:
                 continue
             try:
@@ -231,6 +305,8 @@ def fetch(work, part):
                             told["fetch_errors"].append(f"{asset['name']}: {error!r}")
         except Exception as error:
             told["fetch_errors"].append(f"guide: {error}")
+        for link in game.get("also", []):  # add-ons it builds on
+            open(f"{folder}/{os.path.basename(link)}", "wb").write(get(link))
         json.dump(told, open(f"{folder}/told.json", "w"))
         print(game["game"], list(told["addons"]), told["fetch_errors"], flush=True)
 
@@ -252,12 +328,14 @@ def inspect(ap, python, addon=None, game=None):
         os.makedirs(f"{home}/custom_worlds", exist_ok=True)
         os.makedirs(f"{home}/logs", exist_ok=True)
         os.makedirs(f"{home}/output", exist_ok=True)
-        for hook in ("mend", "create", "open", "client"):  # as the launcher does
+        for hook in ("mend", "crosswords", "create", "open", "client"):  # as the launcher does
             shutil.copy(f"{HERE}/../hooks/{hook}.py", f"{home}/frapelago_{hook}.py")
         if addon:
             # Archipelago only loads an add-on whose file is named after the folder inside it.
             addon["folder"] = tidy(f"{addon['path']}/addon")
             shutil.copy(f"{addon['path']}/addon", f"{home}/custom_worlds/{addon['folder']}.apworld")
+            for other in glob.glob(f"{os.path.dirname(addon['path'])}/*.apworld"):
+                shutil.copy(other, f"{home}/custom_worlds")
         code, said = run([python, f"{HERE}/look.py", f"{home}/look.json"] + ([game] if game else []), home, 240)
         if not os.path.exists(f"{home}/look.json"):
             return {"broken": said[-900:]}

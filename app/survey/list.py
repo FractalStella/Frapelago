@@ -126,6 +126,7 @@ OWN_CLIENTS = {"Ocarina of Time": ("OoT Client", "connector_oot.lua"), "The Lege
 BIOS = {"setting": "frapelago.ps1_bios", "title": "your PlayStation's BIOS"}
 IN_BIZHAWK = {"Spyro the Dragon": ("USA, as a .cue", [BIOS]), "Spirit Tracks": ("Europe or USA", []), "The Legend of Zelda - Phantom Hourglass": ("Europe or USA", []),
               "Paper Mario": ("USA", []), "Pokemon Snap": ("USA", []), "Crystalis": ("USA", []), "The Guardian Legend": ("USA", []), "New Super Mario Bros. DS": ("USA", []), "Sonic Advance 2": ("USA", []),
+              "Pokemon Ranger (Quest)": ("any language", []), "Voltorb Flip": ("Pokémon HeartGold or SoulSilver", []),
               "Alundra": ("USA version 1.1, as a .bin", [BIOS]), "Etrian Odyssey": ("USA", [])}
 MADE = {"Alundra": "alundra.patcher._patch", "Etrian Odyssey": "changer etrian"}  # with a program of the add-on's own
 # These play the player's own game as it is, with an Archipelago program and script of their own.
@@ -133,7 +134,8 @@ PLAIN = {
     "Kingdom Hearts Chain of Memories": ("USA", [], {"client": "KHCOM Client", "script": "connector_khcom.lua", "from": "gaithernOrg/ArchipelagoKHCOM"}, {}),
     "Tomba!": ("USA, as a .cue", [BIOS], {"client": "Tomba! Client", "script": "connector_bizhawk_generic.lua"}, {"PSX": "Octoshock"}),
 }
-PAGES = {"Secret of Evermore": "http://evermizer.com/apclient/#server={address}", "Secret of Mana": "http://evermizer.com/somclient/#server={address}"}
+PAGES = {"Secret of Evermore": "http://evermizer.com/apclient/#server={address}", "Secret of Mana": "http://evermizer.com/somclient/#server={address}",
+         "Final Fantasy Mystic Quest": "patch https://ap.ffmqrando.net/Archipelago .sfc"}
 N64 = {  # each changes the player's game with a program of its own
     "Glover": ("Glover Client", "connector_glover_bizhawk.lua", None, "glover_options.rom_path"), "Banjo-Tooie": ("Banjo-Tooie Client", "connector_banjo_tooie_bizhawk.lua", None, "banjo_tooie_options.rom_path"),
     "Star Fox 64": ("Star Fox 64 Client", "connector_sf64_bizhawk.lua", None, "sf64_options.rom_path"), "Shadowgate 64": ("Shadowgate 64 Client", "", None, "frapelago.shadowgate_64"),
@@ -244,6 +246,8 @@ def describe(game, addon, report, world):
             told["addon"] = {"repo": addon["repo"], "file": ".*", "inside": addon["inside"]}
         elif addon.get("inside"):
             told["addon"] = {"repo": addon["repo"], "file": "(?i)" + re.sub(r"(?:\d+[._-])+\d+", r"[\\w.-]+", re.escape(addon["inside"]).replace("\\-", "-").replace("\\.", ".").replace(".", "\x00")).replace("\x00", "\\."), "inside": addon["file"]}
+    if also := LINKS.get(game["game"], {}).get("also"):
+        told["also"] = [{"repo": link, "file": ".*"} for link in also]
     wanted = [{"setting": f"{world['settings_key']}.{f['name']}", "title": f["about"] or game["game"], "md5s": f["md5s"]} for f in files]
     for file in wanted:
         file["title"] = re.sub(r"(?i)\s*\b(rom|iso)?\s*file\b\.?", "", file["title"]).strip() or game["game"]
@@ -277,7 +281,9 @@ def describe(game, addon, report, world):
         told["play"] = {"console": {"files": [{"setting": f"frapelago.{told['id']}", "title": f"{game['game'].split(' (')[0]} ({version})"}, *more], "own": {**own, "plain": True}, **({"cores": cores} if cores else {})}}
         return told
     if name in PAGES:
-        told["play"] = {"console": {"files": told["create"], "snes": True, "page": PAGES[name]}}
+        told["play"] = {"console": {"files": told.get("create") or [{"setting": f"frapelago.{told['id']}", "title": f"{name} (USA)"}], "snes": True, "page": PAGES[name]}}
+        if PAGES[name].startswith("patch "):
+            told["about"] = "The first time, a page opens. Show it your own copy of the game and the file called Frapelago in your downloads, and press Generate. The game opens when the page is done."
         return told
     if name in IN_BIZHAWK and (addon or name != "Crystalis"):
         version, more = IN_BIZHAWK[name]
