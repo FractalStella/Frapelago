@@ -682,7 +682,7 @@ mod("Bendy and the Ink Machine", get("https://builds.bepinex.dev/projects/bepine
 mod("Blue Fire", get("Nebulea-dev/Blue-Fire-Archipelago", ALL_ZIPS, "{game}"), steam=1220150)
 mod("Supraland", get("DrNjitram/SuprAP", ALL_ZIPS, "{game}"), steam=813630)
 mod("Bloodstained: Ritual of the Night", get("vgfreak95/BloodstainedAPClient", r"(?i)Bloodstained[\w.-]*\.zip", "{game}", only=r"(?:[^/]*/)?Game/"), steam=692850, once="Start a new story save. Once you're in, press F5 to connect.")
-reloaded("Sonic Heroes", "Tsonic_win.exe", "Sonic_Heroes_AP_Client", get("EthicalLogic-Archipelago-Org/Sonic-Heroes-AP-Client", r"(?i)Sonic.Heroes[\w.-]*\.(?:7z|zip)", "{own}/Mods/Sonic_Heroes_AP_Client"), get("crosire/d3d8to9", r"d3d8\.dll", "{game}"), program="Tsonic_win.exe")
+reloaded("Sonic Heroes", "Tsonic_win.exe", "Sonic_Heroes_AP_Client", get("https://gamebanana.com/mods/582396", r"(?i).*\.(?:7z|zip)", "{own}/Mods/Sonic_Heroes_AP_Client"), get("crosire/d3d8to9", r"d3d8\.dll", "{game}"), program="Tsonic_win.exe")
 
 # Sonic games share a loader. It reads which mods are on from a list.
 HEDGE = "=https://raw.githubusercontent.com/thesupersonic16/HedgeModManager/rewrite/HedgeModManager/Resources/ModLoader/"
@@ -792,7 +792,7 @@ livesplit("Momodora 4 - Reverie Under the Moonlight", 428550, "MomodoraRandomize
 alone("Sonic Dreams Collection", get("=https://drive.usercontent.google.com/download?id=1mAxWu9gZlft0GG-cVcvFAzuBXHVSwXdo&export=download&confirm=t", ".*", "{own}", only="Sonic Dreams Collection[^/]*/"), {**BEPINEX5["x86"], "to": "{own}"}, get("KitLemonfoot/ArchipelagoSDC", r"SDC_Patches_[\w.-]*\.zip", "{own}"), program="SonicDreamsCollection.exe")
 alone("Archipelaballs", get("=https://github.com/StellatedCUBE/Archipelaballs/archive/HEAD.zip", ".*", "{own}", only="[^/]*/www/"), program="", open=[["web", "{own}/index.html"]])
 alone("Simon Tatham's Portable Puzzle Collection", get("ishanpm/ap-sgtpuzzles-web", ALL_ZIPS, "{own}", only=r"(?:dist/)?"), program="", open=[["web", "{own}/index.html"]])
-alone("Friday Night Funkin'", get("Z11Coding/Mixtape-Engine-Rework", r"(?i).*win.*\.(?:zip|7z)", "{own}"), program="MixtapeEngine.exe", once="In the main menu, choose Archipelago, then the new menu.", **ONLY_WINDOWS)
+alone("Friday Night Funkin'", get("Z11Coding/Mixtape-Engine-Rework", r"(?i).*win.*\.(?:zip|7z)", "{own}"), program="Mixtape*.exe", once="In the main menu, choose Archipelago, then the new menu.", **ONLY_WINDOWS)
 add("OpenRCT2", steam=285330, get=[get("OpenRCT2/OpenRCT2", r"(?i)OpenRCT2-[\w.-]*windows-portable-x64\.zip", "{own}"), get("Crazycolbster/rollercoaster-tycoon-randomizer", r"rctrando\.js", "{own}/user/plugin")], open=[["{own}/openrct2.exe", "--user-data-path={own}/user", "--rct2-data-path={game}"]],
     write=[{"to": "{own}/user/config.ini", "text": '[general]\ngame_path = "{game}"\n'}], once="Pick a scenario from your settings. In the window that opens in the game, press Archipelago.", **ONLY_WINDOWS)
 add("Candy Box 2", open=[["https://candybox2-ap.vicr123.com/latest?hostport={address}&name={name}"]], client=None)
@@ -837,7 +837,7 @@ disc("The Legend of Zelda: The Wind Waker", "USA, as an .iso", get("tanjo3/wwran
      write=[MADE, {"to": "{own}/settings.txt", "text": "clean_iso_path: '{file}'\noutput_folder: '{own}/made'\nplando_file: '{patch}'\n"}],
      first=[["unless", "{own}/made/*.iso", "{own}/The Wind Waker Archipelago Randomizer{exe}"]], open=[["emulator", "{own}/made/*.iso"]], once=PRESS)
 disc("The Legend of Zelda: Skyward Sword", "USA, version 1.00, as an .iso", get("Battlecats59/SS_APWorld", r"SS_APPatcher[\w.-]*\.zip", "{own}", only="(?:.*/)?"),
-     write=[MADE], first=[["unless", "{own}/made/*.iso", "{own}/sspatcher{exe}", "--apssr", "{patch}", "--output-folder", "{own}/made"]], open=[["emulator", "{own}/made/*.iso"]], once="A window opens and asks for your copy of the game. Show it, press Randomize, wait until it says that it's done, and close it. Then the game opens.")
+     write=[MADE], first=[["unless", "{own}/made/*.iso", "{own}/sspatcher.exe", "--apssr", "{patch}", "--output-folder", "{own}/made"]], open=[["emulator", "{own}/made/*.iso"]], once="A window opens and asks for your copy of the game. Show it, press Randomize, wait until it says that it's done, and close it. Then the game opens.")
 
 # Nintendo 3DS
 console("azahar", None, "Metroid: Samus Returns", "USA or Europe, decrypted", setting="msr_options.rom_file", open=[])
@@ -1224,34 +1224,37 @@ add("Echidna Wars DX", files=[{"setting": "frapelago.", "title": "Echidna Wars D
     first=[["{python}", "{own}/patch.py", "{ap}", "{file}", "{own}/game"]], open=[], then=[["{own}/game/*/*.exe"]], once="A window opens with everything filled in. Press Patch, wait until it's done, and close it. Then the game opens.")
 mod("Celeste", get("", "{game}", "{own}=Celeste"), get("EverestAPI/Everest", r"main\.zip", "{own}/Celeste", only="main/"), get("doshyw/CelesteArchipelago", r"CelesteArchipelago\.zip", "{own}/Celeste/Mods", packed=True), steam=504230,
     **{k: v for k, v in RECIPES["Celeste (Open World)"].items() if k in ("first", "open", "open_on_linux", "windows_only")}, once="In the game, open Mod Options to say where to connect.")
-alone("Santa Needs YOU!", get("Ishigh1/Santa_AP", r"santa\.zip", "{own}"), program="Santa needs YOU.exe", dotnet="7.0")
+alone("Santa Needs YOU!", get("Ishigh1/Santa_AP", r"santa\.zip", "{own}", only="Game/"), program="Santa needs YOU.exe", dotnet="7.0")
 # Its launcher reads from a file which game to join.
 mod("Ori and the Will of the Wisps", get("https://ori-rando-update.schwarzer.dev", r"(?i)[\w. -]*\.exe", "{own}=Setup.exe"), steam=1057090, first=[["unless", "{own}/app/randomizer/Injector.exe", "{own}/Setup.exe", "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR={own}/app"]],
     write=[{"to": "{own}/app/randomizer/.newgameseedsource", "text": "archipelago:ws://{address}|{name}|"}], open=[["{own}/app/Ori and the Will of the Wisps Randomizer.exe"]],
     once="A window opens. Press Launch in it, and start a new save file. If your antivirus takes away a file called Injector, allow it.", **ONLY_WINDOWS)
-mod("Re-Volt (RVGL)", get("", "{game}", "{own}=revolt"), get("=https://rvgl.org/downloads/rvgl_23.1030a1_setup_win64.exe", ".*", "{own}=Engine.exe"), get("HansyRod/rvgl-randomizer", r"(?i)[\w. -]*\.exe", "{own}=Setup.exe"), steam=287310,
+mod("Re-Volt (RVGL)", get("", "{game}", "{own}=revolt"), get("=https://rvgl.org/downloads/rvgl_23.1030a1_setup_win64.exe", ".*", "{own}=Engine.exe"), get("HansyRod/rvgl-randomizer", r"rvgl-randomizer_[\w.-]*x64\.zip", "{own}=Setup.exe", only=r".*\.exe$"), steam=287310,
     first=[["unless", "{own}/revolt/rvgl.exe", "{own}/Engine.exe", "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR={own}/revolt"], ["unless", "{own}/app/rvgl-randomizer.exe", "{own}/Setup.exe", "/S", "/D={own}/app"]],
     patch=get("", "", "{own}"), open=[["{own}/app/rvgl-randomizer.exe"]], once="Choose Archipelago, press Browse, and show it rvgl.exe in the folder that says revolt, then the file that ends in .aprvgl.", **ONLY_WINDOWS)
 DREHMAL = "https://github.com/Drehmal-Team/map/releases/download/v2.2.2f/"
 add("Drehmal APOTHEOSIS (Minecraft Map)", client=None, type_in=True, get=[get("threecrowsinatrenchcrowt/DrehmalAPWorld", r"drehmal_archipelago-[\w.+-]*\.jar", "{own}/mods"), get("threecrowsinatrenchcrowt/DrehmalAPWorld", r"hi_drehmal_rando\.zip", "{own}/datapacks", packed=True)],
     write=[{"to": "{own}/world.json", "text": __import__("json").dumps({"name": "Drehmal", "parts": [f"{DREHMAL}shard_{n}.zip" for n in (1, 2, 3)], "resources": DREHMAL + "resources.zip", "replace": "hi_drehmal"})}],
-    open=[["minecraft", "fabric", "koalalib"]], once=MINE + " The first time, the map has to download, which is 4 GB. In Minecraft, turn on Drehmal under Options, Resource Packs, open the world called Drehmal, and type /connect, followed by the address in quotation marks and your name.")
+    open=[["minecraft", "fabric", "koala_lib"]], once=MINE + " The first time, the map has to download, which is 4 GB. In Minecraft, turn on Drehmal under Options, Resource Packs, open the world called Drehmal, and type /connect, followed by the address in quotation marks and your name.")
 alone("OpenTTD", get("solida1987/openttd-archipelago", r"game_package\.zip", "{own}", only="(?:[^/]*/)?"), program="openttd.exe", **ONLY_WINDOWS)
 RECIPES["OpenTTD"].update(type_in=False, write=[{"to": "{own}/join.py", "text": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs/openttd.py")).read()}], open=[["{python}", "{own}/join.py", "{ap}", "{own}/openttd.exe", "{name}", "{address}"]])
 console("bizhawk", "ps1", "A Bug's Life", "USA, as a .cue", client=None, type_in=True, windows_only=True, get=[get("WalWalrus/ABLAP", r"(?i)A[\w.' -]*Client[\w.-]*\.zip", "{own}/client", only="(?:[^/]*/)?"), get("WalWalrus/ABLAP", r"(?i)abl[\w.-]*\.lua", "{own}=abl.lua")],
-        open=[["{own}/client/ABugsLife_Client.exe"], ["emulator", "--lua={own}/abl.lua", "{file}"]], once="A window asks where to connect. Fill it in before you start playing.")
+        open=[["{own}/client/ABLArchipelago.exe"], ["emulator", "--lua={own}/abl.lua", "{file}"]], once="A window asks where to connect. Fill it in before you start playing.")
 
 # Unity Mod Manager's own window only puts these files in place, so we do.
 UMM = "DerailValley_Data/Managed/UnityModManager"
 mod("Derail Valley", get("newman55/unity-mod-manager", r"UnityModManager[\w.-]*\.zip", "{game}=winhttp.dll", only=r".*winhttp_x64\.dll$"), get("newman55/unity-mod-manager", r"UnityModManager[\w.-]*\.zip", "{game}/" + UMM, only=r"(?:UnityModManagerInstaller/)?(?:0Harmony|dnlib|UnityModManager)\.(?:dll|xml)$"),
     get("Bacucysone/DvMod-Randomizer", r"(?i)Randomizer[\w.-]*\.zip", "{game}/Mods/Randomizer", only="(?:Randomizer/)?"), steam=588030, write=[
         {"to": "{game}/doorstop_config.ini", "text": "[General]\nenabled = true\ntarget_assembly = " + UMM.replace("/", "\\") + "\\UnityModManager.dll\n"},
+        {"to": "{game}/" + UMM + "/Config.xml", "text": '<?xml version="1.0" encoding="utf-8"?>\n<GameInfo Name="Derail Valley">\n  <Folder>Derail Valley</Folder>\n  <ModsDirectory>Mods</ModsDirectory>\n  <ModInfo>Info.json</ModInfo>\n  <GameExe>DerailValley.exe</GameExe>\n'
+            '  <EntryPoint>[UnityEngine.CoreModule.dll]UnityEngine.Display.cctor:After</EntryPoint>\n  <StartingPoint>[Assembly-CSharp.dll]DV.Globals.AssignSelfToHelpers:After</StartingPoint>\n  <UIStartingPoint>[Assembly-CSharp.dll]DV.UI.MainMenu.Start:After</UIStartingPoint>\n'
+            '  <SessionStartPoint>[Assembly-CSharp.dll]DV.UI.Inventory.InventoryProvider.Awake:After</SessionStartPoint>\n  <MinimalManagerVersion>0.27.0</MinimalManagerVersion>\n</GameInfo>\n'},
         {"to": "{game}/Mods/Randomizer/Settings.xml", "text": '<?xml version="1.0" encoding="utf-8"?>\n<Settings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">\n  <serverName>{host}</serverName>\n  <Port>{port}</Port>\n  <User>{name}</User>\n  <Password></Password>\n  <CreateAPSave>true</CreateAPSave>\n</Settings>\n'}])
 JAVA = get("adoptium/temurin21-binaries", r"OpenJDK21U-jre_x64_windows_hotspot_[\w.-]*\.zip", "{own}/java", linux=r"OpenJDK21U-jre_x64_linux_hotspot_[\w.-]*\.tar\.gz", only="[^/]*/")
 add("Old School Runescape", client=None, type_in=True, get=[get("runelite/launcher", r"RuneLite\.jar", "{own}"), JAVA], open=[["{own}/java/bin/java{exe}", "-jar", "{own}/RuneLite.jar"]],
     once="Make a new free character for this. In RuneLite, press the wrench, then the plug, and install the plugins called Archipelago and Region Locker. Then open the Archipelago plugin's settings and fill this in. With a Jagex account, open RuneLite from the Jagex Launcher instead.")
 add("Archipela-Go!", client=None, type_in=True, open=[["https://impiaaa.itch.io/ap-go-web-client"]], once="You play this one outside, on your phone. Open impiaaa.itch.io/ap-go-web-client there, or install the app from github.com/aki665/react-native-archipelago/releases on an Android phone.")
-add("Minecraft Modded", client=None, type_in=True, get=[get("Stuff691734/Archipelago", r"(?i)[\w.+-]*neoforge[\w.+-]*1\.21\.11[\w.+-]*\.jar", "{own}/mods")], open=[["minecraft", "neoforge_mods"]],
+add("Minecraft Modded", client=None, type_in=True, get=[get("Stuff691734/Archipelago", r"archipelago-1\.21\.11-[\w.+-]*neoforge[\w.+-]*\.jar", "{own}/mods")], open=[["minecraft", "neoforge_mods"]],
     once=MINE + " Make a new world and type /archipelago connect, followed by your name and the address. It plays with Minecraft's own advancements, or with those of your own mods if you paste what /archipelago generate writes into the setting called Checks.")
 RAFT = "=https://raftmodding.com/mods/{}?ignoreVirusScan=true"
 mod("Raft", get("=https://raftmodding.com/launcher/2.8.15/download", ".*", "{own}=RMLLauncher.exe"), *[get(RAFT.format(n), ".*", "{game}/mods=" + n.rpartition("/")[2], packed=True) for n in ("modutils/1.2.5/ModUtils.rmod", "raftipelago/2.3.2/Raftipelago.rmod")], steam=648800, open=[["{own}/RMLLauncher.exe"]], **ONLY_WINDOWS,
@@ -1259,6 +1262,18 @@ mod("Raft", get("=https://raftmodding.com/launcher/2.8.15/download", ".*", "{own
 RETURNS = "{game}/ReturnOfModding/plugins/"
 mod("Risk of Rain", get(THUNDER + "ReturnOfModding/ReturnOfModding/", r"mod\.zip", "{game}", only=r"(?:.*/)?version\.dll$"), *[get(THUNDER + f"{who}/{what}/", r"mod\.zip", f"{RETURNS}{who}-{what}", only="(?:plugins/)?") for who, what in (("ReturnsAPI", "ReturnsAPI"), ("LuaENVY", "ENVY"), ("studkid", "Archipelago"))],
     steam=1337520, **ONLY_WINDOWS, once="This is for Risk of Rain Returns. In the game, press Insert, and fill this in under Connection.")
+# Its author only gives out the source, because the pictures and sounds are on the player's own disc.
+add("Zelda's Adventure GDX", client=None, files=[{"setting": "frapelago.", "title": "Zelda's Adventure for the CD-i, as a .chd"}],
+    get=[get("nebbii/za-gdx", r"za-gdx-[\d.]+\.zip", "{own}/source", only="[^/]*/"), get("adoptium/temurin17-binaries", r"OpenJDK17U-jdk_x64_windows_hotspot_[\w.-]*\.zip", "{own}/java", linux=r"OpenJDK17U-jdk_x64_linux_hotspot_[\w.-]*\.tar\.gz", only="[^/]*/")],
+    write=[{"to": "{own}/play.py", "text": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs/zagdx.py")).read()}], open=[["{python}", "{own}/play.py", "{own}", "{file}", "{name}", "{address}"]],
+    once="The first time, it takes a few minutes before the game opens.")
+LEFT = "{game}/left4dead2/addons/sourcemod/"
+L4D2 = ("yufiievershade/Left-4-Dead-2-Archipelago", r"(?i)Left4dead2[\w.-]*\.zip")
+mod("Left 4 Dead 2", get("alliedmodders/metamod-source", r"mmsource-[\w.-]*-windows\.zip", "{game}/left4dead2"), get("alliedmodders/sourcemod", r"sourcemod-[\w.-]*-windows\.zip", "{game}/left4dead2"),
+    get("=https://github.com/SilvDev/Left4DHooks/archive/refs/heads/main.zip", ".*", LEFT, only=r"[^/]*/sourcemod/"), get("=https://raw.githubusercontent.com/SocksTheWolf/L4D2Bridge/HEAD/L4D2Mods/UnknownLicense/l4d_zspawn.sp", ".*", LEFT + "scripting"),
+    get(*L4D2, LEFT + "plugins", only="Smx Files/"), get(*L4D2, LEFT + "data", only="Data Folder Files/"), get(*L4D2, "{game}/left4dead2/addons", only=r".*\.vpk$"), get(*L4D2, "{game}/left4dead2/cfg/sourcemod", only=r".*\.cfg$"), get(*L4D2, "{own}", only=r".*\.exe$"),
+    steam=550, keep=[LEFT + "plugins/l4d_zspawn.smx"], first=[["unless", LEFT + "plugins/l4d_zspawn.smx", LEFT + "scripting/spcomp.exe", LEFT + "scripting/l4d_zspawn.sp", "-o=" + LEFT + "plugins/l4d_zspawn.smx"]],
+    open=[["{own}/ap_companion_clean.exe"], ["{game}/left4dead2.exe", "-steam", "-insecure"]], once="Start a game of the mutation called Archipelago. The mod only works there.", **ONLY_WINDOWS)
 alone("Ark: Survival Evolved", get("aSoberAvocado/ARK-Ipelago-Evolved-Launcher", r"(?i)ARKipelago[\w.+ -]*\.(?:exe|zip)", "{own}"), program="ARKipelago*.exe", steam=346110, **ONLY_WINDOWS,
     once="This one runs a world of its own on your computer, which takes 20 GB. In Steam, give the game the beta called preaquatica and the launch option -NoBattlEye. The window that opens then does the rest: go through its Get Started page, and leave out the part about the Archipelago room. In the game, type /connect in the chat, followed by the address and your name.")
 steam("VRChat", steam=438100, **ONLY_WINDOWS, get=[get("Nichologeam/VRChat-AP", r"Udon-MIDI-Web-Helper\.exe", "{own}"), get("=https://www.tobias-erichsen.de/wp-content/uploads/2020/01/loopMIDISetup_1_0_16_27.zip", ".*", "{own}", only="(?:.*/)?")],

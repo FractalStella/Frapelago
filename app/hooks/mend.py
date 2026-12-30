@@ -16,6 +16,7 @@ BETTER = {
     "A Bug's Life": {"enable_enemy_25": 1, "enable_enemy_50": 1, "enable_enemy_75": 1, "enable_enemy_100": 1, "enable_grain_all": 1, "enable_flik_all": 1, "enable_flik_individual": 1},
     "Peaks of Yore": {"enable_fundamentals": 1, "enable_intermediate": 1},
     "One Step From Eden": {"total_heroes": 6},
+    "Zelda's Adventure GDX": {"enemysanity": 1},
 }
 
 
@@ -88,11 +89,12 @@ def settle():
     """Once the add-ons are loaded: give every setting a default that it allows itself."""
     settings._world_settings_name_cache_updated = False  # an add-on that looks at its settings while it loads would leave out the ones after it
     from worlds.AutoWorld import AutoWorldRegister
+    for world in AutoWorldRegister.world_types.values():  # before anything looks at any settings, because one that can't be read hides them all
+        if isinstance(kind := world.__dict__.get("__annotations__", {}).get("settings"), str) and "type[" in kind:
+            world.__annotations__["settings"] = kind.rpartition("type[")[2].rstrip("]")
     for game, world in AutoWorldRegister.world_types.items():
         if getattr(world, "option_definitions", None) and world.options_dataclass is Options.PerGameCommonOptions:  # how settings were listed before
             world.options_dataclass = dataclasses.make_dataclass("TheirOptions", world.option_definitions.items(), bases=(Options.PerGameCommonOptions,))
-        if isinstance(kind := world.__dict__.get("__annotations__", {}).get("settings"), str) and "type[" in kind:
-            world.__annotations__["settings"] = kind.rpartition("type[")[2].rstrip("]")
         if game == "Crossword":
             with_a_puzzle(world, world.generate_early)
         if game == "Modded Minecraft":

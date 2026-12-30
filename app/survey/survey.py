@@ -69,7 +69,18 @@ def itch(page):
     source = "view_game"
     if "data-upload_id" not in text:  # it asks for a tip first
         listed = ask(f"{page}/download_url")
-        text, source = http.open(listed, timeout=60).read().decode(), "game_download&key=" + listed.rsplit("/", 1)[1]
+        text = http.open(listed, timeout=60).read().decode()
+        key = listed.split("/download/", 1)[1]
+        found = re.search(r'name="csrf_token" value="([^"]+)"', text)
+        print("ITCH KEY", re.sub(r"[A-Za-z]", "a", re.sub(r"[0-9]", "0", key)), found and html.unescape(found[1]) == token, re.findall(r"I\.\w+\([^)]{0,300}", text), flush=True)
+        for source, token in ((s, t) for t in dict.fromkeys((html.unescape(found[1]) if found else token, token)) for s in (
+                "game_download&key=" + key, "game_download&key=" + urllib.parse.quote(urllib.parse.unquote(key), safe=""), "game_download", "view_game&key=" + key, "view_game")):
+            try:
+                ask(f"{page}/file/{re.search('data-upload_id=.([0-9]+)', text)[1]}?source={source}&as_props=1&after_download_lightbox=true")
+                print("ITCH WORKS", re.sub(r"=.*", "", source), flush=True)
+                break
+            except RuntimeError as e:
+                print("ITCH SAYS", source.split("=")[0], e, flush=True)
     files = []
     for part in text.split('data-upload_id="')[1:]:
         name = re.search(r'title="([^"]+)" class="name"|class="name" title="([^"]+)"', part)
@@ -135,7 +146,15 @@ def tidy(addon):
                         new.writestr(name.replace("\\", "/"), archive.read(name))
             os.replace(addon + ".new", addon)
             return tidy(addon)
-    return min((n for n in names if n.endswith("/__init__.py")), key=len).split("/")[0]
+        inner = [n for n in names if n.endswith(".apworld")]
+        if inner and not any(n.endswith("/__init__.py") for n in names):  # packed once more
+            inside = archive.read(inner[0])
+            open(addon, "wb").write(inside)
+            return tidy(addon)
+    try:
+        return min((n for n in names if n.endswith("/__init__.py")), key=len).split("/")[0]
+    except ValueError:
+        raise RuntimeError(f"no add-on in it, but {names[:20]}")
 
 
 def contents(name, bytes):
@@ -148,8 +167,11 @@ def contents(name, bytes):
 
 
 def ask(other):
-    """Print what a project publishes. For working out a recipe by hand."""
-    for release in releases_of(f"https://github.com/{other}")[1][:3]:
+    """Print what a project publishes, and with a # the texts in it by such a name. For working out a recipe by hand."""
+    other, _, show = other.partition("#")
+    found = releases_of(f"https://github.com/{other}")[1]
+    print("ALSO", other, json.dumps([[r["tag_name"], [a["name"] for a in r["assets"]][:12]] for r in found[3:40]]), flush=True)
+    for release in found[:3]:
         for asset in release["assets"]:
             packed = asset["name"].lower().endswith((".zip", ".7z", ".rar", ".exe")) and asset["size"] < 150e6 and release["tag_name"]
             bytes = get(asset["browser_download_url"]) if packed else b""
@@ -158,7 +180,11 @@ def ask(other):
                 with zipfile.ZipFile(io.BytesIO(bytes)) as archive:
                     known = next(archive.read(n).decode(errors="replace") for n in archive.namelist() if n.endswith("UnityModManagerConfig.xml"))
                 print("KNOWN", re.findall(r"(?s)<GameInfo Name=.Derail.*?</GameInfo>", known), flush=True)
-            print("ASKED", other, release["tag_name"], asset["name"], asset["size"], len(names), json.dumps(names[:90]), flush=True)
+            for text in names if show and asset["name"].endswith(".zip") else []:
+                if re.fullmatch(show, text):
+                    with zipfile.ZipFile(io.BytesIO(bytes)) as archive:
+                        print("SAYS", other, release["tag_name"], text, json.dumps(archive.read(text).decode(errors="replace")[:12000]), flush=True)
+            print("ASKED", other, release["tag_name"], asset["name"], asset["size"], len(names), json.dumps(names[:250]), flush=True)
 
 
 def fetch(work, part):

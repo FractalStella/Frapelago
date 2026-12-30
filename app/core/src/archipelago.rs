@@ -867,6 +867,14 @@ fn addon(inside: Option<&str>, name: &str, bytes: Vec<u8>) -> Result<Kept> {
         }
         return addon(None, name, fixed.finish().or_say(BAD)?.into_inner());
     }
+    if !archive.file_names().any(|n| n.ends_with("/__init__.py")) {
+        let packed = archive.file_names().find(|n| n.ends_with(".apworld")).map(String::from);
+        if let Some(path) = packed {
+            let mut found = vec![]; // packed once more
+            std::io::copy(&mut archive.by_name(&path).or_say(BAD)?, &mut found).or_say(BAD)?;
+            return addon(None, name, found);
+        }
+    }
     let start = archive.file_names().filter(|n| n.ends_with("/__init__.py")).min_by_key(|n| n.len()).or_say(BAD)?;
     let name = format!("{}.apworld", start.split('/').next().unwrap_or(name));
     drop(archive);
@@ -1133,6 +1141,8 @@ mod tests {
         let (name, fixed) = super::addon(None, "x.apworld", zip(&[("some_game\\__init__.py", b"1")])).unwrap();
         assert_eq!(name, "some_game.apworld");
         assert!(zip::ZipArchive::new(std::io::Cursor::new(fixed)).unwrap().by_name("some_game/__init__.py").is_ok());
+        let twice = zip(&[("some_game.apworld", &good)]);
+        assert_eq!(super::addon(None, "Title.apworld", twice).unwrap(), ("some_game.apworld".into(), good.clone()));
         assert!(super::addon(None, "x.apworld", b"nonsense".to_vec()).is_err());
     }
 }

@@ -255,7 +255,9 @@ def serve():
     versions = known_versions()
     old = isinstance(versions, dict)
     if CHECK and not patch:
-        about = {"client_version": versions["release"][0]["version"] if old else next(v["data"] for v in versions if v["channel"] == "release")}
+        about = {"client_version": versions["release"][0]["version"] if old else next(v["data"] for v in versions if v["channel"] == "release"), "world_seed": 1, "seed_name": "1", "player_name": "Fish", "player_id": 1,
+                 "structures": {"Overworld Structure 1": "Village", "Overworld Structure 2": "Pillager Outpost", "Nether Structure 1": "Nether Fortress", "Nether Structure 2": "Bastion Remnant", "The End Structure": "End City"},
+                 "advancement_goal": 50, "egg_shards_required": 0, "egg_shards_available": 0, "required_bosses": "ender_dragon", "server": "localhost", "port": 1}
     else:
         about = world()
     fits = [v for v in versions["release"] if v["version"] == about["client_version"]] if old else [v for v in versions if v["data"] == about["client_version"] and v["channel"] == "release"]
@@ -264,13 +266,14 @@ def serve():
         ways = [json.loads(chosen.read_text())]
     else:
         ways = [(found, how) for found in fits for how in ("newest", *(() if old else ("author's",)))]
-    for n, (found, how) in enumerate(ways, 1):
+    failures = []
+    for found, how in ways:
         failed = serve_with(found, how, about, old, chosen)
         if not failed:
             return
         print(failed, flush=True)
-        if n == len(ways):
-            sys.exit(failed)
+        failures.append(failed)
+    sys.exit(failures[0])
 
 
 def serve_with(found, how, about, old, chosen):

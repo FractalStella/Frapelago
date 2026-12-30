@@ -949,6 +949,7 @@ mod tests {
         let said = tokio::time::timeout(Duration::from_secs(600), check).await.map_err(|_| "its program takes too long")?.map_err(|e| e.to_string())?;
         if !said.status.success() {
             let text = String::from_utf8_lossy(&said.stdout).into_owned() + &String::from_utf8_lossy(&said.stderr);
+            println!("ITS PROGRAM SAID {}: {}", game.title, &text[text.char_indices().rev().nth(6000).map_or(0, |c| c.0)..]);
             return Err(text.lines().rev().take(9).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" / "));
         }
         for line in String::from_utf8_lossy(&said.stdout).lines().filter(|l| l.starts_with("ready ")) {
