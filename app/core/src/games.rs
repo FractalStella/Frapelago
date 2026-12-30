@@ -169,6 +169,9 @@ pub struct Recipe {
     /// The player types in where to connect, so we show it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub type_in: bool,
+    /// We wrote that where the game looks for it, so the player only has to press its own button.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub filled: bool,
     /// Its program looks into the game's memory in a way that only Windows has.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub windows_only: bool,

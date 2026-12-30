@@ -166,7 +166,7 @@ function modded(data, me) {
     once && el("li", {}, el("h2", {}, "Do this once"), el("p", {}, once)),
     el("li", {}, el("h2", {}, "Open the game"), el("p", {}, "Everything it needs is put in for you, and only on while you play from here. The first time can take a few minutes."),
       action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main")),
-    (!recipe || recipe.type_in) && el("li", {}, el("h2", {}, "Connect"), el("p", {}, "The game asks where to connect, often in its menu or when you start a new save. It's this."), where),
+    (!recipe || recipe.type_in) && el("li", {}, el("h2", {}, "Connect"), el("p", {}, recipe?.filled ? "It's filled in for you already. The game may ask you to press its own button to connect. If something is missing there, it's this." : "The game asks where to connect, often in its menu or when you start a new save. It's this."), where),
     guide && el("li", {}, el("h2", {}, "Stuck?"), el("p", {}, "The author's guide shows where to look. Skip its steps about installing."),
       action("Open the guide", "Opening…", () => invoke("open_page", { game: me.game, files: false }))));
 }
