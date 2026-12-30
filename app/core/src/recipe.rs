@@ -230,7 +230,7 @@ pub(crate) fn fill_in(boxes: &[crate::games::Write], game: &steam::Installed, co
     for file in boxes {
         let mut to = file.to.clone();
         if let Some((name, rest)) = to.strip_prefix("{by ").and_then(|t| t.split_once('}')) {
-            let Some(beside) = steam::placed(&game.folder).into_iter().find(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case(name))) else { continue };
+            let Some(beside) = steam::placed(&game.folder).into_iter().find(|p| p.file_name().is_some_and(|n| is_called(&n.to_string_lossy(), name))) else { continue };
             to = format!("{}{rest}", beside.parent().or_say(DISK)?.display());
         }
         let to = fill(&to, &values);
@@ -241,6 +241,15 @@ pub(crate) fn fill_in(boxes: &[crate::games::Write], game: &steam::Installed, co
         }
     }
     Ok(filled)
+}
+
+/// Some authors put the version in a file's name, so `*` stands for anything.
+fn is_called(file: &str, name: &str) -> bool {
+    let (file, name) = (file.to_lowercase(), name.to_lowercase());
+    match name.split_once('*') {
+        Some((start, end)) => file.len() >= start.len() + end.len() && file.starts_with(start) && file.ends_with(end),
+        None => file == name,
+    }
 }
 
 /// Change one file into the player's own version, with the changes an author published.
@@ -718,11 +727,16 @@ impl Archipelago {
             let bytes = std::fs::read(&path).or_say("Open this game once without Frapelago and close it again, so it can set itself up. Then press Play.")?;
             let find = regex::Regex::new(&change.find).or_say(BROKEN)?;
             let with = fill(&change.with, &values.iter().map(|(name, value)| (*name, value.replace('$', "$$"))).collect());
-            let after = match inside {
-                Some(inside) => connect::in_zip(&bytes, inside, |text| find.replace(text, &with).into_owned())?,
-                None => find.replace(&String::from_utf8_lossy(&bytes), &with).as_bytes().to_vec(),
+            let found = std::cell::Cell::new(false);
+            let changed = |text: &str| {
+                found.set(found.get() || find.is_match(text));
+                find.replace(text, &with).into_owned()
             };
-            if cfg!(test) && change.maybe && after == bytes {
+            let after = match inside {
+                Some(inside) => connect::in_zip(&bytes, inside, changed)?,
+                None => changed(&String::from_utf8_lossy(&bytes)).into_bytes(),
+            };
+            if cfg!(test) && change.maybe && !found.get() {
                 println!("RECIPE MISSES {}: {} in {to}", game.title, change.find);
             }
             if after != bytes {
@@ -967,6 +981,15 @@ mod tests {
                 _ => {}
             }
         }
+    }
+
+    #[test]
+    fn a_version_in_a_name_is_fine() {
+        assert!(is_called("Bonkipelago-BepInEx-0.7.1.dll", "bonkipelago*.dll"));
+        assert!(is_called("Bonkipelago.dll", "Bonkipelago*.dll"));
+        assert!(is_called("Mod.DLL", "mod.dll"));
+        assert!(!is_called("Mod2.dll", "Mod.dll"));
+        assert!(!is_called("ab", "ab*b"));
     }
 
     #[tokio::test]

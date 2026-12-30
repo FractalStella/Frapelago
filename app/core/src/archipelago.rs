@@ -788,6 +788,8 @@ impl Archipelago {
         std::fs::create_dir_all(folder).or_say(DISK)?;
         let mut loader = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
         loader.start_file("winhttp.dll", zip::write::SimpleFileOptions::default()).or_say(DISK)?;
+        loader.start_file("doorstop_config.ini", zip::write::SimpleFileOptions::default()).or_say(DISK)?;
+        self.prepare().await?; // our own program for changing mods is in there
         let mods = self.mods_for_steam(game, about).await?;
         steam::install(folder, &self.data.join("store"), about.loader, &loader.finish().or_say(DISK)?.into_inner(), &mods)?;
         let placed = steam::placed(folder);

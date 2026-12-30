@@ -1517,7 +1517,7 @@ BUCKSHOT = "{game}/Buckshot Roulette_windows/mods/asdfwyay-APBuckshot-*.zip!scri
 tell("Buckshot Roulette", BUCKSHOT, (r'(?m)^var slot: String = ""', 'var slot: String = "{name}"'), (r'(?m)^var hostname: String = "[^"]*"', 'var hostname: String = "{host}"'), (r'(?m)^var port: String = "[^"]*"', 'var port: String = "{port}"'))
 tell("Brotato", "{game}/../../workshop/content/1942280/3369699033/RampagingHippy-Archipelago.zip!manifest.json",
      (r'(?s)("ap_server".*?"default": )"[^"]*"', '$1"{address}"'), (r'(?s)("ap_player".*?"default": )"[^"]*"', '$1"{name}"'))
-tell("Nodebuster", "{game}/mods/NodebusterAP.zip!mod_main.gd", (r"(?m)^var local_server: String[ \t]*$", 'var local_server: String = "{address}"'), (r"(?m)^var local_name: String[ \t]*$", 'var local_name: String = "{name}"'))
+tell("Nodebuster", "{game}/mods/NodebusterAP.zip!mod_main.gd", (r"(?m)^var local_server: String[ \t\r]*$", 'var local_server: String = "{address}"'), (r"(?m)^var local_name: String[ \t\r]*$", 'var local_name: String = "{name}"'))
 for name in ("Noita", "Noita - Enemysanity"):
     tell(name, "{game}/mods/archipelago/init.lua", (r'(?m)^(\s*local host = )ModSettingGet\("archipelago.server_address"\)', '$1"{host}"'),
          (r'(?m)^(\s*local port = )ModSettingGet\("archipelago.server_port"\)', '$1"{port}"'), (r'(?m)^(\s*local slot_name = )(?:tostring\()?ModSettingGet\("archipelago.slot_name"\)+', '$1"{name}"'))

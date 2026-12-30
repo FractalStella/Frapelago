@@ -1,5 +1,5 @@
 """Where the mods for Steam games remember where to connect, so that their boxes are filled in already. Each comes from the
-mod's own code. `{unity}` is where a Unity game keeps what it remembers and `{by X.dll}` is the folder that file is in."""
+mod's own code. `{unity}` is where a Unity game keeps what it remembers and `{by X*.dll}` is the folder that file is in."""
 import json
 
 BOXES = {}
@@ -85,7 +85,7 @@ info("Here Comes Niko!", "{game}/BepInEx/plugins/APSavedSettings.json", Host=ADD
 info("Hexcells Infinite", "{game}/APInfo.json", host=HOST, port=TEXT, slot=NAME, password="")
 info("Kindergarten 2", "{game}/ArchipelagoConnectionInfo.json", HostUrl=HOST, Port=PORT, SlotName=NAME, DeathLink=False, Password="")
 info("Lil Gator Game", "{unity}/AP_Saves/lastConnection.txt", Uri=ADDRESS, SlotName=NAME, Password="")
-info("Megabonk", "{by Bonkipelago.dll}/Saves/bonkipelagoSettings.json", ServerHost=HOST, ServerPort=TEXT, SlotName=NAME)
+info("Megabonk", "{by Bonkipelago*.dll}/Saves/bonkipelagoSettings.json", ServerHost=HOST, ServerPort=TEXT, SlotName=NAME)
 info("NEO: The World Ends with You", "{game}/Mods/NeoTwewyArchipelago/NEOTwewyArchipelagoConfig.json", hostName=HOST, port=PORT, slotName=NAME)
 info("Operation Octo", "{game}/Mods/config.json", serverAddress=HOST, serverPort=PORT, slotName=NAME, password="")
 info("Rogue Legacy 2", "{game}/BepInEx/config/RL2Archipelago/connection-data.json", Hostname=HOST, Port=PORT, SlotName=NAME)
