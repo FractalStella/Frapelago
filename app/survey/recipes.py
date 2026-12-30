@@ -1467,6 +1467,8 @@ for name, to, text in (
     ("Celeste (Open World)", "{own}/Celeste/Saves/modsettings-Archipelago Open World.celeste", 'Address: "{address}"\nSlotName: "{name}"\n'),
     ("Celeste", "{own}/Celeste/Saves/modsettings-CelesteArchipelagoDev.celeste", 'Name: "{name}"\nServer: "{host}"\nPort: "{port}"\n'),
     ("Hatsune Miku: Project Diva Megamix+", "{game}/mods/ArchipelagoMod/settings.toml", '[client]\nslot_name = "{name}"\nslot_server = "{address}"\nslot_password = ""\n'),
+    ("Hero Core", "{own}/ConnectionInfo.ini", "[Server]\r\nAddress={address}\r\nSlotName={name}\r\nPassword=\r\n"),
+    ("An Untitled Story", "{own}/ArchipelagoConnectionInfo.ini", "[Server]\r\nHostUrl={host}\r\nPort={port}\r\nSlotName={name}\r\nPassword=\r\n"),
     ("Starship Titanic", "{roaming}/StarshipTitanicAp/connection.json", '{"Server": "{address}", "Slot": "{name}", "Password": "", "HideConnectionInfo": false}'),
 ):
     fill(name, to, text)
