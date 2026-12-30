@@ -198,6 +198,51 @@ fn write(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// Write what a mod wants to know in one of its files.
+fn settle(file: &crate::games::Write, path: &Path, values: &BTreeMap<&str, String>) -> Result<()> {
+    let written = if path.extension().is_some_and(|e| e == "json") || file.text.starts_with('{') && file.merge {
+        let safe = |value: &String| json!(value).to_string().trim_matches('"').to_string();
+        fill(&file.text, &values.iter().map(|(name, value)| (*name, safe(value))).collect())
+    } else {
+        fill(&file.text, values)
+    };
+    let written = if file.merge {
+        connect::merged(&std::fs::read_to_string(path).unwrap_or_default(), &written, written.starts_with('{'))
+    } else {
+        written
+    };
+    write(path, written.as_bytes())
+}
+
+/// Fill in the boxes of a mod in a Steam game, in the files it remembers them in. One that can't be found is left out,
+/// because the player can still type there.
+pub(crate) fn fill_in(boxes: &[crate::games::Write], game: &steam::Installed, connection: &Connection) -> Result<Vec<PathBuf>> {
+    let mut values = homes((!cfg!(windows)).then_some(&game.prefix));
+    let (host, port) = connection.address.rsplit_once(':').or_say(BROKEN)?;
+    for (name, value) in [("host", host), ("port", port), ("address", &connection.address), ("name", &connection.name)] {
+        values.insert(name, value.into());
+    }
+    values.insert("game", game.folder.display().to_string());
+    if let Some(folder) = connect::unity(&game.folder, Path::new(&values["user"])) {
+        values.insert("unity", folder.display().to_string());
+    }
+    let mut filled = vec![];
+    for file in boxes {
+        let mut to = file.to.clone();
+        if let Some((name, rest)) = to.strip_prefix("{by ").and_then(|t| t.split_once('}')) {
+            let Some(beside) = steam::placed(&game.folder).into_iter().find(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case(name))) else { continue };
+            to = format!("{}{rest}", beside.parent().or_say(DISK)?.display());
+        }
+        let to = fill(&to, &values);
+        if !to.contains('{') {
+            let path = as_it_is_spelled(Path::new(&to));
+            settle(file, &path, &values)?;
+            filled.push(path);
+        }
+    }
+    Ok(filled)
+}
+
 /// Change one file into the player's own version, with the changes an author published.
 fn change(file: &Path, changes: &[u8]) -> Result<Vec<u8>> {
     const WRONG: &str = "The mod doesn't fit this version of the game. Update the game in Steam, or wait for its author to update the mod.";
@@ -632,18 +677,7 @@ impl Archipelago {
             if !path.starts_with(&own) && !file.merge {
                 journal.about_to_write(&path)?;
             }
-            let written = if path.extension().is_some_and(|e| e == "json") {
-                let safe = |value: &String| json!(value).to_string().trim_matches('"').to_string();
-                fill(&file.text, &values.iter().map(|(name, value)| (*name, safe(value))).collect())
-            } else {
-                fill(&file.text, &values)
-            };
-            let written = if file.merge {
-                connect::merged(&std::fs::read_to_string(&path).unwrap_or_default(), &written, written.starts_with('{'))
-            } else {
-                written
-            };
-            write(&path, written.as_bytes())?;
+            settle(file, &path, &values)?;
         }
         if recipe.type_in {
             let from = self.connect_file(game);

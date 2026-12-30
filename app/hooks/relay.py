@@ -41,7 +41,8 @@ async def main(where, port=PORT):
             host, to, name = file.read().split("\n")[:3]
         now["open"] += 1
         try:
-            async with await theirs(host, to) as server:
+            server = await theirs(host, to)
+            try:
                 async def answers():
                     async for text in server:
                         await game.send(text)
@@ -55,6 +56,8 @@ async def main(where, port=PORT):
                     task.cancel()
                 for task in done:
                     task.exception()
+            finally:
+                await server.close()
         except (OSError, asyncio.TimeoutError, websockets.WebSocketException) as error:
             print("couldn't pass it on:", error, flush=True)
         finally:

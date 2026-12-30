@@ -143,7 +143,7 @@ function gathering(data, link, refresh) {
 }
 
 /** The address and name to type in, for games that ask. They show up after a press, because that wakes the game up. */
-function whereTo(data) {
+function whereTo(data, line) {
   const copy = (label, value) => {
     const button = el("button", { type: "button", onclick: async () => { await navigator.clipboard.writeText(value); button.textContent = "Copied"; setTimeout(() => button.textContent = "Copy", 1500); } }, "Copy");
     return el("div", { className: "row" }, el("span", {}, label), el("input", { value, readOnly: true, "aria-label": label }), button);
@@ -151,22 +151,35 @@ function whereTo(data) {
   const where = el("div", { className: "where" });
   const show = action("Show where to connect", "Waking up the game…", async () => {
     const { address, name } = await invoke("connection", { code: data.code });
+    const at = address.lastIndexOf(":"), values = { address, name, host: address.slice(0, at), port: address.slice(at + 1) };
+    if (line) return where.replaceChildren(copy("Type", line.replace(/\{(\w+)\}/g, (_, key) => values[key])));
     where.replaceChildren(copy("Address", address), copy("Name", name), el("p", { className: "soft" }, "If it asks for a password, leave that empty."));
   });
   where.append(show);
   return where;
 }
 
+/** Where the game asks where to connect, and how much of that is done already. */
+function howTo({ at, line, leads, itself }, recipe, filled) {
+  const where = at || (recipe?.once ? "" : "Look in its main menu. Some games ask when you start a new save.");
+  const what = line ? "Type this line there and press Enter."
+    : itself ? "There's nothing to type. If it still asks, it's this."
+    : filled ? "It's filled in for you already, so you only press its button to connect. If something is missing there, it's this."
+    : leads ? "Then press its button to connect. Leave what's in the boxes, it gets to the right place by itself. If a box is empty, put this in."
+    : "It's this.";
+  return `${where} ${what}`.trim();
+}
+
 /** A game that we set up, but that asks the player where to connect. */
 function modded(data, me) {
-  const { steam, recipe } = games.find(g => g.game === me.game).play, { guide } = steam || recipe;
-  const where = whereTo(data);
+  const { play: { steam, recipe }, ask } = games.find(g => g.game === me.game), { guide } = steam || recipe;
+  const where = whereTo(data, ask?.line);
   const once = recipe?.once;
   return el("ol", { className: "steps-list" },
     once && el("li", {}, el("h2", {}, "Do this once"), el("p", {}, once)),
     el("li", {}, el("h2", {}, "Open the game"), el("p", {}, "Everything it needs is put in for you, and only on while you play from here. The first time can take a few minutes."),
       action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main")),
-    (!recipe || recipe.type_in) && el("li", {}, el("h2", {}, "Connect"), el("p", {}, recipe?.filled ? "It's filled in for you already. The game may ask you to press its own button to connect. If something is missing there, it's this." : "The game asks where to connect, often in its menu or when you start a new save. It's this."), where),
+    (!recipe || recipe.type_in) && el("li", {}, el("h2", {}, "Connect"), el("p", {}, howTo(ask || {}, recipe, recipe?.filled || steam?.boxes)), where),
     guide && el("li", {}, el("h2", {}, "Stuck?"), el("p", {}, "The author's guide shows where to look. Skip its steps about installing."),
       action("Open the guide", "Opening…", () => invoke("open_page", { game: me.game, files: false }))));
 }

@@ -95,15 +95,16 @@ pub(crate) fn merged(before: &str, new: &str, json: bool) -> String {
     }
     let mut lines: Vec<String> = before.lines().map(String::from).collect();
     let head = |line: &str| line.trim().starts_with('[').then(|| line.trim().to_lowercase());
-    let mut section = String::new();
+    let (mut section, mut title) = (String::new(), String::new());
     for line in new.lines().filter(|l| !l.trim().is_empty()) {
         if let Some(name) = head(line) {
             section = name;
+            title = line.trim().into();
             continue;
         }
         let key = |line: &str| line.split_once('=').map(|(k, _)| k.trim().to_lowercase());
         let start = if section.is_empty() { Some(0) } else { lines.iter().position(|l| head(l).as_deref() == Some(&*section)).map(|at| at + 1) };
-        let start = start.unwrap_or_else(|| { lines.push(section.clone()); lines.len() });
+        let start = start.unwrap_or_else(|| { lines.push(title.clone()); lines.len() });
         let end = lines[start..].iter().position(|l| head(l).is_some()).map_or(lines.len(), |n| start + n);
         match lines[start..end].iter().position(|l| key(l).is_some() && key(l) == key(line)) {
             Some(at) => lines[start + at] = line.into(),
@@ -111,6 +112,15 @@ pub(crate) fn merged(before: &str, new: &str, json: bool) -> String {
         }
     }
     lines.join("\n") + "\n"
+}
+
+/// Where a game made with Unity keeps what it remembers. It says so in a small file, on two lines.
+pub(crate) fn unity(folder: &Path, user: &Path) -> Option<PathBuf> {
+    let about = std::fs::read_dir(folder).ok()?.flatten().find_map(|e| std::fs::read_to_string(e.path().join("app.info")).ok())?;
+    let mut lines = about.lines().map(str::trim).filter(|l| !l.is_empty());
+    let (company, game) = (lines.next()?, lines.next()?);
+    let safe = |name: &str| !name.contains(['/', '\\', ':']) && name != "..";
+    (safe(company) && safe(game)).then(|| user.join("AppData/LocalLow").join(company).join(game))
 }
 
 /// Where a game made with Godot keeps what it remembers. It's named inside the game.
@@ -243,7 +253,7 @@ mod tests {
 
     #[test]
     fn settings_are_added_to_what_is_there() {
-        assert_eq!(merged("a = 1\n[x]\nb=2\n[y]\nb=3\n", "[y]\nb=4\nc=5\n[z]\nd=6", false), "a = 1\n[x]\nb=2\n[y]\nc=5\nb=4\n[z]\nd=6\n");
+        assert_eq!(merged("a = 1\n[x]\nb=2\n[y]\nb=3\n", "[y]\nb=4\nc=5\n[Z]\nd=6", false), "a = 1\n[x]\nb=2\n[y]\nc=5\nb=4\n[Z]\nd=6\n");
         assert_eq!(serde_json::from_str::<serde_json::Value>(&merged(r#"{"a":{"b":1,"c":2}}"#, r#"{"a":{"b":3}}"#, true)).unwrap(), serde_json::json!({"a":{"b":3,"c":2}}));
         assert_eq!(merged("", "{\"a\":1}", true), "{\"a\":1}");
     }

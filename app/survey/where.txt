@@ -1,0 +1,191 @@
+# Where each game asks where to connect: title :: sentence :: a whole line to type, if it takes one.
+# Each comes from the author's guide or the mod's own code. No guess belongs here; a game that isn't here gets a general text.
+8Doors: Arum's Afterlife Adventure :: Start a new save. The boxes show up after the opening scene.
+A Short Hike :: Start a new game and it asks.
+Against the Storm :: Go to the world map and press the ` key, left of the 1. A box to type in opens. :: ap.connect {address} "{name}"
+Alabaster Dawn :: In the main menu, look at the top right. After that, start a new game.
+Angband :: It asks as soon as it starts.
+Anodyne :: Look in the main menu.
+Another Crab's Treasure :: Look for the connect screen in the main menu.
+Astalon: Tears of the Earth :: Look at the bottom right corner of the screen.
+Atlyss :: In the settings, open Archipelago. Then start a singleplayer game and press F5.
+Balatro :: Press Profile, then Archipelago at the bottom left.
+Bat to the Heavens :: Open the Archipelago tab in the menu.
+Bayonetta :: Choose Archipelago in the title menu. It connects once a save is loaded.
+Beat Saber :: Press the Archipelago button on the left of the main menu.
+Bendy and the Ink Machine :: Look at the top left corner of the screen.
+Blasphemous :: Start a new save and it asks.
+Blasphemous 2 :: Start a new save and it asks.
+Blue Prince :: Look at the top of the screen. If nothing is there, press the / key. Connect before you start a new profile.
+Brotato :: In the main menu, press the AP button above New Game.
+Brutal Orchestra :: Connect first, then start a run.
+Castlevania: Symphony of the Night :: Press F1, then choose Archipelago and Connection.
+Celeste (Open World) :: Choose Connect in the main menu.
+ClusterTruck :: Look at the top left corner of the screen.
+Cobalt Core :: It asks as soon as it starts.
+Corn Kidz 64 :: Look at the top left corner of the screen.
+Crab Champions :: Open the pause menu and choose Archipelago.
+CrossCode :: In the title menu, press the topmost button on the right side.
+Crystal Project :: Start a new game and it asks.
+Cult of the Lamb :: Load a save, open the pause menu and choose Archipelago.
+Cyber Hook :: Fill in the boxes, turn on Auto Connect and start the game again.
+Death's Door :: Pick a save slot, then Archipelago.
+Delivering Hope :: Load a save and a window asks.
+DELTARUNE :: In the menu, choose Change connection info.
+Die in the Dungeon :: Press F1.
+Donut County :: Look at the title screen, then press Connect.
+Duck Game :: Walk into the Arcade.
+DUSK :: Look for the Archipelago window before you start a game.
+Dyson Sphere Program :: Start or load a world first. Then look at the top left corner of the screen.
+Equilinox :: Choose New World (Archipelago).
+Fez :: Press the \ key. A box to type in opens. :: connect {host} {port} {name}
+Final Fantasy 1: Pixel Remaster :: On the title screen, choose Archipelago, then Edit AP Config. Then press Connect.
+Frogmonster :: Start a new save. The game goes dark and waits for you to type. :: /connect {address} {name}
+Funi Raccoon Game :: Make a new raccoon and it asks.
+Garfield Kart: Furious Racing :: A window asks as soon as it starts.
+Gemcraft: Frostborn Wrath :: Pick a save slot and it asks.
+Geometry Dash :: Press the Archipelago button at the top right.
+Choo Choo Charles :: Press F10. A box to type in opens. :: /connect {address} {name}
+Hi-Fi Rush :: Start a new save and skip the scenes until you can move in the first level. Then press F10. A box to type in opens. :: connect {address} {name}
+Rayman 2: The Great Escape :: While you play, press the ~ key, left of the 1. A box to type in opens. :: ap connect {address} "{name}"
+Perfect Dark :: Type it in the window called console that opened next to the game. :: /connect {address} {name}
+Void Stranger :: Press F10 and it asks.
+Ys Origin :: Press F8, then Connect.
+Guild Wars 2 :: Press the Blish HUD icon at the top left of the game.
+Here Comes Niko! :: Fill in the boxes in the main menu and press Connect. You then start in Home.
+Hacknet :: Fill in the boxes in the main menu and press Connect To Archipelago.
+Hammerwatch :: In the main menu, choose Archipelago. The boxes are, from the top: address, name, password.
+Homura-Hime :: Press F10. Fill in the boxes and press Enter.
+Hylics 2 :: Press the / key. A box to type in opens. :: /connect {address} {name}
+I am Your Beast :: Look at the top left corner of the screen.
+I Hate You, Please Suffer :: Start a new save, then use the key item called AP Connect.
+I Was A Teenage Exocolonist :: Open the settings menu. It has a button for each value, and then Connect.
+ICEwall :: Look at the top left corner of the screen. Press New the first time you play.
+Ittle Dew 2+ :: Pick a save slot in the main menu, then Connection Info.
+Jump King Quest :: A window asks. Press Save & Connect. The first time, it tells you to start the game again: close it and press Play here once more.
+KeyWe :: The boxes show up in the main menu.
+La-Mulana :: Fill in the window that opens first, then press Launch Game.
+La-Mulana 2 :: Look at the title screen.
+Laika: Aged Through Blood :: Look at the screen where you pick a save.
+LEGO Batman: The Video Game :: Fill in the window next to the game. It connects once the game's menu is there.
+LEGO Harry Potter 5-7 :: Fill in the window next to the game. It connects once the game's menu is there.
+Lethal Company :: Once you're in the ship, open the chat (not the terminal) and type this. Then it asks for the name. :: /connect {address}
+Lil Gator Game :: Look in the settings menu. Press connect to server once and wait until the quest in the top right corner is done.
+Little Witch Nobeta :: Start a new game. You can't move until you're connected.
+Lost But Found :: Press F2 while you're in the game.
+Lunacid :: Make a new save. It asks before you make your character.
+Mega Man 11 :: Under Server, press Connect.
+Mina the Hollower :: A window shows up in the game. F2 opens and closes it.
+Mindustry :: Open Settings, then Archipelago.
+Mini Metro :: Look at the top left corner of the screen.
+Minishoot' Adventures :: Look at the top left corner of the screen.
+Momodora: Moonlit Farewell :: It connects when you open a save.
+Monster Hunter Rise :: Look for the window called APREF Connect. If it's not there, press Insert.
+Monster Sanctuary :: Look at the top left of the main menu, then press New Game.
+Nine Sols :: Press Start Game, pick an empty save slot and it asks.
+Nodebuster :: In the main menu, press Connect.
+Noita :: In Options, open Mod Settings, then Archipelago.
+Noita - Enemysanity :: In Options, open Mod Settings, then Archipelago.
+OpenTTD Cargolock :: In the main menu, open Archipelago.
+Ori and the Blind Forest Definitive Edition :: Look at the top left corner of the screen.
+PEAK :: Open the pause menu while you're in the game.
+Pikuniku :: Press Adventure and it asks.
+Pipistrello and the Cursed Yoyo :: Press F5 and fill in the boxes. Then press Connect in the main menu.
+Plants vs. Zombies: Replanted :: It asks as soon as it starts.
+Prodigal :: Fill in the boxes and press Start.
+Pronoun Palace :: Press Play, then Archipelago.
+Pseudoregalia :: Start a new file in the main menu and it asks.
+Puzzle Bobble 4 :: Press AP.
+R.E.P.O :: In the main menu, press the Archipelago button.
+Rift of the Necrodancer :: Look at the corner at the top of the title screen.
+Rimworld :: In the main menu, press Connect to Archipelago. The game may freeze for a moment. That's normal.
+Reventure :: Look at the top left corner of the screen. The address goes in the upper box.
+Refunct :: Open Connect. If your name has special characters, copy it here and press Ctrl+V in the game.
+RWBY: Grimm Eclipse :: Fill in the boxes in the main menu and press Connect.
+Schedule I :: Connect in the main menu first. Then make a new world and skip the prologue.
+Scritchy Scratchy :: Press F1 if the boxes aren't there yet.
+Slay the Spire :: In the main menu, choose Archipelago.
+Slime Rancher :: Open the options, then Archipelago.
+Slime Rancher 2 :: Open Settings, then Archipelago. Do this before you start a new game.
+Smushi Come Home :: Press start in the main menu and it asks.
+Stacklands :: Fill in the boxes and press Connect. The game starts again by itself.
+Star Wars: Episode 1 Racer :: A window asks if you want to connect.
+Stella :: In the main menu, choose Archipelago.
+Streets of Rogue :: A window shows up at the title screen.
+Super Cat Planet :: Fill in the boxes and press Enter. Tab goes to the next box.
+Super Chipflake Ü: Quest for the Uncooked Schnitzel :: Look at the top left corner of the screen. Pause the game to get your mouse.
+SUPERHOT :: On the main screen, open the folder ARCHIPELAGO and choose CONNECT.
+SUPERHOT: Mind Control Delete :: Go to the screen where you pick a level and press F1.
+Supermarket Simulator :: In the main menu, press AP Server Connect. Then press Connect & Save.
+The Forest's End :: Look at the top left corner of the screen. After that, press Start Game.
+The Legend of Dragoon :: Load your save and it asks.
+The Planet Crafter :: In the menu for a new world, connect first and then press Create.
+Three Goblin Wobblin' :: The address goes at the top. Then press Connect.
+TOEM: A Photo Adventure :: Look at the title screen.
+Tony Hawk's American Wasteland :: In the window next to the game, press the three lines at the top left. Start a new story first, and connect once you're off the bus.
+Totally Accurate Battle Simulator (TABS) :: Look at the top left corner of the screen.
+TUNIC :: On the title screen, choose Archipelago, then Edit AP Config. Then press Connect.
+Turnip Boy Commits Tax Evasion :: Start or continue a game. Then look at the top left corner of the screen.
+Ty the Tasmanian Tiger 3 :: In the window called TygerFramework, press the Archipelago logo at the top right.
+Ty The Tasmanian Tiger HD Remaster (PC) :: Fill in the window called Ty1 AP Client.
+UNBEATABLE :: Go to Arcade Mode and it asks.
+Uncanny Cat Golf :: Press on the title screen and it asks.
+Untitled Goose Game :: Press F1.
+VIVIDLOPE :: In the main menu, choose Archipelago, then Connect.
+Void Sols :: Press Play, then New Game, and it asks.
+Voidloop :: It asks as soon as it starts.
+WEBFISHING :: Load into a game, press Esc and then Archipelago.
+White Knuckle :: Press Shift and the ~ key, left of the 1. A box to type in opens.
+Wizard of Legende :: On the title screen, press CONNECT TO ARCHIPELAGO.
+Yarimono :: Start a new game and it asks.
+YAYARG (YARG Custom Songs) :: Press F10.
+Yellow Taxi Goes Vroom :: It asks in the main menu.
+YS VIII: Lacrimosa of Dana :: In the window next to the game, press the three lines at the top left.
+Dark Cloud 1 :: In the window next to the game, press the three lines at the top left.
+Dark Souls Remastered :: In the window next to the game, press the three lines at the top left.
+Digimon World 1 :: In the window next to the game, press the three lines at the top left.
+Megabonk :: In the main menu, choose Archipelago.
+Conbunn Cardboard :: Look at the top left of the title screen.
+Loddlenaut :: Look at the top left of the title screen.
+Vampire Survivors :: Look at the top left of the title screen.
+Widget Inc :: Look at the top left of the title screen.
+Poco :: Look at the top left of the title screen.
+PowerWash Simulator :: Look at the top left of the title screen.
+The WereCleaner :: Look at the top left of the title screen.
+CloverPit :: Press F8.
+Bits & Bops :: Look at the title screen. The last line there is Connect!
+Cavern of Dreams :: Pick a save slot and it asks.
+Chants of Sennaar :: Look at the top left corner of the screen.
+Children of Morta :: Look at the top left corner of the screen.
+Final Fantasy X :: Press F8.
+Flipwitch :: Look at the top left corner of the screen.
+Jet Island :: Look at the top left corner of the screen. F4 opens and closes the boxes.
+Melatonin :: Look in the main menu. It has a line for each value and one to connect.
+One Step From Eden :: In the main menu, look at the list on the left for Archipelago.
+Oxygen Not Included :: In the main menu, open Mods and press the options of the Archipelago mod.
+RE:RUN :: Look at the top left corner of the screen.
+Slay the Spire 2 :: In the main menu, choose Archipelago.
+Spirit Island :: A window shows up in the main menu. F8 opens and closes it.
+Subnautica :: Look at the top left corner of the main menu.
+TCG Card Shop Simulator :: Look in the main menu. F8 opens and closes the boxes.
+Unfair Flips :: A window shows up in the middle. F1 opens and closes it.
+Yooka-Replaylee :: A window shows up in the middle of the screen.
+Everhood 2 :: A window called Connect to an Archipelago Server opens from the main menu.
+Muse Dash :: A window called Connect to an Archipelago Server opens from the main menu.
+A Robot Named Fight! :: It connects by itself when you pick a save slot.
+DORONKO WANKO :: It connects by itself when you press New Game.
+Dressmaker :: It connects by itself when you open a save.
+Getting Over It with Bennett Foddy :: It connects by itself when it starts.
+A Difficult Game About Climbing :: It connects by itself when it starts.
+Hexcells Infinite :: It connects by itself when it starts.
+holo8 :: It connects by itself when it starts.
+Kindergarten 2 :: It connects by itself when it starts.
+NEO: The World Ends with You :: It connects by itself when it starts.
+Once Upon a Katamari :: It connects by itself when it starts.
+Operation Octo :: It connects by itself when it starts.
+PAC-MAN WORLD 2 Re-PAC :: It connects by itself when it starts.
+Sayonara Wild Hearts :: It connects by itself when it starts.
+SEUM: Speedrunners from Hell :: It connects by itself when it starts.
+The Talos Principle Reawakened :: It connects by itself when it starts.
+Cursed Words: The Word Game That Isn't :: A window asks as soon as it starts.
+Dead Rising Deluxe Remastered :: A window shows up at the title screen.

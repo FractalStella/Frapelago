@@ -768,6 +768,7 @@ impl Archipelago {
         if about.helper.is_none() {
             self.relay(&steam::connect_file(&found.folder))?;
         }
+        crate::recipe::fill_in(&about.boxes, &found, connection)?;
         Ok(program)
     }
 
@@ -790,6 +791,14 @@ impl Archipelago {
         let mods = self.mods_for_steam(game, about).await?;
         steam::install(folder, &self.data.join("store"), about.loader, &loader.finish().or_say(DISK)?.into_inner(), &mods)?;
         let placed = steam::placed(folder);
+        std::fs::create_dir_all(folder.join("Game_Data")).or_say(DISK)?;
+        std::fs::write(folder.join("Game_Data/app.info"), "Company\nGame").or_say(DISK)?;
+        let found = steam::Installed { folder: folder.into(), prefix: folder.join("prefix") };
+        if !cfg!(windows) { // there, this would land in the player's own folders
+            let connection = Connection { address: "localhost:1234".into(), name: "Mika".into(), game: game.game.clone() };
+            let filled = crate::recipe::fill_in(&about.boxes, &found, &connection)?;
+            println!("BOXES {}: {} of {}", game.title, filled.len(), about.boxes.len());
+        }
         let names: Vec<_> = placed.iter().filter(|p| p.extension().is_some_and(|e| e == "dll")).map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned()).take(40).collect();
         Ok(format!("{:?}, {names:?}", self.connect_mods(&steam::connect_file(folder), placed).await))
     }

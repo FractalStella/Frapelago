@@ -7,6 +7,7 @@ import re
 import sys
 import unicodedata
 
+from boxes import BOXES
 from recipes import RECIPES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -403,6 +404,24 @@ for game in games:
         if alike(listed[told["game"]]["title"], told["game"]) >= score and not ("steam" in told["play"] and "steam" not in listed[told["game"]]["play"]):
             continue
     listed[told["game"]] = told
+titles = {g["title"]: g for g in listed.values()}
+for line in open(f"{HERE}/where.txt"):
+    if line.strip() and not line.startswith("#"):
+        title, at, *whole = line.strip().split(" :: ")
+        if title in titles:
+            titles[title]["ask"] = {"at": at, **({"line": whole[0]} if whole else {}), **({"itself": True} if at.startswith("It connects by itself") else {})}
+        else:
+            notes.append(("NO SUCH GAME", title, "in where.txt"))
+for title, boxes in BOXES.items():
+    if "steam" in titles.get(title, {"play": {}})["play"]:
+        titles[title]["play"]["steam"]["boxes"] = boxes
+    else:
+        notes.append(("NO SUCH GAME", title, "in boxes.py"))
+for game in filter(None, map(str.strip, open(f"{HERE}/leads.txt"))):  # as the Connect workflow found out
+    if game in listed:
+        listed[game].setdefault("ask", {})["leads"] = True
+    elif not game.startswith("#"):
+        notes.append(("NO SUCH GAME", game, "in leads.txt"))
 ids = collections.Counter(g["id"] for g in listed.values())
 for told in listed.values():
     if ids[told["id"]] > 1 or not told["id"]:

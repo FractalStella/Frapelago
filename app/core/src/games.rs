@@ -46,7 +46,27 @@ pub struct Game {
     /// For games that are made on a page of their author's, which gives the player their settings and their game.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made_on: Option<MadeOn>,
+    /// Where the game asks where to connect, for games the player has to tell that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ask: Option<Ask>,
     pub play: Play,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Ask {
+    /// What to press or look for, in whole sentences. From `survey/where.txt`.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub at: String,
+    /// The whole line to type, for games that take one, with `{address}`, `{host}`, `{port}` and `{name}`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<String>,
+    /// It gets to the right place under the right name, whatever is in its boxes. From `survey/leads.txt`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub leads: bool,
+    /// Nobody has to press anything.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub itself: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -282,6 +302,9 @@ pub struct Steam {
     /// Our own small mod that connects without asking, from `app/mods`. Without one, the player types in where to connect.
     #[serde(default)]
     pub helper: Option<String>,
+    /// Where its mod remembers where to connect, so that the player finds that filled in. From `survey/boxes.py`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub boxes: Vec<Write>,
     /// The author's guide, for when something is unclear.
     #[serde(default)]
     pub guide: Option<String>,
