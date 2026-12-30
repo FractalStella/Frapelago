@@ -65,10 +65,11 @@ jobs:
         run: npx --yes @tauri-apps/cli@2 build
       - name: Install it and click through it
         if: runner.os == 'Windows'
-        env: { FRAPELAGO_SERVER: "http://localhost:8788", KIVY_GL_BACKEND: angle_sdl2, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222" }
         run: |
           installer=$(cygpath -w "$(ls app/target/release/bundle/nsis/*.exe | head -1)")
           powershell -Command "Start-Process -Wait '$installer' -ArgumentList '/S'"
+          # The test account is an administrator, and for those Windows only takes this setting from here.
+          powershell -Command "\$k='HKLM:\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'; New-Item -Force \$k | Out-Null; New-ItemProperty -Force \$k -Name frapelago.exe -Value '--remote-debugging-port=9222' | Out-Null"
           "$(cygpath "$LOCALAPPDATA")/Frapelago/frapelago.exe" > app.log 2>&1 &
           mkdir -p "$RUNNER_TEMP/click/pictures" && cp app/tools/clickthrough.mjs "$RUNNER_TEMP/click/" && cd "$RUNNER_TEMP/click"
           npm install --silent --no-save playwright-core

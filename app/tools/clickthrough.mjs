@@ -1,5 +1,5 @@
 // Clicks through the installed Windows app like a player would: new game, pick APQuest, skip the settings, start, play.
-// Needs the app running with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222, and playwright-core.
+// Needs the app running with --remote-debugging-port=9222 for its WebView2 (see app.yml), and playwright-core.
 import { chromium } from "playwright-core";
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
 const page = browser.contexts()[0].pages()[0];
