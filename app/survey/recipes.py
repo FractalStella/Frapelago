@@ -472,6 +472,92 @@ mod("Satisfactory", get("satisfactorymodding/ficsit-cli", r"ficsit_windows_amd64
 RECIPES["Satisfactory"]["type_in"] = True
 
 # Games that are a web page
-for name, page in {"Yacht Dice": "https://yacht-dice-ap.netlify.app/", "Autopelago": "https://autopelago.app/", "Paint": "https://mariomantaw.github.io/jspaint", "Layer8Problem": "https://ap-layer8problem.netlify.app",
-                   "Arkham Horror The Card Game": "https://totox00.github.io/ap-ahlcg/index.html"}.items():
+PAGES = {"Yacht Dice": "https://yacht-dice-ap.netlify.app/", "Autopelago": "https://autopelago.app/", "Paint": "https://mariomantaw.github.io/jspaint", "Layer8Problem": "https://ap-layer8problem.netlify.app",
+                   "Arkham Horror The Card Game": "https://totox00.github.io/ap-ahlcg/index.html"}
+PAGES |= {
+    "Archipeladoku (Sudoku)": "https://galdiuz.github.io/archipeladoku/", "Chests 'n' Keys": "https://not-aoyama.github.io/ChestsNKeys-Web/", "Elementipelago": "https://elementipelago.peppidesu.dev/",
+    "Blockupelago": "https://stefanducharme.github.io/blockupelago/", "Nonopelagram": "https://stefanducharme.github.io/nonogram-archipelago/", "Word Search": "https://apworlds.com/wordipelago",
+    "Wordipelago": "https://apworlds.com/wordipelago", "Jigsaw Puzzle for Archipelago": "https://jigsaw-ap.netlify.app/", "Twisty Cube": "https://cube-ap.netlify.app", "Twiddly Gems": "https://gems.browsergam.ing/",
+    "Wikipelago": "https://wikipelago.dreskn.fr/", "Bitty Buddies": "https://mr-dr-bean.itch.io/bitty-buddies", "Shellipelago": "https://shellipelago.pages.dev", "Yacht Dice Bliss": "https://yacht-dice-ap.netlify.app/",
+}
+for name, page in PAGES.items():
     add(name, open=[[page]], type_in=True)
+add("Evolve Incremental", open=[["https://the1stburb.github.io/Evolve"]], type_in=True, once="In the box between the messages, type !login, your name and the address.")
+add("Hungry Pumkin", open=[["https://hungrypumkin.com"]], type_in=True, once="Press the Archipelago logo in the top left corner.")
+add("corru.observer", open=[["https://b.corru.observer/"]], type_in=True, once="Start a new save. Move your mouse to the top left corner, open the sys menu, then Mindspike Data Management and Advanced Operations. Under Modification URL List, enter https://adrthegamedev.github.io/ArchipelagoCorruObserver/archipelago.js")
+
+
+def page(name, repo, file, where):
+    """A web page that comes as a download."""
+    folder, _, start = where.rpartition("/")
+    alone(name, get(repo, file, "{own}", **({"only": folder + "/"} if folder else {})), program=start)
+
+
+page("Isles of Trials", "NyanMC/ap-islesoftrials", r"client\.zip", "index.html")
+page("Celeste Classic", "NyanMC/ap-celesteclassic", r"client\.zip", "index.html")
+page("Build a Jetpack", "NyanMC/build-a-jetpack", r"client\.zip", "index.html")
+page("Air Delivery", "qwint/ap-air-delivery", r"client\.zip", "client/index.html")
+page("MetroCUBEvania", "AmaziaTheAmazing/ap-metrocubevania", r"Client\.zip", "Client/metrocubevania.html")
+page("Watery Words", "spineraks-org/ArchipelagoWateryWords", r"Website\d*\.zip", "Website/index.html")
+
+# Free games, or their engine. We bring all of it.
+alone("Celeste 64", get("PoryGoneDev/Celeste64", r"Celeste64-Archipelago-v[\w.-]*-win-x64\.zip", "{own}", linux=r"Celeste64-Archipelago-v[\w.-]*-linux-x64\.zip"), program="Celeste64.exe")
+alone("Dracomino", get("DragonWolfLeo/Dracomino", r"Dracomino\.Win\.V[\w.-]*\.zip", "{own}", linux=r"Dracomino\.Linux\.V[\w.-]*\.zip", only="[^/]*/"), program="Dracomino.exe", open_on_linux=[["{own}/Dracomino.x86_64"]])
+alone("Meritous", get("FelicitusNeko/meritous-ap", r"meritous-ap-[\w.-]*-win64\.zip", "{own}", linux=r"meritous-ap-[\w.-]*-linux\.zip"), program="meritous-ap.exe", open_on_linux=[["{own}/meritous-ap"]],
+      write=[{"to": "{own}/meritous-ap.json", "text": '{"ap-enable": true, "server": "{host}", "port": {port}, "password": null, "slotname": "{name}"}'}])
+alone("PixelDraw", get("TheOmnipresence/PixelDraw", r"Windows\.zip", "{own}", linux=r"Linux\.zip"), program="Windows.exe", open_on_linux=[["{own}/Linux"]])
+alone("Door to Door Door Salesman", get("TheOmnipresence/DoorSalesman", r"Windows\.zip", "{own}", linux=r"Linux\.zip"), program="Windows.exe", open_on_linux=[["{own}/Linux"]])
+alone("Bumper Stickers", get("FelicitusNeko/FlixelBumpStik", r"bumpstik-ap-[\w.-]*-windows\.zip", "{own}", linux=r"bumpstik-ap-[\w.-]*-linux\.zip"), program="BumpStikAP.exe", open_on_linux=[["{own}/BumpStikAP"]])
+alone("BK Simulator", get("BK-Simulator/BK-Simulator", r"BKSim_Win_x64_[\w.]*\.zip", "{own}", linux=r"BKSim_Linux_x64_[\w.]*\.zip"), program="BKSim_Win_x64.exe", open_on_linux=[["{own}/BKSim_Linux_x64"]])
+alone("Cowtastic Cafe", get("zane31415/APCowtasticCafe", r"CowtasticCafe-Windows-v[\w.-]*\.zip", "{own}", linux=r"CowtasticCafe-Linux-v[\w.-]*\.zip", only="[^/]*/"), program="Cowtastic Cafe.exe", open_on_linux=[["{own}/Cowtastic_Cafe.x86_64"]])
+alone("Yet Another Rhythm Game (YARG)", get("energymaster22/YARGAPClient", r"YARGAPClient_[\w.-]*_Windows\.zip", "{own}", linux=r"YARGAPClient_[\w.-]*_Linux\.zip", only="[^/]*/"), program="YARG.exe",
+      open_on_linux=RECIPES["YARG (Guitar Hero/Rockband)"]["open_on_linux"], once="YARG needs songs of your own. In its settings, show it the folder they are in.")
+AUS = ("ThatOneGuy27/Archipelago-aus", r"AnUntitledStory-AP-[\w.-]*\.zip")
+alone("An Untitled Story", get(*AUS, "{own}", only="[^/]*/"), get(*AUS, "{own}=AnUntitledStory.exe", only=r"[^/]*/AnUntitledStory[^/]*\.exe$"), program="AnUntitledStory.exe")
+TYRIAN = ("KScl/TyrianArchipelago", r"aptyrian-x64-Release\.zip")
+alone("Tyrian / Tyrian 2000", get(*TYRIAN, "{own}", only="[^/]*/"), get(*TYRIAN, "{own}=aptyrian.exe", only=r"[^/]*/aptyrian[^/]*\.exe$"), get("=https://www.camanis.net/tyrian/tyrian21.zip", ".*", "{own}/data", only="[^/]*/"), program="aptyrian.exe")
+RECIPES["Tyrian / Tyrian 2000"].update(open=[["{own}/aptyrian.exe", "--connect={name}:@{address}"]], type_in=False)
+alone("Iji", get("Minish-Link/Iji-Archipelago", r"IjiRandomizer[\w.-]*\.zip", "{own}", only="[^/]*/"), program="iji.exe")
+alone("Hero Core", get("Minish-Link/HeroCore-Archipelago", r"HeroCoreRandomizer[\w.-]*\.zip", "{own}", only="[^/]*/"), program="herocore.exe")
+alone("Angband", get("zane31415/APangband", r"APAngband-win64\.zip", "{own}", only="[^/]*/"), program="angband.exe")
+alone("Vespadian", get("Quinn-Patrick/Archipelago-Vespadian", r"vespadian\.zip", "{own}"), program="vespadian.exe")
+alone("ChecksMate (Chess)", get("chesslogic/chessv", r"APMW-ChessV-Release-[\w.-]*\.zip", "{own}", only="[^/]*/"), program="ChessV.exe", dotnet="7.0")
+alone("OpenTTD Cargolock", get("kbab13reel/openttd-archipelago", r"openttd-cargolock-archipelago-v[\w.-]*-win64\.zip", "{own}", only="[^/]*/"), program="openttd.exe")
+alone("Super Cat Planet", get("lone01/scp", r"CatPlanetSuperAP\.zip", "{own}", only="[^/]*/"), program="CatPlanetSuper.exe")
+
+# Old games with a free engine, which only need the player's own files
+APDOOM = get("Daivuk/apdoom", r"APDOOM_[\w.-]*\.zip", "{own}")
+DOOM = [["{own}/crispy-apdoom.exe", "-apserver", "{address}", "-applayer", "{name}", "-game"]]
+mod("DOOM 1993", APDOOM, get("", "{game}/base/DOOM.WAD|{game}/DOOM.WAD|{game}/rerelease/DOOM.WAD", "{own}=DOOM.WAD"), steam=2280, open=[DOOM[0] + ["doom"]], type_in=False)
+mod("DOOM II", APDOOM, get("", "{game}/base/DOOM2.WAD|{game}/base/doom2/DOOM2.WAD|{game}/rerelease/DOOM2.WAD", "{own}=DOOM2.WAD"), steam=2280, open=[DOOM[0] + ["doom2"]], type_in=False)
+mod("Heretic", APDOOM, get("", "{game}/base/HERETIC.WAD|{game}/base/heretic/HERETIC.WAD|{game}/dos/base/HERETIC.WAD|{game}/rerelease/HERETIC.WAD", "{own}=HERETIC.WAD"), steam=3286930,
+    open=[["{own}/crispy-apheretic.exe", "-apserver", "{address}", "-applayer", "{name}"]], type_in=False)
+add("Faxanadu", files=[{"setting": "frapelago.", "title": "Faxanadu (USA)"}], get=[get("Daivuk/Daxanadu", r"Daxanadu\w*\.zip", "{own}"), get("", "{file}", "{own}=Faxanadu (U).nes")], open=[["{own}/Daxanadu.exe"]], type_in=True)
+add("Perfect Dark", files=[{"setting": "frapelago.", "title": "Perfect Dark (USA, version 1.1, as a .z64)", "md5s": ["e03b088b6ac9e0080440efed07c1e40f"]}],
+    get=[get("ajeloom/Perfect-Dark-PC-AP", r"pd-ap-x86_64-windows-v[\w.-]*\.zip", "{own}", only="[^/]*/"), get("", "{file}", "{own}/data=pd.ntsc-final.z64")], open=[["{own}/pd.x86_64.exe"]], type_in=True)
+# This one left Steam, so the player shows us its folder.
+mod("Duke Nukem 3D", get("randomcodegen/NBloodAP", r"NBloodAP\.zip", "{own}"), get("", "{game}/DUKE3D.GRP", "{own}=DUKE3D.GRP"), program="DUKE3D.GRP", open=[["{own}/rednukemAP.exe"]])
+
+# Games by Capcom, with the framework they share
+REF = "praydog/REFramework"
+mod("Resident Evil 2 Remake", get(REF, r"RE2_TDB66\.zip", "{game}"), get("=https://github.com/FuzzyGamesOn/RE2R_AP_Client/archive/HEAD.zip", ".*", "{game}", only="[^/]*/"), steam=883710, once="In Steam, right-click the game, press Properties, then Betas, and choose dx11_non-rtx.")
+mod("Resident Evil 3 Remake", get("praydog/REFramework-nightly", r"RE3\.zip", "{game}"), get("TheRealSolidusSnake/RE3R_AP_Client", r"reframework\w*\.zip", "{game}"), steam=952060)
+mod("Resident Evil 7", get(REF, r"RE7\.zip", "{game}"), get("=https://github.com/ElGrenier/RE7_AP_Client/archive/HEAD.zip", ".*", "{game}", only="[^/]*/"), steam=418370)
+mod("Dead Rising Deluxe Remastered", get("Str8UpWHITE64/DRAP", r"DRAP_[\d.]*\.zip", "{game}"), steam=2527390)
+mod("Resident Evil 4 Remake", get("LiterallyMetaphorical/RE4R-AP-Wizard", r"RE4R-AP-Wizard-v[\w.-]*-win-x64\.zip", "{own}", linux=r"re4r-ap-launcher-v[\w.-]*-linux-x64\.tar\.gz", only="[^/]*/"), steam=2050650, open=[["{own}/RE4R.AP.Launcher.exe"]], **ONLY_WINDOWS)
+
+# More mods
+mod("Flipwitch", get("Witchybun/FlipwitchAPClient", r"Flipwitch[\w.-]*\.zip", "{game}"), steam=2131950)
+mod("Delivering Hope", get("StellatedCUBE/Delivering-Hope-Archipelago", r"DeliveringHopeArchipelago\.zip", "{game}"), steam=3278930)
+mod("Noita - Enemysanity", get("madolinn/NoitaArchipelago", r"NoitaArchipelago-mod\.zip", "{game}/mods/archipelago"), steam=881100, once="In the game, open Mods and turn on Archipelago. Allow unsafe mods there if it asks.")
+mod("Slay the Princess — The Pristine Cut", get("Overlord-Draconic-Fire/SlayThePrincessArchipelago", r"SlayThePrincessArchipelago\.zip", "{game}/game"), steam=1989270)
+mod("Call of Duty: Black Ops 3 - Zombies", get("colin969/bo3_archipelago", r"BO3APMod[\w.-]*\.zip", "{game}/mods"), steam=311210, once="In the game's menu, open Mods and load bo3_archipelago.")
+mod("Star Wars: Episode 1 Racer", get("wcolding/SWR_AP_Client", r"SWR_AP_Client_[\d.]*\.zip", "{game}"), steam=808910)
+TYGER = get("ElusiveFluffy/TygerFramework", r"XInput9_1_0\.dll", "{game}")
+mod("Ty The Tasmanian Tiger HD Remaster (PC)", TYGER, get("xMcacutt/TygerMemory1", r"TygerMemory\.dll", "{game}/Plugins/Dependencies"), get("xMcacutt-Archipelago/Ty1AP-Client", r"Ty1AP-Client\.zip", "{game}/Plugins", only=r"Ty1AP-Client\.dll$"),
+    get("xMcacutt-Archipelago/Ty1AP-Client", r"Ty1AP-Client\.zip", "{game}", only=r"Patch_PC\.rkv$"), steam=411960)
+unity("Bloons Tower Defense 6", 960090, "melonloader", ("Matt41321/BloonsArchipelago", r"BloonsArchipelago\.dll"), ("doombubbles/BTD-Mod-Helper", r"Btd6ModHelper\.dll"))
+mod("Rayman 2: The Great Escape", get("spitfirex86/Ray2Fix", r"Ray2Fix_[\d.]*\.zip", "{game}"), get("spitfirex86/Twofold", r"Twofold_[\d.]*\.zip", "{game}"), get("spitfirex86/R2Console", r"R2Console_v[\d.]*\.zip", "{game}"),
+    get("Aeltumn/Rayman2AP", r"Rayman2AP\.zip", "{game}"), program="Rayman2.exe", open=[["{game}/Ray2x.exe"]], once="This needs the version from GOG.")
+mod("Command & Conquer: Mental Omega", get("Heinki/Mental-Omega-Randomizer", r"MentalOmegaRandomizer\.exe", "{game}"), program="MentalOmegaClient.exe", open=[["{game}/MentalOmegaRandomizer.exe"]], **ONLY_WINDOWS)
+mod("Stella", steam=2940840, once="In the game's main menu, choose Archipelago.")

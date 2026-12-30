@@ -434,7 +434,9 @@ impl Archipelago {
                 continue; // a shared game stays with the version it was started with
             }
             if get.repo.is_empty() {
-                let file = as_it_is_spelled(Path::new(&fill(&get.file, &values)));
+                // Shops lay out some games in different ways, so there can be several places to look.
+                let places: Vec<_> = get.file.split('|').map(|f| as_it_is_spelled(Path::new(&fill(f, &values)))).collect();
+                let file = places.iter().find(|f| f.exists()).unwrap_or(&places[0]).clone();
                 const MISSING: &str = "Part of this game is missing. Check its files in Steam, then press Play again.";
                 values.insert("own", own_part.display().to_string());
                 let mut before = |path: &Path| if ours { Ok(()) } else { Journal::open(&self.data, &game.id).about_to_write(path) };
@@ -529,6 +531,10 @@ impl Archipelago {
                 let emulator = emulator.as_ref().or_say(BROKEN)?;
                 words = emulator.command.iter().cloned().chain(words.drain(1..)).collect();
                 env = json!(emulator.env);
+            } else if first.ends_with(".html") && first.starts_with(&values["own"]) {
+                let page = as_it_is_spelled(Path::new(&first)).display().to_string();
+                wait_for = Some(page.clone());
+                words = opener(&page);
             } else if first.starts_with("https://") || first.starts_with("steam://") {
                 words = opener(&first);
             } else {
@@ -712,7 +718,7 @@ mod tests {
         let mut notes = vec![];
         for get in &mut recipe.get {
             if get.repo.is_empty() {
-                touch(Path::new(&fill(&get.file, &values)));
+                touch(Path::new(&fill(get.file.split('|').next().unwrap(), &values)));
             }
             if get.changes { // there's no real game to change
                 get.changes = false;
@@ -733,6 +739,13 @@ mod tests {
         let plan = ap.prepare_recipe(game, &recipe, &connection, None, "CODE").await.map_err(|e| e.0)?;
         let ours: Vec<String> = Journal::open(&data, &game.id).placed.iter().map(|p| p.path.strip_prefix(place).unwrap_or(&p.path).display().to_string()).collect();
         notes.push(format!("{} files placed, such as {:?}", ours.len(), &ours[..ours.len().min(4)]));
+        let _ = walk(&data.join("play"), &mut |path| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+            if name.contains("connection") && [".ini", ".json", ".txt", ".cfg"].iter().any(|e| name.ends_with(e)) {
+                println!("RECIPE FILE {name}: {:?}", std::fs::read_to_string(path).unwrap_or_default().chars().take(500).collect::<String>());
+            }
+            Ok(())
+        });
         for step in plan["open"].as_array().unwrap() {
             let Some(program) = step["wait_for"].as_str().map(Path::new) else { continue };
             if !program.is_file() {
