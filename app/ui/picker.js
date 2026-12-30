@@ -2,7 +2,8 @@
 const SHOWN = 60;
 
 /** How much of the setup we can do, best first. */
-function effort({ play }) {
+function effort({ play, broken }) {
+  if (broken) return { order: 9, text: "Can't be played right now. Its author has to fix it first." };
   if (play.guided) return { order: 3, text: "You set this one up with a guide." };
   if (play.console && !play.console.rom) return { order: 2, text: "Needs your own copy as a file. The rest is done for you." };
   if (play.steam) return { order: 1, text: "Needs the game from Steam. The rest is done for you." };
@@ -12,8 +13,9 @@ function effort({ play }) {
 function card(game, chosen) {
   const button = el("button", { type: "button", className: "game" }, game.title,
     el("small", {}, game.about), el("small", { className: effort(game).order < 3 ? "good" : "" }, effort(game).text),
-    !game.stable && el("small", { className: "warn" }, "Still rough: it may break partway through."),
+    !game.stable && !game.broken && el("small", { className: "warn" }, "Still rough: it may break partway through."),
     game.adult && el("small", { className: "warn" }, "18+ or unrated"));
+  button.disabled = Boolean(game.broken);
   button.addEventListener("click", async () => {
     say(""); button.disabled = true; button.firstChild.textContent = "Getting the settings…";
     try { await chosen(); } catch (error) { say(error); }

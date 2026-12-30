@@ -115,3 +115,4 @@ input[type=checkbox] { width: 20px; min-height: 20px; margin: 0; accent-color: v
 .steps-list h2::before { content: counter(step) ". "; } .steps-list p { margin: 6px 0 12px; }
 .where { display: grid; gap: 10px; } .where .row span { width: 72px; } .where p { margin: 0; }
 #error.fine { color: var(--good); border-color: var(--good); background: #08140c; }
+button.pick { margin: 10px 0 16px; }

@@ -120,9 +120,9 @@ function gathering(data, link, refresh) {
     el("h2", {}, "Your game"),
     mine ? el("div", { className: "mine" }, card(mine, () => pick(mine)), el("div", {},
       me.ready && el("p", {}, settingsLine(data.code, me.game)), el("button", { type: "button", onclick: () => picker(data.code) }, "Pick another game")))
-      : el("button", { type: "button", className: "main", onclick: () => picker(data.code) }, "Pick your game"),
+      : el("button", { type: "button", className: "main pick", onclick: () => picker(data.code) }, "Pick your game"),
     getIt(data.needs, me.game, ""),
-    me.host && start,
+    me.host && mine && start,
     el("div", { className: "actions" }, ...leave(data, me.host ? "Close this game" : "Leave")),
   );
 }

@@ -26,6 +26,9 @@ pub struct Game {
     /// Marked 18+ or unrated on the community's list.
     #[serde(default)]
     pub adult: bool,
+    /// Its add-on is missing or doesn't work with the newest Archipelago, so nobody can play it right now.
+    #[serde(default)]
+    pub broken: bool,
     /// The community add-on, for games that don't come with Archipelago.
     #[serde(default)]
     pub addon: Option<Release>,
