@@ -206,7 +206,7 @@ async fn snes_games_connect() {
     let ap = Archipelago::new(runtime.as_ref(), data.path());
     let mut game = games::find("APQuest").unwrap();
     let wanted = GameFile { setting: "test.rom".into(), title: "Test".into(), md5s: vec![] };
-    game.play = Play::Console(Console { rom: None, files: vec![wanted.clone()], snes: true });
+    game.play = Play::Console(Console { rom: None, files: vec![wanted.clone()], snes: true, own: None });
     assert_eq!(ap.missing(&game).len(), 1);
     ap.show_file(&wanted, &data.path().join("test.sfc")).unwrap();
     assert!(ap.missing(&game).is_empty());

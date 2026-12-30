@@ -43,6 +43,13 @@ def https(url):
     return url if url and url.startswith("https://") else None
 
 
+# Games that come with Archipelago but whose program isn't part of the game's own code.
+OWN_CLIENTS = {"Ocarina of Time": ("OoT Client", "connector_oot.lua"), "The Legend of Zelda": ("Zelda 1 Client", "connector_tloz.lua"),
+               "MegaMan Battle Network 3": ("MMBN3 Client", "connector_mmbn3.lua"), "Links Awakening DX": ("Links Awakening DX Client", "connector_ladx_bizhawk.lua"),
+               "Adventure": ("Adventure Client", "connector_adventure.lua")}
+CLIENTS = {"Zillion": "Zillion Client", "ChecksFinder": "ChecksFinder Client", "Undertale": "Undertale Client", "Secret of Evermore": "SNI Client"}
+
+
 def describe(game, addon, report, world):
     name = world["game"]
     files = [f for f in world.get("files") or [] if f["kind"].endswith(("FilePath", "RomPath")) and not f["kind"].startswith("Optional") and not f["exe"]
@@ -72,6 +79,14 @@ def describe(game, addon, report, world):
         if not told["create"]:
             del told["create"]
             told["broken"] = True
+    if not addon and name == "SMZ3":  # made from two games
+        snes, wanted = True, [{"setting": "sm_options.rom_file", "title": "Super Metroid (JU)", "md5s": ["21f3e98df4780ee1c667b84e57d88675"]},
+                              {"setting": "lttp_options.rom_file", "title": "ALTTP v1.0 J", "md5s": ["03a63945398191337e896e5771f77173"]}]
+    if not addon and name in OWN_CLIENTS:
+        told["play"] = {"console": {"files": [f for f in wanted if f["setting"].endswith(".rom_file")], "own": dict(zip(("client", "script"), OWN_CLIENTS[name]))}}
+        if name == "Ocarina of Time":
+            told["about"] = "Nintendo 64 games may not run on Linux."
+        return told
     if snes or emulated and (files or not patched):
         told["play"] = {"console": {"files": wanted or [{"setting": f"frapelago.{told['id']}", "title": game["game"]}]}}
         if snes:
@@ -84,6 +99,8 @@ def describe(game, addon, report, world):
     client = max(clients, key=lambda c: alike(c["name"].replace("Client", ""), name))["name"] if clients else None
     if not client:
         client = "SNI Client" if any(s["game"] == name for s in report.get("sni") or []) else "BizHawk Client" if emulated else None
+    if not addon and name in CLIENTS:
+        client = CLIENTS[name]
     guided = {"guide": https(game.get("guide")), "files": https(game.get("download")), "client": client}
     told["play"] = {"guided": {k: v for k, v in guided.items() if v}}
     return told

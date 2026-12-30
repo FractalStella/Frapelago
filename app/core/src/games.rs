@@ -154,6 +154,18 @@ pub struct Console {
     /// Super Nintendo games connect through one more program, SNI.
     #[serde(default)]
     pub snes: bool,
+    /// Older games have an Archipelago program and BizHawk script of their own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own: Option<OwnClient>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OwnClient {
+    /// Its name in Archipelago's launcher.
+    pub client: String,
+    /// The script's name in Archipelago's `data/lua`.
+    pub script: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -172,6 +184,7 @@ pub fn hook(name: &str) -> Option<&'static str> {
         "cave_story" => Some(include_str!("../../hooks/cave_story.py")),
         "create" => Some(include_str!("../../hooks/create.py")),
         "client" => Some(include_str!("../../hooks/client.py")),
+        "own_client" => Some(include_str!("../../hooks/own_client.py")),
         "snes" => Some(include_str!("../../hooks/snes.py")),
         "wizard" => Some(include_str!("../../hooks/wizard.py")),
         "bizhawk" => Some(include_str!("../../hooks/bizhawk.py")),

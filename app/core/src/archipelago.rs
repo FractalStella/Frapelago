@@ -129,9 +129,19 @@ impl Archipelago {
         let have = std::fs::read_to_string(&record).unwrap_or_default();
         let (have_file, have) = have.split_once('\n').unwrap_or_default();
         let have_file = Some(folder.join(have_file)).filter(|f| f.is_file());
+        // GitHub only answers so many questions an hour, so it isn't asked again right away.
+        let checked = std::fs::metadata(&record).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+        if checked.is_some_and(|ago| ago < Duration::from_secs(600)) {
+            if let Some(file) = have_file {
+                return Ok(file);
+            }
+        }
         match self.newest_asset(release).await {
             Ok(asset) if have_file.is_none() || have != asset.stamp() => {
-                let (name, bytes) = keep(&asset.name, download(&asset.browser_download_url).await?)?;
+                let (name, bytes) = match download(&asset.browser_download_url).await.and_then(|bytes| keep(&asset.name, bytes)) {
+                    Err(error) => return have_file.ok_or(error),
+                    Ok(new) => new,
+                };
                 std::fs::write(folder.join("download.part"), bytes).or_say(DISK)?;
                 if let Some(old) = have_file {
                     let _ = std::fs::remove_file(old);
@@ -142,7 +152,12 @@ impl Archipelago {
                 std::fs::write(record, format!("{name}\n{}", asset.stamp())).or_say(DISK)?;
                 Ok(file)
             }
-            Ok(_) => have_file.or_say(DOWNLOAD),
+            Ok(asset) => {
+                let file = have_file.or_say(DOWNLOAD)?;
+                let name = file.file_name().unwrap_or_default().to_string_lossy();
+                std::fs::write(record, format!("{name}\n{}", asset.stamp())).or_say(DISK)?; // checked just now
+                Ok(file)
+            }
             Err(error) => have_file.ok_or(error),
         }
     }
@@ -419,9 +434,11 @@ impl Archipelago {
                 }
                 // BizHawk names saves after the file, so every shared game gets its own name.
                 let file = patch.map(|p| self.save_patch(game, p, &self.data.join("play").join(code), code)).transpose()?;
-                let mut command = self.hook(if console.snes { "snes" } else { "bizhawk" })?;
+                let mut command = self.hook(if console.own.is_some() { "own_client" } else if console.snes { "snes" } else { "bizhawk" })?;
                 command.arg(file.unwrap_or_default()).arg(login(connection)).arg(json!(files).to_string()).arg(emulator.to_string());
-                if console.snes {
+                if let Some(own) = &console.own {
+                    command.arg(&own.client).arg(&own.script);
+                } else if console.snes {
                     let file = if cfg!(windows) { r"sni-.*windows-amd64\.zip" } else { r"sni-.*linux-amd64\.tar\.xz" };
                     let sni = Release { repo: "alttpo/sni".into(), file: file.into(), inside: None };
                     command.arg(self.newest_file(&sni, &self.data.join("files/sni"), "mods/sni", as_it_is).await?);
