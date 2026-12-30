@@ -683,7 +683,7 @@ impl Archipelago {
                 words.splice(..1, changer.iter().cloned());
             } else if first == "emulator" {
                 let emulator = emulator.as_ref().or_say(BROKEN)?;
-                wait_for = words.get(1).cloned();
+                wait_for = words.iter().skip(1).find(|w| !w.starts_with("--")).cloned();
                 let mut game: Vec<_> = words.drain(1..).map(|w| if emulator.name == "dolphin" { format!("--exec={w}") } else { w }).collect();
                 if let (true, Some(file)) = (emulator.name == "bizhawk", game.last_mut()) {
                     // It names saves after the file, so every shared game gets its own name.
@@ -904,8 +904,15 @@ mod tests {
         }
         recipe.change.iter().map(|c| fill(&c.to, &values)).filter(|p| !p.starts_with('{')).for_each(|p| touch(Path::new(&p)));
         for file in &recipe.files {
-            let shown = place.join("shown").join(format!("{}.iso", file.setting));
+            let shown = place.join("shown").join(format!("{}.{}", file.setting, if file.page.is_some() { "zip" } else { "iso" }));
             touch(&shown);
+            if file.page.is_some() { // a pretend download, with what we look for in it
+                let mut zip = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+                for inside in file.has.iter().flat_map(|h| h.split('|')) {
+                    zip.start_file(inside.replace('\\', ""), zip::write::SimpleFileOptions::default()).unwrap();
+                }
+                std::fs::write(&shown, zip.finish().unwrap().into_inner()).unwrap();
+            }
             let mut all = ap.files();
             all.insert(file.setting.clone(), shown);
             std::fs::create_dir_all(&data).unwrap();

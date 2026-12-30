@@ -396,6 +396,12 @@ pub struct GameFile {
     /// The versions that work, if the add-on says so.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub md5s: Vec<String>,
+    /// For a mod that only its own site may hand out: the page to get it from. The player downloads it there and shows it to us.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
+    /// What has to be in that download, so a wrong one is noticed right away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub has: Option<String>,
 }
 
 pub fn hook(name: &str) -> Option<&'static str> {

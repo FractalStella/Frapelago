@@ -475,7 +475,7 @@ mod("Satisfactory", get("satisfactorymodding/ficsit-cli", r"ficsit_windows_amd64
 RECIPES["Satisfactory"]["type_in"] = True
 
 # Games that are a web page
-PAGES = {"Yacht Dice": "https://yacht-dice-ap.netlify.app/", "Autopelago": "https://autopelago.app/", "Paint": "https://mariomantaw.github.io/jspaint", "Layer8Problem": "https://ap-layer8problem.netlify.app",
+PAGES = {"Spinball": "https://spineraks-pinball.netlify.app/", "Yacht Dice": "https://yacht-dice-ap.netlify.app/", "Autopelago": "https://autopelago.app/", "Paint": "https://mariomantaw.github.io/jspaint", "Layer8Problem": "https://ap-layer8problem.netlify.app",
                    "Arkham Horror The Card Game": "https://totox00.github.io/ap-ahlcg/index.html"}
 PAGES |= {
     "Archipeladoku (Sudoku)": "https://galdiuz.github.io/archipeladoku/", "Chests 'n' Keys": "https://not-aoyama.github.io/ChestsNKeys-Web/", "Elementipelago": "https://elementipelago.peppidesu.dev/",
@@ -855,6 +855,22 @@ disc("The Legend of Zelda: The Wind Waker", "USA, as an .iso", get("tanjo3/wwran
 disc("The Legend of Zelda: Skyward Sword", "USA, version 1.00, as an .iso", get("Battlecats59/SS_APWorld", r"SS_APPatcher[\w.-]*\.zip", "{own}", only="(?:.*/)?"),
      write=[MADE], first=[["unless", "{own}/made/*.iso", "{own}/sspatcher.exe", "--apssr", "{patch}", "--output-folder", "{own}/made"]], open=[["emulator", "{own}/made/*.iso"]], once="A window opens and asks for your copy of the game. Show it, press Randomize, wait until it says that it's done, and close it. Then the game opens.")
 
+# Its program only comes with a whole copy of Archipelago. It opens the game itself.
+SETTLERS = "{game}/extra2/shr/maps/user"
+add("The Settlers: Heritage of Kings", program="bin/settlershok.exe", get=[
+        get("=https://github.com/ZorkManu/ArchipelagoSettlersHeritageOfKingsLauncherInstallation/archive/HEAD.zip", ".*", "{own}/program", only="[^/]*/"),
+        get("=https://github.com/ZorkManu/ArchipelagoS5Mappack/archive/HEAD.zip", ".*", SETTLERS, only="[^/]*/"),
+        get("=https://github.com/mcb5637/s5CommunityLib/archive/5761a4634eaf36c5d6689b4830e14baf2e217d43.zip", ".*", SETTLERS + "/EMS/tools/s5CommunityLib", only="[^/]*/")],
+    write=[{"to": "{own}/set.py", "text": """import json, os, sys
+game, folder = sys.argv[1:]
+for part in ("", "lib"):  # it looks next to itself, and it isn't clear where that is once it's packed
+    with open(os.path.join(folder, part, "settlers_config.json"), "w", encoding="utf-8") as file:
+        json.dump({"game_path": game, "gdb_path": None}, file)
+"""}], first=[["{python}", "{own}/set.py", "{game}", "{own}/program"]], client=None,
+    open=[["{own}/program/ArchipelagoSettlersHeritageOfKingsClient.exe", "--connect", "{name}@{address}"]],
+    once="This needs the Gold Edition with the Legends expansion. The Steam version has to be turned into it first, with a program called S5Updater. "
+         "Before your first game, open Legends yourself and start the map called __archipelago_init once. After that, press a mission in the window that opens.", **ONLY_WINDOWS)
+
 # This one has a window of its own and keeps what the player told it, so we only fill in our part of that.
 steam("Path of Exile", steam=238960, client=None, type_in=False, get=[get("stubobis1/Path-of-Exile-Archipelago-Client", r"(?i)PoE.Archipelago.Client[. -]v?\d[\w.-]*\.exe", "{own}=Client.exe")],
       write=[{"to": "{own}/set.py", "text": """import json, os, sys
@@ -1179,6 +1195,28 @@ reloaded("Persona 5 Royal", "P5R.exe", "p5rpc.randomizer.archipelago_randomizer"
          loader=[g["to"].rpartition("/")[2] for g in P5R], write=[{"to": "{own}/User/Mods/p5rpc.randomizer.archipelago_randomizer/Config.json",
          "text": '{"SaveDirectory": "{own}/ap", "ServerAddress": "{address}", "ServerPassword": "", "SlotName": "{name}", "LogDebug": false}'}, {"to": "{own}/ap/about.txt", "text": "What Archipelago has to remember about this game."}])
 
+reloaded("Persona 5 Royal (luigiarc)", "P5R.exe", "luigi.p5r.archipelago", *P5R, get("LuigiARC/Persona5AP.Client", r"(?i)Persona.5.AP[\w.-]*\.zip", "{own}/Mods/luigi.p5r.archipelago", only=r"(?:Persona.5.AP/|luigi\.p5r\.archipelago/|P5RArchipelago/)?"), steam=1687950, type_in=False,
+         loader=[g["to"].rpartition("/")[2] for g in P5R], write=[{"to": "{own}/User/Mods/luigi.p5r.archipelago/Connection.json", "text": '{"Host": "{address}", "Slot": "{name}", "AutoConnect": true}'}],
+         once="Start a new game. It connects after the casino at the start. F9 opens the menu for it.")
+
+# Some mods may only be handed out by their own site. The launcher opens it, and the player shows it the download.
+def theirs(title, page, has):
+    return {"setting": "frapelago.", "title": title, "page": page, "has": has}
+
+
+NEXUS = "https://www.nexusmods.com/"
+steam("Baldur's Gate 3 - Trials of Tav", steam=1086940, settings={"bg3tot.world_options.root_directory": "{local}/Larian Studios/Baldur's Gate 3"},
+      files=[theirs("the mod AdvancedTTSpells", NEXUS + "baldursgate3/mods/14429?tab=files", r"[^/]*TTSpells[^/]*\.pak|AdvancedTTSpells\.pak")],
+      get=[get("Norbyte/bg3se", r"BG3SE-Updater-\d+\.zip", "{game}/bin"), get("", "{file}", "{local}/Larian Studios/Baldur's Gate 3/Mods", only=r"(?:.*/)?[^/]*\.pak"),
+           get("Zoltun456/Archipelago-BG3-ToT", r"Archipelago-BG3-Trials[\w.-]*\.zip", "{local}/Larian Studios/Baldur's Gate 3/Mods", only=r"(?:.*/)?ArchipelagoToT\.pak")],
+      once="The first time, turn on AdvancedTTSpells and Trials of Tav in the game's Mod Manager, start a new game and say yes to what Trials of Tav asks.")
+steam("Lobotomy Corporation", steam=568220, files=[theirs("BaseMod", NEXUS + "lobotomycorporation/mods/2?tab=files", r"Managed/LobotomyBaseModLib\.dll")],
+      get=[get("", "{file}", "{game}/LobotomyCorp_Data", only=r"(?:[^/]*basemod(?:[^s/][^/]*)?/)?(?:(?:[^/]*/)?LobotomyCorp_Data/)?"), get("Kli333/LobCorp-AP", r"LobCorp-AP-Mod[\w.-]*\.zip", "{game}/LobotomyCorp_Data/BaseMods")], **ONLY_WINDOWS)
+add("Hytale", open=[["{python}", "{own}/open.py"]], client=None,
+    write=[{"to": "{own}/open.py", "text": "import os\nprogram = os.path.join(os.environ.get('ProgramFiles', 'C:/Program Files'), 'Hypixel Studios', 'Hytale Launcher', 'hytale-launcher.exe')\nif os.path.exists(program):\n    os.startfile(program)\n"}], type_in=True, files=[theirs("the mod Hytelago", "https://www.curseforge.com/hytale/mods/hytelago/files/all", r"hytelago[^/]*\.jar")],
+    get=[get("", "{file}", "{roaming}/Hytale/UserData/Mods")], once="Open Hytale, right-click your world, turn on Hytelago under Mods, and open the world. In the chat, type /op self. Then type /arch-connect with the address, "
+    "the number after the colon and your name, with spaces between them.", **ONLY_WINDOWS)
+
 # Browsers based on Chromium can open with an extension, in a profile of its own.
 EXTENSION = """import os, shutil, subprocess, sys
 own, page = sys.argv[1:3]
@@ -1198,7 +1236,7 @@ SPACE, CARTOGRAP, BROKEN_TIME = (f"https://{p}" for p in ("berserker66.itch.io/s
 alone("A Space Archipelago", get(SPACE, r"ASpaceArchipelago_[\w.-]*_win64\.zip", "{own}", linux=r"ASpaceArchipelago_[\w.-]*_linux64\.tar\.gz", only="to be found out"), program="ASpaceArchipelago.exe")
 alone("CartogrAP", get(CARTOGRAP, r"cartograp-windows\.zip", "{own}", linux=r"cartograp-linux\.zip"), program="CartogrAP.exe", open_on_linux=[["{own}/CartogrAP.x86_64"]])
 alone("Time is broken again", get(BROKEN_TIME, r"timeisbrokenagain\.exe", "{own}"), program="timeisbrokenagain.exe")
-alone("Lakelands", get("https://ninjakakes.itch.io/lakelands", r"Lakelands\.zip", "{own}", only="to be found out"), program="lakelands.exe")
+alone("Lakelands", get("https://ninjakakes.itch.io/lakelands", r"Lakelands\.zip", "{own}", only="Lakelands/"), program="Lakelands.exe")
 
 # Its player's name is in the game's own settings, and the mod only listens to the player it was told about.
 VINTAGE = """import json, os, pathlib, sys

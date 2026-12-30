@@ -676,8 +676,21 @@ impl Archipelago {
                 return Err(Error(format!("That file isn't the version of {} that works. Another region or release might.", wanted.title)));
             }
         }
+        let mut path = path.to_path_buf();
+        if wanted.page.is_some() { // people empty their downloads folder, so this one is kept
+            let name = path.file_name().or_say(DISK)?.to_owned();
+            let bytes = std::fs::read(&path).or_say("Couldn't open that file.")?;
+            if !holds(wanted, &name.to_string_lossy(), &bytes) {
+                return Err(Error(format!("That file isn't {}. Pick the one you just downloaded from its page.", wanted.title)));
+            }
+            let folder = self.data.join("shown").join(&wanted.setting);
+            let _ = std::fs::remove_dir_all(&folder);
+            std::fs::create_dir_all(&folder).or_say(DISK)?;
+            path = folder.join(name);
+            std::fs::write(&path, bytes).or_say(DISK)?;
+        }
         let mut files = self.files();
-        files.insert(wanted.setting.clone(), path.into());
+        files.insert(wanted.setting.clone(), path);
         std::fs::write(self.data.join("game-files.json"), json!(files).to_string()).or_say(DISK)
     }
 
@@ -940,10 +953,9 @@ async fn itch(page: &str, pattern: &regex::Regex) -> Result<Asset> {
     for part in text.split("data-upload_id=\"").skip(1) {
         let id: String = part.chars().take_while(char::is_ascii_digit).collect();
         let Some(mut name) = find(r#"title="([^"]+)" class="name""#, part).or_else(|| find(r#"class="name" title="([^"]+)""#, part)).map(|n| unescape_html(&n)) else { continue };
-        if pattern.is_match(&name) && !name.contains(['/', '\\']) {
-            if !name.ends_with(".apworld") && name.to_lowercase().contains("apworld") {
-                name += ".apworld"; // some have a title there instead
-            }
+        let titled = if name.ends_with(".apworld") || !name.to_lowercase().contains("apworld") { name.clone() } else { format!("{name}.apworld") }; // some have a title there instead
+        if (pattern.is_match(&name) || pattern.is_match(&titled)) && !name.contains(['/', '\\']) {
+            name = titled;
             let changed = find(r#"(?s)class="(?:version_name|upload_date)"[^>]*>(?:\s*<abbr title=")?([^"<]+)"#, part).unwrap_or_default();
             let url = ask(format!("{page}/file/{id}?source={from}&as_props=1&after_download_lightbox=true"), &cookies).await?;
             return Ok(Asset { name, browser_download_url: url, created_at: changed, updated_at: id });
@@ -1109,6 +1121,13 @@ fn unpack_dolphin(bytes: Vec<u8>, folder: &Path, url: &str) -> Result<()> {
     std::fs::write(folder.join("frapelago.txt"), url).or_say(DISK)
 }
 
+/// Whether a download is the one that was asked for.
+fn holds(wanted: &GameFile, name: &str, bytes: &[u8]) -> bool {
+    let Some(has) = wanted.has.as_ref().and_then(|h| regex::Regex::new(&format!("(?i)^(?:.*/)?(?:{h})$")).ok()) else { return true };
+    has.is_match(name) || crate::recipe::unpacked(name, bytes).and_then(|files| files.ok())
+        .is_some_and(|files| files.iter().any(|(path, _)| has.is_match(&path.to_string_lossy().replace('\\', "/"))))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1159,6 +1178,10 @@ mod tests {
         assert!(zip::ZipArchive::new(std::io::Cursor::new(fixed)).unwrap().by_name("some_game/__init__.py").is_ok());
         let twice = zip(&[("some_game.apworld", &good)]);
         assert_eq!(super::addon(None, "Title.apworld", twice).unwrap(), ("some_game.apworld".into(), good.clone()));
+        let wanted: super::GameFile = serde_json::from_value(serde_json::json!({ "setting": "a.b", "title": "the mod", "page": "https://x", "has": "x64/loader\\.dll" })).unwrap();
+        assert!(super::holds(&wanted, "a.zip", &zip(&[("mod/x64/Loader.dll", b"")])));
+        assert!(!super::holds(&wanted, "a.zip", &zip(&[("mod/readme.txt", b"")])));
+        assert!(!super::holds(&wanted, "a.exe", b"MZ"));
         assert!(super::addon(None, "x.apworld", b"nonsense".to_vec()).is_err());
     }
 }

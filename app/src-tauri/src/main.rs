@@ -195,6 +195,16 @@ fn open_page(game: String, files: bool) -> Result<()> {
     }
 }
 
+/// Open the page where the player gets a mod that only its own site may hand out.
+#[tauri::command]
+fn open_file_page(app: State<'_, App>, game: String, setting: String) -> Result<()> {
+    let file = app.archipelago.missing(&games::find(&game)?).into_iter().find(|f| f.setting == setting);
+    match file.and_then(|f| f.page).filter(|p| p.starts_with("https://")) {
+        Some(page) => steam::open(&page),
+        None => Err(Error("This has no page to open.".into())),
+    }
+}
+
 #[tauri::command]
 fn open_workshop(id: u64) -> Result<()> {
     steam::ask(&format!("url/CommunityFilePage/{id}"))
@@ -350,7 +360,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, needs_to_create, pick_file, pick_settings, pick_made, open_page, open_workshop, connection, save_patch, get_in_steam, find_myself, play
+            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, needs_to_create, pick_file, pick_settings, pick_made, open_page, open_workshop, open_file_page, connection, save_patch, get_in_steam, find_myself, play
         ])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");
