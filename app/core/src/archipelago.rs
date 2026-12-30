@@ -77,6 +77,8 @@ impl Archipelago {
     fn command(&self, script: &str) -> Command {
         let mut command = Command::new(&self.python);
         command.arg(script).current_dir(&self.home).stdin(Stdio::null());
+        // Archipelago's own downloads run without Python's self-checks, and some add-ons only work that way.
+        command.env("PYTHONOPTIMIZE", "1");
         command.env("SKIP_REQUIREMENTS_UPDATE", "1").env("PYTHONDONTWRITEBYTECODE", "1").env("PYTHONUTF8", "1");
         command.env_remove("PYTHONHOME").env_remove("PYTHONPATH");
         #[cfg(windows)]
@@ -102,7 +104,9 @@ impl Archipelago {
                 }
             }
             tar::Archive::new(flate2::read::GzDecoder::new(std::io::BufReader::new(archive))).unpack(&to)?;
-            std::fs::create_dir_all(to.join("archipelago/logs"))?; // some add-ons expect it
+            for folder in ["logs", "output"] { // some add-ons expect these
+                std::fs::create_dir_all(to.join("archipelago").join(folder))?;
+            }
             std::fs::write(stamp, version) // last, so a half unpacked one is done over
         })
         .await
@@ -157,11 +161,22 @@ impl Archipelago {
             true => format!("{}/releases?limit=50", release.repo),
             false => format!("{}/repos/{}/releases?per_page=50", self.github, release.repo),
         };
-        let mut found: Vec<Published> = serde_json::from_slice(&download(&url).await?).or_say(DOWNLOAD)?;
-        found.sort_by_key(|r| r.prerelease); // keeps newest first within each kind
-        let names: Vec<_> = found.iter().flat_map(|r| &r.assets).map(|a| a.name.clone()).collect();
-        found.into_iter().flat_map(|r| r.assets).find(|a| pattern.is_match(&a.name) && !a.name.contains(['/', '\\']))
-            .ok_or_else(|| format!("no {} in {}: {names:?}", release.file, release.repo)).or_say(DOWNLOAD)
+        let mut preview = None;
+        for page in 1..=8 {
+            let found: Vec<Published> = serde_json::from_slice(&download(&format!("{url}&page={page}")).await?).or_say(DOWNLOAD)?;
+            let last = found.len() < 50;
+            for published in found {
+                let Some(asset) = published.assets.into_iter().find(|a| pattern.is_match(&a.name) && !a.name.contains(['/', '\\'])) else { continue };
+                if !published.prerelease {
+                    return Ok(asset);
+                }
+                preview.get_or_insert(asset);
+            }
+            if last {
+                break;
+            }
+        }
+        preview.ok_or_else(|| format!("no {} in {}", release.file, release.repo)).or_say(DOWNLOAD)
     }
 
     /// The settings a game has, for the wizard to ask about.
@@ -217,17 +232,27 @@ impl Archipelago {
             let text = json!({ "name": player.name, "game": game, game: options }).to_string();
             std::fs::write(input.join(format!("{i:03}.yaml")), text).or_say(DISK)?;
         }
-        let run = self
-            .command("Generate.py")
-            .arg("--player_files_path").arg(&input)
-            .arg("--outputpath").arg(&output)
-            .kill_on_drop(true)
-            .output();
-        let done = tokio::time::timeout(Duration::from_secs(900), run)
-            .await
-            .or_say("Creating the game took too long. Try again, or try other settings.")?
-            .or_say(BROKEN)?;
-        let _ = std::fs::write(self.data.join("create.log"), [&done.stdout[..], &done.stderr[..]].concat());
+        let mut tries = 0;
+        let done = loop {
+            let run = self
+                .hook("create")?
+                .arg(json!(self.files()).to_string())
+                .arg("--player_files_path").arg(&input)
+                .arg("--outputpath").arg(&output)
+                .kill_on_drop(true)
+                .output();
+            let done = tokio::time::timeout(Duration::from_secs(900), run)
+                .await
+                .or_say("Creating the game took too long. Try again, or try other settings.")?
+                .or_say(BROKEN)?;
+            let said = [&done.stdout[..], &done.stderr[..]].concat();
+            let _ = std::fs::write(self.data.join("create.log"), &said);
+            tries += 1;
+            // Items are placed at random, and now and then they don't fit. Another roll usually does.
+            if done.status.success() || tries == 4 || !String::from_utf8_lossy(&said).contains("FillError") {
+                break done;
+            }
+        };
         let made = std::fs::read_dir(&output).or_say(DISK)?.flatten().map(|e| e.path())
             .find(|p| p.extension().is_some_and(|e| e == "zip"));
         let Some(file) = made.filter(|_| done.status.success()) else {
@@ -312,6 +337,10 @@ impl Archipelago {
         // BizHawk stops to warn about settings from another version of itself, though it reads them fine.
         let name = std::fs::read_to_string(folder.join("frapelago.txt")).or_say(DISK)?;
         settings["PreferredCores"]["SNES"] = "BSNESv115+".into(); // the one Archipelago's games are made for
+        // Its way of saying "whatever works, or no sound". Otherwise it stops to complain on a PC without speakers.
+        if !(cfg!(windows) && (settings["SoundOutputMethod"] == 2 || settings["SoundOutputMethod"] == "OpenAL")) {
+            settings["SoundOutputMethod"] = 3.into();
+        }
         settings["LastWrittenFrom"] = name.split('-').nth(1).unwrap_or_default().into();
         std::fs::write(&config, settings.to_string()).or_say(DISK)?;
         let config = format!("--config={}", config.display());
@@ -409,6 +438,15 @@ impl Archipelago {
     /// The files the player still has to show us before they can play this.
     pub fn missing(&self, game: &Game) -> Vec<GameFile> {
         let Play::Console(Console { rom: None, files, .. }) = &game.play else { return vec![] };
+        self.not_shown(files)
+    }
+
+    /// The files the host still has to show us before a shared game with this one can be created.
+    pub fn missing_to_create(&self, game: &Game) -> Vec<GameFile> {
+        self.not_shown(&game.create)
+    }
+
+    fn not_shown(&self, files: &[GameFile]) -> Vec<GameFile> {
         let have = self.files();
         files.iter().filter(|f| !have.get(&f.setting).is_some_and(|p| p.is_file())).cloned().collect()
     }

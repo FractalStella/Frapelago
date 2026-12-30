@@ -75,6 +75,8 @@ async function lobby(code) {
     const data = await invoke("lobby", { code });
     const mine = games.find(g => g.game === data.players.find(p => p.name === data.you)?.game);
     data.needs = mine ? await invoke("needs", { game: mine.game }) : { steam: false, files: [] };
+    const chosen = [...new Set(data.players.map(p => p.game).filter(name => games.some(g => g.game === name)))];
+    data.toCreate = data.state === "open" && data.players.find(p => p.name === data.you)?.host ? await invoke("needs_to_create", { games: chosen }) : [];
     if (current !== code) return;
     const now = JSON.stringify(data);
     if (now !== drawn) { drawn = now; (data.state === "open" ? gathering : started)(data, link, refresh); }
@@ -112,6 +114,7 @@ function gathering(data, link, refresh) {
     copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 1500);
   });
   const start = action("Start", "Creating your game. This can take a minute…", async () => { await invoke("start", { code: data.code }); await refresh(); }, "main");
+  if (data.toCreate.length) { start.disabled = true; start.textContent = "Show the game files first"; }
   if (waiting.length) { start.disabled = true; start.textContent = !me.ready ? "Pick your game first" : `Waiting for ${waiting.length === 1 ? waiting[0] : waiting.length + " players"}`; }
   show("lobby",
     el("div", { className: "top" }, el("h1", {}, me.host ? "Invite your friends" : "You're in"),
@@ -122,6 +125,9 @@ function gathering(data, link, refresh) {
       me.ready && el("p", {}, settingsLine(data.code, me.game)), el("button", { type: "button", onclick: () => picker(data.code) }, "Pick another game")))
       : el("button", { type: "button", className: "main pick", onclick: () => picker(data.code) }, "Pick your game"),
     getIt(data.needs, me.game, ""),
+    data.toCreate.length > 0 && el("div", { className: "missing" },
+      el("p", {}, "Some games can only be created on a computer that has the game's file. If you don't have one of these, ask the friend who picked it to host instead."),
+      ...data.toCreate.map(([game, file]) => action(`Pick ${file.title}`, "Pick the file…", () => invoke("pick_file", { game, setting: file.setting })))),
     me.host && mine && start,
     el("div", { className: "actions" }, ...leave(data, me.host ? "Close this game" : "Leave")),
   );

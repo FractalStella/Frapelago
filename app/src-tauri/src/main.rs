@@ -130,10 +130,22 @@ async fn needs(app: State<'_, App>, game: String) -> Result<Needs> {
     Ok(Needs { steam, files: app.archipelago.missing(&game) })
 }
 
+/// What the host still has to show us before this shared game can be created: files, and whose game each is for.
+#[tauri::command]
+async fn needs_to_create(app: State<'_, App>, games: Vec<String>) -> Result<Vec<(String, GameFile)>> {
+    let mut missing = vec![];
+    for name in games {
+        let game = games::find(&name)?;
+        missing.extend(app.archipelago.missing_to_create(&game).into_iter().map(|file| (name.clone(), file)));
+    }
+    Ok(missing)
+}
+
 /// Let the player show us their copy of a console game. False if they changed their mind.
 #[tauri::command]
 async fn pick_file(handle: AppHandle, app: State<'_, App>, game: String, setting: String) -> Result<bool> {
-    let wanted = app.archipelago.missing(&games::find(&game)?).into_iter().find(|f| f.setting == setting);
+    let game = games::find(&game)?;
+    let wanted = [app.archipelago.missing(&game), app.archipelago.missing_to_create(&game)].concat().into_iter().find(|f| f.setting == setting);
     let Some(wanted) = wanted else { return Ok(true) };
     let (send, picked) = tokio::sync::oneshot::channel();
     handle.dialog().file().set_title(format!("Where is {}?", wanted.title)).pick_file(move |file| drop(send.send(file)));
@@ -245,7 +257,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, pick_file, open_page, connection, save_patch, get_in_steam, find_myself, play
+            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, needs_to_create, pick_file, open_page, connection, save_patch, get_in_steam, find_myself, play
         ])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");

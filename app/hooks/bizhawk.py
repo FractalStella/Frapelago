@@ -15,7 +15,7 @@ import Utils  # noqa: E402
 from worlds._bizhawk import context  # noqa: E402
 
 for setting, file in files.items():
-    group, name = setting.split(".")
+    group, name = setting.rsplit(".", 1)
     if group in settings.get_settings():
         setattr(settings.get_settings()[group], name, file)
 

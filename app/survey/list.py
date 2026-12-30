@@ -15,11 +15,22 @@ def plain(name):
     return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower())
 
 
+ROMAN = {"ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "x": 10, "xi": 11, "xii": 12, "xiii": 13, "xiv": 14, "xv": 15, "xvi": 16}
+
+
+def number(name):
+    """Which part of a series this is. Mega Man X2 is not Mega Man X."""
+    words = re.findall(r"[a-z]+|\d+", re.sub(r"\(.*?\)", "", name.replace("_", " ").lower()))
+    found = {int(w) if w.isdigit() else ROMAN[w] for w in words if w.isdigit() and len(w) < 4 or w in ROMAN} - {1, 10, 64}
+    return found
+
+
 def alike(a, b):
+    other = number(a) != number(b)
     a, b = plain(a), plain(b)
     if a == b:
         return 2
-    return difflib.SequenceMatcher(None, a, b).ratio() + (.3 if len(min(a, b, key=len)) > 4 and (a in b or b in a) else 0)
+    return -.5 * other + difflib.SequenceMatcher(None, a, b).ratio() + (.3 if len(min(a, b, key=len)) > 4 and (a in b or b in a) else 0)
 
 
 def pattern(name):
@@ -34,7 +45,7 @@ def https(url):
 
 def describe(game, addon, report, world):
     name = world["game"]
-    files = [f for f in world.get("files") or [] if f["kind"] in ("UserFilePath", "LocalFilePath", "FilePath") and not f["exe"]
+    files = [f for f in world.get("files") or [] if f["kind"].endswith(("FilePath", "RomPath")) and not f["kind"].startswith("Optional") and not f["exe"]
              and re.search(r"rom|iso|disc|cart|black|white|dump", f["name"]) and not re.search(r"tracker|ut_|pack|start|export", f["name"])]
     emulated = [b for b in report.get("bizhawk") or [] if b["game"] == name]
     snes = not emulated and files and any(s["game"] == name for s in report.get("sni") or [])
@@ -48,15 +59,20 @@ def describe(game, addon, report, world):
         told["addon"] = {"repo": addon["repo"].replace("/blob/", "/raw/"), "file": pattern(addon["file"])}
         if addon.get("inside"):
             told["addon"] = {"repo": addon["repo"], "file": "(?i)" + re.sub(r"(?:\d+[._-])+\d+", r"[\\w.-]+", re.escape(addon["inside"]).replace("\\-", "-").replace("\\.", ".").replace(".", "\x00")).replace("\x00", "\\."), "inside": addon["file"]}
+    wanted = [{"setting": f"{world['settings_key']}.{f['name']}", "title": f["about"] or game["game"], "md5s": f["md5s"]} for f in files]
+    for file in wanted:
+        file["title"] = re.sub(r"(?i)\s*\b(rom|iso)?\s*file\b\.?", "", file["title"]).strip() or game["game"]
+        file["md5s"] = [m for m in file["md5s"] if re.fullmatch(r"(?i)[0-9a-f]{32}", m)]
+        if not file["md5s"]:
+            del file["md5s"]
     if not world.get("made"):
-        told["broken"] = True
+        # It got as far as asking for the game's own file, which we don't have to try it with.
+        asked = re.search(r"does not exist, but \w+Settings\.(\w+) is required", " ".join(world.get("why") or []))
+        told["create"] = [f for f in wanted if asked and f["setting"].endswith("." + asked[1])]
+        if not told["create"]:
+            del told["create"]
+            told["broken"] = True
     if snes or emulated and (files or not patched):
-        wanted = [{"setting": f"{world['settings_key']}.{f['name']}", "title": f["about"] or game["game"], "md5s": f["md5s"]} for f in files]
-        for file in wanted:
-            file["title"] = re.sub(r"(?i)\s*\b(rom|iso)?\s*file\b\.?", "", file["title"]).strip() or game["game"]
-            file["md5s"] = [m for m in file["md5s"] if re.fullmatch(r"(?i)[0-9a-f]{32}", m)]
-            if not file["md5s"]:
-                del file["md5s"]
         told["play"] = {"console": {"files": wanted or [{"setting": f"frapelago.{told['id']}", "title": game["game"]}]}}
         if snes:
             told["play"]["console"]["snes"] = True
@@ -89,7 +105,7 @@ for game in games:
     best = choose(game)
     several = len([1 for a in game["addons"].values() for w in a.get("report", {}).get("worlds", [])])
     score = alike(best[2]["game"], game["game"]) if best else 0
-    if not best or score < .6 and several > 1:  # an author with many games, and none of them is this one
+    if not best or score < .6 and (several > 1 or number(best[2]["game"]) - number(game["game"])):  # its author made other games' add-ons too
         reason = "; ".join(game["fetch_errors"])[:90] or ("add-on doesn't load" if game["addons"] else "no add-on found")
         notes.append(("LEFT OUT", game["game"], reason))
         link = https(game.get("guide")) or https(game.get("download"))

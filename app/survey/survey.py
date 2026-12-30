@@ -55,7 +55,12 @@ def repo(url):
 def releases_of(url):
     """A project's releases, in GitHub's words, wherever it is hosted."""
     if repo(url):
-        return repo(url), json.loads(get(f"https://api.github.com/repos/{repo(url)}/releases?per_page=30", api=True))
+        found = []
+        for page in range(1, 9):  # some authors keep many games in one place
+            found += json.loads(get(f"https://api.github.com/repos/{repo(url)}/releases?per_page=50&page={page}", api=True))
+            if len(found) < 50 * page:
+                break
+        return repo(url), found
     m = re.match(r"https://gitlab\.com/([^/]+/[^/]+)", url)
     if m:
         found = json.loads(get(f"https://gitlab.com/api/v4/projects/{urllib.parse.quote(m[1], safe='')}/releases"))
@@ -177,7 +182,7 @@ def fetch(work, part):
 
 
 def run(command, folder, seconds):
-    env = {"PATH": os.environ["PATH"], "HOME": folder, "SKIP_REQUIREMENTS_UPDATE": "1", "PYTHONUTF8": "1", "QT_QPA_PLATFORM": "offscreen"}
+    env = {"PATH": os.environ["PATH"], "HOME": folder, "SKIP_REQUIREMENTS_UPDATE": "1", "PYTHONUTF8": "1", "QT_QPA_PLATFORM": "offscreen", "PYTHONOPTIMIZE": "1"}
     try:
         done = subprocess.run(command, cwd=folder, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=seconds)
         return done.returncode, done.stdout[-3000:] + done.stderr
@@ -192,6 +197,7 @@ def inspect(ap, python, addon=None, game=None):
         shutil.copytree(ap, home, copy_function=os.link)
         os.makedirs(f"{home}/custom_worlds", exist_ok=True)
         os.makedirs(f"{home}/logs", exist_ok=True)
+        os.makedirs(f"{home}/output", exist_ok=True)
         if addon:
             # Archipelago only loads an add-on whose file is named after the folder inside it.
             addon["folder"] = tidy(f"{addon['path']}/addon")
@@ -209,7 +215,10 @@ def inspect(ap, python, addon=None, game=None):
             os.makedirs(f"{home}/out")
             json.dump({"name": "Player", "game": world["game"], world["game"]: {}}, open(f"{home}/in/a.yaml", "w"))
             start = time.time()
-            code, said = run([python, "Generate.py", "--player_files_path", f"{home}/in", "--outputpath", f"{home}/out"], home, 400)
+            for world["tries"] in range(1, 5):  # items are placed at random, and now and then they don't fit
+                code, said = run([python, "Generate.py", "--player_files_path", f"{home}/in", "--outputpath", f"{home}/out"], home, 400)
+                if "FillError" not in said:
+                    break
             made = glob.glob(f"{home}/out/*.zip")
             world["seconds"] = round(time.time() - start)
             world["made"] = bool(made) and code == 0
@@ -228,7 +237,7 @@ def helper(home, python, component, game, made):
     """Open a game's own Archipelago program the way the launcher does, and see how far it gets without the game."""
     port = 20000 + int(home.split("/")[-2].encode().hex(), 16) % 40000
     log = {"env": {"PATH": os.environ["PATH"], "HOME": home, "SKIP_REQUIREMENTS_UPDATE": "1", "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1",
-                   "DISPLAY": os.environ.get("DISPLAY", ""), "LIBGL_ALWAYS_SOFTWARE": "1", "SDL_AUDIODRIVER": "dummy", "BROWSER": "true"},
+                   "PYTHONOPTIMIZE": "1", "DISPLAY": os.environ.get("DISPLAY", ""), "XAUTHORITY": os.environ.get("XAUTHORITY", ""), "LIBGL_ALWAYS_SOFTWARE": "1", "SDL_AUDIODRIVER": "dummy", "BROWSER": "true"},
            "cwd": home, "stdin": subprocess.DEVNULL, "stderr": subprocess.STDOUT, "start_new_session": True}
     shutil.copy(f"{HERE}/../hooks/client.py", f"{home}/frapelago_client.py")
     patch = next((n for n in made if not n.endswith((".archipelago", ".txt"))), "")

@@ -35,6 +35,9 @@ pub struct Game {
     /// The game itself, for free games that may be passed on.
     #[serde(default)]
     pub files: Option<Files>,
+    /// The player's own game files that creating a shared game with this one takes, on the host's computer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub create: Vec<GameFile>,
     pub play: Play,
 }
 
@@ -129,6 +132,7 @@ pub struct GameFile {
 pub fn hook(name: &str) -> Option<&'static str> {
     match name {
         "cave_story" => Some(include_str!("../../hooks/cave_story.py")),
+        "create" => Some(include_str!("../../hooks/create.py")),
         "client" => Some(include_str!("../../hooks/client.py")),
         "snes" => Some(include_str!("../../hooks/snes.py")),
         "wizard" => Some(include_str!("../../hooks/wizard.py")),
@@ -168,7 +172,7 @@ mod tests {
                 }
                 super::Play::Console(console) => {
                     assert!(!console.files.is_empty(), "{}", game.id);
-                    assert!(console.files.iter().all(|f| f.setting.split('.').count() == 2), "{}", game.id);
+                    assert!(console.files.iter().all(|f| f.setting.contains('.')), "{}", game.id);
                 }
             }
             assert_eq!(games.iter().filter(|g| g.id == game.id || g.game == game.game).count(), 1, "{}", game.id);

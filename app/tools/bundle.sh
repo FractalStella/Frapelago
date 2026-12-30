@@ -13,6 +13,9 @@ rm -rf runtime/archipelago/{.git,.github,test,WebHostLib}
 extra=(); [ "$(uname -s)" = Linux ] && extra=(pysdl2-dll)  # for Linux games that expect SDL2 to be there
 # Some games and older add-ons still import pkg_resources, which newer setuptools dropped.
 uv pip install --python "$python" --break-system-packages --link-mode copy -r runtime/archipelago/requirements.txt 'setuptools<81' requests "${extra[@]}"
+for needs in runtime/archipelago/worlds/*/requirements.txt; do
+  uv pip install --python "$python" --break-system-packages --link-mode copy -r "$needs" || { echo "::error::$needs didn't install"; exit 1; }
+done
 for mod in mods/*/; do
   dotnet build -c Release -v q --nologo -o "runtime/mods/build" "$mod"
   mv "runtime/mods/build/Frapelago.dll" "runtime/mods/$(basename "$mod").dll"
