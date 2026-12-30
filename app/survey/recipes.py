@@ -19,6 +19,11 @@ def get(repo, file, to, **more):
     return {"repo": repo, "file": file, "to": to, **more}
 
 
+# Some mods may only be handed out by their own site. The launcher opens it, and the player shows it the download.
+def theirs(title, page, has):
+    return {"setting": "frapelago.", "title": title, "page": page, "has": has}
+
+
 def steam(*names, **more):
     """The game is opened from Steam, and its Archipelago program does the rest."""
     for name in names:
@@ -993,7 +998,7 @@ add("Gato Roboto B-Side", steam=916730, say=["/auto_patch {game}"], keep=["{game
 steam("System Shock 2", steam=866570, get=[get("https://codeberg.org/api/v1/repos/Partatio/SS2-Apworld", r"Archipelago\.kpf", "{game}/mods", packed=True)], settings={"ss2_options.ss2_path": "{user}/Saved Games/Nightdive Studios/System Shock 2 Remastered"},
       once="Play the 25th Anniversary Remaster once before this. In it, press New Game, then Mods, and choose Archipelago.")
 SIMS = "{documents}/Electronic Arts/The Sims 4"
-steam("The Sims 4", steam=1222670, get=[get("Simsipelago/Sims4ArchipelagoMod", r"s4ap\.zip", SIMS + "/Mods"), get("DeviantGameMods/Sims4CommunityLibrary", r"sims4communitylib\.v[\d.]*\.zip", SIMS + "/Mods"), get("=https://lot51.cc/api/mods/927/download/ajax", ".*", SIMS + "/Mods")],
+steam("The Sims 4", steam=1222670, get=[get("Simsipelago/Sims4ArchipelagoMod", r"s4ap\.zip", SIMS + "/Mods"), get("DeviantGameMods/Sims4CommunityLibrary", r"sims4communitylib\.v[\d.]*\.zip", SIMS + "/Mods"), get("", "{file}", SIMS + "/Mods")], files=[theirs("the mod Lot 51 Core Library", "https://lot51.cc/mods/core-library", r"[^/]*lot51[^/]*\.ts4script|[^/]*core[^/]*\.ts4script")],
       settings={"sims4_options.mods_folder": SIMS + "/Mods"}, change=[{"to": SIMS + "/Options.ini", "find": r"scriptmodsenabled\s*=\s*0", "with": "scriptmodsenabled = 1"}, {"to": SIMS + "/Options.ini", "find": r"modsdisabled\s*=\s*1", "with": "modsdisabled = 0"}])
 add("Five Nights at Freddy's Pentalogy", steam=319510, get=[get("EmpressMango/Archipelago-FNaFP", r"FNaF-Pentalogy-Launcher\.exe", "{ap}/FNaF Pentalogy")],
     settings={"fnafp_options.steam_path": "{game}/..", "fnafp_options.pentalogy_save_path": "{roaming}/MMFApplications"}, say=["first:/auto_patch"], open=[], write=[{"to": "{roaming}/MMFApplications/.frapelago", "text": ""}],
@@ -1199,11 +1204,6 @@ reloaded("Persona 5 Royal", "P5R.exe", "p5rpc.randomizer.archipelago_randomizer"
 reloaded("Persona 5 Royal (luigiarc)", "P5R.exe", "luigi.p5r.archipelago", *P5R, get("LuigiARC/Persona5AP.Client", r"(?i)Persona.5.AP[\w.-]*\.zip", "{own}/Mods/luigi.p5r.archipelago", only=r"(?:Persona.5.AP/|luigi\.p5r\.archipelago/|P5RArchipelago/)?"), steam=1687950, type_in=False,
          loader=[g["to"].rpartition("/")[2] for g in P5R], write=[{"to": "{own}/User/Mods/luigi.p5r.archipelago/Connection.json", "text": '{"Host": "{address}", "Slot": "{name}", "AutoConnect": true}'}],
          once="Start a new game. It connects after the casino at the start. F9 opens the menu for it.")
-
-# Some mods may only be handed out by their own site. The launcher opens it, and the player shows it the download.
-def theirs(title, page, has):
-    return {"setting": "frapelago.", "title": title, "page": page, "has": has}
-
 
 NEXUS = "https://www.nexusmods.com/"
 steam("Baldur's Gate 3 - Trials of Tav", steam=1086940, settings={"bg3tot.world_options.root_directory": "{local}/Larian Studios/Baldur's Gate 3"},
