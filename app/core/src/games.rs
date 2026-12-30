@@ -112,6 +112,9 @@ pub struct Recipe {
     /// A program in the game's folder, for games that aren't in Steam. The player shows us the folder once.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub program: Option<String>,
+    /// What that folder is, if it isn't just the game's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
     /// Which of the player's own files it takes, such as a console game.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<GameFile>,

@@ -909,7 +909,7 @@ mod tests {
             if file.page.is_some() { // a pretend download, with what we look for in it
                 let mut zip = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
                 for inside in file.has.iter().flat_map(|h| h.split('|')) {
-                    zip.start_file(inside.replace('\\', ""), zip::write::SimpleFileOptions::default()).unwrap();
+                    zip.start_file(inside.replace("[^/]*", "x").replace('\\', ""), zip::write::SimpleFileOptions::default()).unwrap();
                 }
                 std::fs::write(&shown, zip.finish().unwrap().into_inner()).unwrap();
             }

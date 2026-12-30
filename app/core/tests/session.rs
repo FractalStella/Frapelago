@@ -220,7 +220,7 @@ async fn snes_games_connect() {
     std::fs::write(data.path().join("test.sfc"), rom).unwrap();
     let ap = Archipelago::new(runtime.as_ref(), data.path());
     let mut game = games::find("APQuest").unwrap();
-    let wanted = GameFile { setting: "test.rom".into(), title: "Test".into(), md5s: vec![] };
+    let wanted = GameFile { setting: "test.rom".into(), title: "Test".into(), md5s: vec![], page: None, has: None };
     game.play = Play::Console(Console { rom: None, files: vec![wanted.clone()], snes: true, own: None, dolphin: None, page: None, make: None, cores: Default::default() });
     assert_eq!(ap.missing(&game).len(), 1);
     ap.show_file(&wanted, &data.path().join("test.sfc")).unwrap();

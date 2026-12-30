@@ -1217,6 +1217,75 @@ add("Hytale", open=[["{python}", "{own}/open.py"]], client=None,
     get=[get("", "{file}", "{roaming}/Hytale/UserData/Mods")], once="Open Hytale, right-click your world, turn on Hytelago under Mods, and open the world. In the chat, type /op self. Then type /arch-connect with the address, "
     "the number after the colon and your name, with spaces between them.", **ONLY_WINDOWS)
 
+# Bartz24's randomizers make the player's game themselves. FF12Mods.cs in FFModdingWPF says where these loaders go.
+ZODIAC = dict(steam=595520, **ONLY_WINDOWS)
+LOADERS = [theirs("the mod External File Loader", NEXUS + "finalfantasy12/mods/170?tab=files", r"x64/modules/ff12-file-loader\.dll"), theirs("the mod Lua Loader", NEXUS + "finalfantasy12/mods/171?tab=files", r"modules/ff12-lua-loader\.dll")]
+
+
+def loaders(first, second):
+    return [get("", first, "{game}/x64", only=r"(?:.*/)?x64/"), get("", first, "{game}/x64", only=r"(?:.*/)?dinput[^/]*/"), get("", second, "{game}/x64/modules", only=r"(?:[^/]*/)*?modules/")]
+
+
+steam("Final Fantasy XII: Open World", files=[*LOADERS, theirs("the VM script tools", NEXUS + "finalfantasy12/mods/124?tab=files", r"ff12-text\.exe"), theirs("the mod The Insurgent's Manifesto", NEXUS + "finalfantasy12/mods/218?tab=files", r"data/x64/scripts/TheInsurgentsManifesto\.lua")],
+      get=[get("Bartz24/Archipelago", r"FF12Randomizer[\d.]*\.7z", "{own}"), *loaders("{file}", "{file2}"), get("", "{file3}", "{own}/data/tools", only=r"(?:.*/)?"),
+           get("", "{file4}", "{game}/x64/scripts", only=r"(?:.*/)?data/x64/scripts/"), get("", "{file4}", "{game}/rando/ps2data", only=r"(?:.*/)?data/mods/deploy/ff12data/ps2data/")],
+      write=[{"to": "{own}/data/RandoPaths.csv", "text": "12;{game}\\x64\\FFXII_TZA.exe\r\n"}], change=[{"to": "{game}/x64/modules/config/ff12-file-loader.ini", "find": r"\[Paths\]", "with": "[Paths]\r\nrando=rando"}],
+      patch=get("", "", "{own}"), dotnet="8.0", first=[["unless", "{own}/docs/*.zip", "{own}/FF12Rando.exe"]],
+      once="Press Play. In the randomizer that opens, press Load from ZIP/APFF12OW and pick the file with your name in the folder that says FF12Rando. Then press Generate Seed under Finish, and close it when it's done. In the game, play in English and start a new game.", **ZODIAC)
+
+steam("Final Fantasy XII: Trial Mode", files=LOADERS,
+      get=[*loaders("{file}", "{file2}"), get("silasary/FFXII-Trial-Mode-AP-Source", r"test\.zip", "{game}/mods"), get("silasary/FFXII-Trial-Mode-AP-Source", r"ffxii_tm_ap\.lua", "{game}/x64/scripts"),
+           get("silasary/FFXII-Trial-Mode-AP-Source", "FFXII_001", "{own}")], change=[{"to": "{game}/x64/modules/config/ff12-file-loader.ini", "find": r"\[Paths\]", "with": "[Paths]\r\ntest=mods\\test"}],
+      write=[{"to": "{own}/save.py", "text": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs/trial.py")).read()}],
+      first=[["unless", "{own}/saved.txt", "{python}", "{own}/save.py", "{own}", "{documents}/My Games/FINAL FANTASY XII THE ZODIAC AGE"]],
+      once="If you never opened this game before, open it from Steam once first. In the game, load the newest saved game. It's the one that Trial Mode starts from.", **ZODIAC)
+
+NOVA = theirs("the mod manager Nova Chrysalia", "https://mega.nz/file/24gyiB7b#nTIlktJb8ZCo8dXZDxCgwsdHAUDPURQhixSfucypIVg", r"NovaChrysalia\.exe")
+NOVAS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs/nova.py")).read()
+for name, app, repo, file, short, exe, data, program, ending in (
+        ("Final Fantasy XIII-2", 292140, "Bartz24/FFModdingWPF", r"(?i)FF13_?2Randomizer[\d.]*\.7z", "13-2", "alba_data\\prog\\win\\bin\\ffxiii2img.exe", "alba_data", "FF13_2Rando.exe", "APFF132"),
+        ("Final Fantasy XIII - Lightning Returns", 345350, "Bartz24/ArchipelagoLR", r"LRRandomizer[\d.]*\.7z", "LR", "LRFF13.exe", "weiss_data", "LRRando.exe", "APLRFF13")):
+    steam(name, steam=app, files=[NOVA], get=[get(repo, file, "{own}"), get("", "{file}", "{documents}/Nova Chrysalia", only=r"(?:[^/]*/)??(?:Nova[^/]*/)?")], write=[{"to": "{own}/data/RandoPaths.csv", "text": f"{short};{{game}}\\{exe}\r\nNova;{{documents}}\\Nova Chrysalia\\NovaChrysalia.exe\r\n"}, {"to": "{own}/make.py", "text": NOVAS}],
+          patch=get("", "", "{own}"), dotnet="8.0", first=[["unless", "{own}/made.txt", "{python}", "{own}/make.py", "{own}", "{game}/" + data + "/db/resident/wdbpack.bin", "{documents}/Nova Chrysalia/NovaChrysalia.exe", program]],
+          once=f"Press Play. Nova Chrysalia opens first. Show it the game's folder, press Unpack Game Data (EN Audio), wait for that, and close it. In the randomizer that opens next, press Load from ZIP/{ending}, pick the file with your name, press Generate, "
+          "and close it when it's done. Nova opens once more. Install the new pack from the folder that says packs, and close it.", **ONLY_WINDOWS)
+
+# The mod is a PlayStation 3 program of its own. It starts the game that RPCS3 already has, and its makers run a server for it.
+add("Ratchet & Clank", program="rpcs3.exe", client=None, type_in=True, place="You need RPCS3, the PlayStation 3 emulator, with your own copy of Ratchet & Clank HD installed in it (the European NPEA00385 works best). Show us the folder with rpcs3.exe, and you won't be asked again.",
+    get=[get("bordplate/rac1-multiplayer", r"BDUPS3-BORD00001[\w.-]*\.pkg", "{own}=mod.pkg")],
+    write=[{"to": "{game}/config/custom_configs/config_BORD00001.yml", "text": "Net:\n  Internet enabled: Connected\n"}],
+    first=[["unless", "{game}/dev_hdd0/game/BORD00001/PARAM.SFO", "{game}/rpcs3.exe", "--installpkg", "{own}/mod.pkg"]], open=[["{game}/rpcs3.exe", "--no-gui", "{game}/dev_hdd0/game/BORD00001/USRDIR/EBOOT.BIN"]],
+    once="The first time, RPCS3 asks to install Ratchet Multiplayer. Say yes, and close RPCS3 when that's done. In the game, pick the server called Randomizer, make a lobby, and fill in the address there.", **ONLY_WINDOWS)
+
+add("Minecraft: Vault Hunters (Modpack)", program="minecraftinstance.json", client=None, type_in=True, get=[get("Studmuffin2227/VHAPMod", r"vhapmod-[\w.-]*\.jar", "{game}/mods")], open=[["{python}", "{own}/open.py"]],
+    write=[{"to": "{own}/open.py", "text": "import webbrowser\nwebbrowser.open('curseforge://')\n"}],
+    place="You need the free modpack Vault Hunters Official Modpack (3rd Ed). Install it with the CurseForge app, which needs your own Minecraft: Java Edition. In CurseForge, right-click the pack and press Open Folder to see where it is. Then show us that folder, and you won't be asked again.",
+    once="In CurseForge, press Play on Vault Hunters. Make a new singleplayer world. In the chat, type /apconnect with the address, the number after the colon and your name, with spaces between them.")
+
+steam("Monster Hunter World", steam=582010, client=None, type_in=True, keep=["{game}/nativePC"], dotnet="8.0",
+      files=[theirs("the mod Stracker's Loader", NEXUS + "monsterhunterworld/mods/1982?tab=files", r"loader\.dll"), theirs("the mod Performance Booster and Plugin Extender", NEXUS + "monsterhunterworld/mods/3473?tab=files", r"nativePC/plugins/[^/]*\.dll")],
+      get=[get("", "{file}", "{game}", only=r"(?:[^/]*loader[^/]*/)?"), get("", "{file2}", "{game}/nativePC", only=r"(?:.*/)?nativePC/"), get("QPL22/MHW_Archipelago", r"MHWGenerator[\w.-]*\.zip", "{own}")],
+      write=[{"to": "{own}/make.py", "text": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs/mhw.py")).read()}], first=[["{python}", "{own}/make.py", "{own}", "{game}"]],
+      once="Your saved game may be changed, so keep a copy of it. The first time, a window asks where to connect and where Monster Hunter World is. Fill it in. In the game, connect in the window next to it or in the chat.", **ONLY_WINDOWS)
+
+BUTR = [get(f"BUTR/Bannerlord.{n}", rf"Bannerlord\.{n}[\w.-]*\.(?:7z|zip)", "{game}/Modules", only="Modules/") for n in ("Harmony", "ButterLib", "UIExtenderEx")]
+steam("Mount & Blade II: Bannerlord", steam=261550, client=None, files=[theirs("the mod Archipelago for Bannerlord", NEXUS + "mountandblade2bannerlord/mods/11783?tab=files", r"SubModule\.xml")],
+      get=[*BUTR, get("Aragas/Bannerlord.MBOptionScreen", r"Bannerlord\.MBOptionScreen[\w.-]*\.(?:7z|zip)|MCMv5[\w.-]*\.(?:7z|zip)", "{game}/Modules", only="Modules/"), get("", "{file}", "{game}/Modules", only="(?:Modules/)?")],
+      write=[{"to": "{documents}/Mount and Blade II Bannerlord/Configs/ModSettings/Global/BannerlordArchipelago/BannerlordArchipelago_v1.json", "text": '{"Host": "{host}", "Port": "{port}", "SlotName": "{name}", "Password": ""}'},
+             {"to": "{own}/play.py", "text": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs/bannerlord.py")).read()}],
+      open=[["{python}", "{own}/play.py", "{game}"]], once="Start a new campaign. It connects by itself. It needs the War Sails DLC.", **ONLY_WINDOWS)
+steam("No Rest for the Wicked", steam=1371980, client=None, files=[theirs("the mod Wicked Randomizer", NEXUS + "norestforthewicked/mods/33?tab=files", r"[^/]*Randomizer[^/]*\.dll")],
+      get=[melon("0.7.3"), get("", "{file}", "{game}/Mods", only=r"(?:.*/)?"), get("=https://api.nuget.org/v3-flatcontainer/archipelago.multiclient.net/6.7.0/archipelago.multiclient.net.6.7.0.nupkg", ".*", "{game}/Mods", only=r"lib/net6\.0/Archipelago\.MultiClient\.Net\.dll")],
+      write=[{"to": "{game}/Mods/archipelago_config.json", "text": '{"host": "{address}", "slot_name": "{name}", "password": "", "auto_connect": true}'}],
+      once="The mod was made for the game's version called Together Hotfix 7. If the game doesn't open with it, look for that version in Steam: right-click the game, press Properties, then Betas. In the game, start a new realm.", **ONLY_WINDOWS)
+add("Beat Saber", program="Beat Saber.exe", client=None, type_in=True, patch=get("", "", "{game}/Playlists"), get=[get("CurrentlyPending/BeatSaberAP", r"BeatSaberAP_bundle\.dll", "{game}/Plugins")],
+    place="You need Beat Saber 1.40.8, which is older than the one in Steam. The free program BSManager (bsmanager.io) gets it for you with your Steam account. In it, install version 1.40.8, open Mods, turn on BSIPA, BS Utils, SongDetailsCache, SiraUtil, BeatSaberMarkupLanguage, "
+    "BeatLeader, BeatSaberPlaylistsLib and PlaylistManager, and press Install. Then open that version's folder from the same menu, and show us which one it is. You won't be asked again.",
+    write=[{"to": "{game}/steam_appid.txt", "text": "620980"}], open=[["{game}/Beat Saber.exe", "--no-yeet"]], once="The very first time, close Beat Saber once it's open and press Play again. In the game, press Archipelago on the left.", **ONLY_WINDOWS)
+add("Archipelacode", client=None, type_in=True, open=[["{python}", "{own}/open.py"]], write=[{"to": "{own}/open.py", "text": "import webbrowser\nwebbrowser.open('vscode:extension/ShackledMars261.archipelacode')\n"}],
+    once="Install Visual Studio Code, which is free, from code.visualstudio.com. Press Play, and press Install on the page that opens in it. Then press Ctrl, Shift and P together, choose Start ArchipelaCode Session, and fill in what it asks. The address is the part before the colon, the port the part after it.")
+alone("vardrain--", get("https://kenan238.itch.io/vardrain", r"(?i).*(?:win|vardrain|zip).*", "{own}", only="to be found out"), get("flingoXD/Archipelago", r"vardrainAP\.xdelta", "{own}=data.win", changes=True), program="vardrain.exe", type_in=True, **ONLY_WINDOWS)
+
 # Browsers based on Chromium can open with an extension, in a profile of its own.
 EXTENSION = """import os, shutil, subprocess, sys
 own, page = sys.argv[1:3]

@@ -1,12 +1,10 @@
 [
- "QPL22/MHW_Archipelago",
- "MLSTRM/ArchipelagoFF132",
+ "QPL22/MHW_Archipelago#(?i).*(README\\.txt|runtimeconfig\\.json)",
  "silasary/FFXII-Trial-Mode-AP-Source",
- "Studmuffin2227/VHAPMod",
  "Zoltun456/Archipelago-BG3-ToT",
- "dghalfor/BannerlordArchipelago",
- "dghalfor/Bannerlord-APWorld",
- "BUTR/Bannerlord.Harmony",
  "BUTR/Bannerlord.MBOptionScreen",
- "Strackeror/MHW-Loader"
+ "BUTR/Bannerlord.ButterLib",
+ "BUTR/Bannerlord.UIExtenderEx",
+ "Bartz24/FFModdingWPF",
+ "bordplate/rac1-multiplayer"
 ]

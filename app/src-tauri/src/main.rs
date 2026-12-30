@@ -116,6 +116,8 @@ struct Needs {
     steam: bool,
     /// The game isn't in Steam, so the player has to show us its folder.
     folder: bool,
+    /// What that folder is, if it isn't just the game's.
+    place: Option<String>,
     windows: bool,
     /// Mods from Steam's Workshop the player still has to press Subscribe for.
     workshop: Vec<u64>,
@@ -133,7 +135,8 @@ async fn needs(app: State<'_, App>, game: String) -> Result<Needs> {
         }
         _ => (false, false, false, vec![]),
     };
-    Ok(Needs { steam, folder, windows, workshop, files: app.archipelago.missing(&game) })
+    let place = match &game.play { Play::Recipe(recipe) => recipe.place.clone(), _ => None };
+    Ok(Needs { steam, folder, place, windows, workshop, files: app.archipelago.missing(&game) })
 }
 
 /// What the host still has to show us before this shared game can be created: files, and whose game each is for.

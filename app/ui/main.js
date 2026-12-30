@@ -96,7 +96,7 @@ function crew(data) {
 /** What the player still has to get or show us, or nothing if they can play. */
 function getIt(needs, game, main) {
   if (needs.windows) return el("div", { className: "missing" }, el("p", {}, `${game} can only connect on Windows for now. You can pick another game, or play this one on a Windows computer.`));
-  if (needs.folder) return el("div", { className: "missing" }, el("p", {}, `You need your own copy of ${game}. Show us the folder it's in, and you won't be asked again.`),
+  if (needs.folder) return el("div", { className: "missing" }, el("p", {}, needs.place || `You need your own copy of ${game}. Show us the folder it's in, and you won't be asked again.`),
     action("Find my game", "Pick the game's folder…", () => invoke("find_myself", { game }), main));
   if (needs.steam) return el("div", { className: "missing" }, el("p", {}, `You need ${game} from Steam. This page notices when it's installed.`),
     action("Get it in Steam", "Opening Steam…", async () => { await invoke("get_in_steam", { game }); await new Promise(r => setTimeout(r, 3000)); }, main),
