@@ -286,10 +286,12 @@ impl Archipelago {
             _ => {}
         }
         let config = self.data.join("bizhawk.ini"); // the player's own settings from here on
-        if !config.exists() {
-            let quiet = json!({ "FirstBoot": false, "UpdateAutoCheckEnabled": false, "SkipOutdatedOsCheck": true });
-            std::fs::write(&config, quiet.to_string()).or_say(DISK)?;
-        }
+        let mut settings = std::fs::read(&config).ok().and_then(|text| serde_json::from_slice(&text).ok()).filter(Value::is_object)
+            .unwrap_or_else(|| json!({ "FirstBoot": false, "UpdateAutoCheckEnabled": false, "SkipOutdatedOsCheck": true }));
+        // BizHawk stops to warn about settings from another version of itself, though it reads them fine.
+        let name = std::fs::read_to_string(folder.join("frapelago.txt")).or_say(DISK)?;
+        settings["LastWrittenFrom"] = name.split('-').nth(1).unwrap_or_default().into();
+        std::fs::write(&config, settings.to_string()).or_say(DISK)?;
         let config = format!("--config={}", config.display());
         if cfg!(windows) {
             return Ok(json!({ "command": [program, config], "folder": folder, "env": {} }));

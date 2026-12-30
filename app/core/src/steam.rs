@@ -1,13 +1,13 @@
 //! Games the player has in Steam: finding them, and putting a mod in them that is only on while they're played from
-//! here. The mod loader (MelonLoader) wakes up through one file, `version.dll`. Without it the game is its normal self.
+//! here. The mod loader (MelonLoader) wakes up through one file next to the game, the switch: `version.dll` or
+//! `winhttp.dll`, depending on its version. Without that file the game is its normal self.
 
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 use crate::{OrSay, Result};
 
-const SWITCH: &str = "version.dll";
-/// Says the switch is ours, and not from a mod loader the player installed.
+/// Names the switch, if it is ours and not from a mod loader the player installed.
 const OURS: &str = "frapelago-mod.txt";
 /// Where the helper mod reads who to connect as.
 const CONNECT: &str = "frapelago.txt";
@@ -89,22 +89,28 @@ pub fn program(folder: &Path) -> Option<(String, bool)> {
 /// Put the mod loader and mods in the game's folder, switched off. `store` keeps the switch meanwhile.
 pub fn install(folder: &Path, store: &Path, loader: &[u8], mods: &[u8], helper: &[u8]) -> Result<()> {
     std::fs::create_dir_all(store).or_say(DISK)?;
-    let theirs = folder.join(SWITCH).exists() && !folder.join(OURS).exists();
+    let switch = names(loader)?.into_iter().map(|n| n.trim_start_matches("./").to_string())
+        .find(|n| n.ends_with(".dll") && !n.contains(['/', '\\'])).or_say("The mod loader has changed, and Frapelago needs an update to use it.")?;
+    let theirs = !folder.join(OURS).exists() && (folder.join(&switch).exists() || folder.join("MelonLoader").exists());
     if !theirs {
-        unpack(loader, folder, |path| if path == Path::new(SWITCH) { store.join(SWITCH) } else { folder.join(path) })?;
-        if !store.join(SWITCH).is_file() {
-            let names: Vec<_> = zip::ZipArchive::new(std::io::Cursor::new(loader)).or_say(DISK)?.file_names().map(String::from).collect();
-            return Err(format!("no {SWITCH} in {names:?}")).or_say(DISK);
-        }
-        std::fs::write(folder.join(OURS), "Frapelago put MelonLoader in this folder.\n").or_say(DISK)?;
-        off(folder)?;
+        off(folder)?; // an older version may have had another switch
+        unpack(loader, folder, |path| if path == Path::new(&switch) { store.join(&switch) } else { folder.join(path) })?;
+        std::fs::write(folder.join(OURS), switch).or_say(DISK)?;
     }
     // Some authors put everything in one more folder.
-    let outer = zip::ZipArchive::new(std::io::Cursor::new(mods)).or_say(DISK)?.file_names()
-        .find_map(|name| name.split_once("Mods/").map(|(outer, _)| outer.to_string())).unwrap_or_default();
+    let outer = names(mods)?.iter().find_map(|name| name.split_once("Mods/").map(|(outer, _)| outer.to_string())).unwrap_or_default();
     unpack(mods, folder, |path| folder.join(path.strip_prefix(&outer).unwrap_or(path)))?;
     std::fs::create_dir_all(folder.join("Mods")).or_say(DISK)?;
     std::fs::write(folder.join("Mods/Frapelago.dll"), helper).or_say(DISK)
+}
+
+/// The file that wakes up the mod loader, if we put it in this game.
+fn switch(folder: &Path) -> Option<String> {
+    std::fs::read_to_string(folder.join(OURS)).ok()
+}
+
+fn names(zipped: &[u8]) -> Result<Vec<String>> {
+    Ok(zip::ZipArchive::new(std::io::Cursor::new(zipped)).or_say(DISK)?.file_names().map(String::from).collect())
 }
 
 fn unpack(bytes: &[u8], folder: &Path, place: impl Fn(&Path) -> PathBuf) -> Result<()> {
@@ -126,36 +132,35 @@ fn unpack(bytes: &[u8], folder: &Path, place: impl Fn(&Path) -> PathBuf) -> Resu
 /// Switch the mod on for the next time the game opens. The helper mod switches it off again as soon as it has.
 pub fn on(game: &Installed, store: &Path, connect: &str) -> Result<()> {
     std::fs::write(game.folder.join(CONNECT), connect).or_say(DISK)?;
-    if game.folder.join(OURS).exists() {
-        std::fs::copy(store.join(SWITCH), game.folder.join(SWITCH)).or_say(DISK)?;
-    }
-    if cfg!(windows) { Ok(()) } else { allow_in_proton(&game.prefix) }
+    let Some(switch) = switch(&game.folder) else { return Ok(()) };
+    std::fs::copy(store.join(&switch), game.folder.join(&switch)).or_say(DISK)?;
+    if cfg!(windows) { Ok(()) } else { allow_in_proton(&game.prefix, switch.trim_end_matches(".dll")) }
 }
 
 /// The game is its normal self again. A mod loader the player installed stays as it was.
 pub fn off(folder: &Path) -> Result<()> {
-    if folder.join(OURS).exists() && folder.join(SWITCH).exists() {
-        std::fs::remove_file(folder.join(SWITCH)).or_say(DISK)?;
+    if let Some(file) = switch(folder).map(|s| folder.join(s)).filter(|f| f.exists()) {
+        std::fs::remove_file(file).or_say(DISK)?;
     }
     let _ = std::fs::remove_file(folder.join(CONNECT));
     Ok(())
 }
 
-/// Proton uses its own `version.dll` unless this game's settings say otherwise. Harmless when the mod is off.
-fn allow_in_proton(prefix: &Path) -> Result<()> {
+/// Proton uses its own copy of the switch unless this game's settings say otherwise. Harmless when the mod is off.
+fn allow_in_proton(prefix: &Path, library: &str) -> Result<()> {
     let file = prefix.join("user.reg");
     let text = std::fs::read_to_string(&file).or_say(DISK)?;
     const SECTION: &str = "[Software\\\\Wine\\\\DllOverrides]";
-    const RULE: &str = "\"version\"=\"native,builtin\"";
-    if text.contains(RULE) {
+    let rule = format!("\"{library}\"=\"native,builtin\"");
+    if text.contains(&rule) {
         return Ok(());
     }
     let changed = match text.find(SECTION) {
         Some(start) => {
             let end = text[start..].find('\n').map_or(text.len(), |n| start + n + 1);
-            format!("{}{RULE}\n{}", &text[..end], &text[end..])
+            format!("{}{rule}\n{}", &text[..end], &text[end..])
         }
-        None => format!("{text}\n{SECTION}\n{RULE}\n"),
+        None => format!("{text}\n{SECTION}\n{rule}\n"),
     };
     let new = file.with_extension("frapelago");
     std::fs::write(&new, changed).or_say(DISK)?;
@@ -194,6 +199,7 @@ pub async fn switch_off_after(folder: PathBuf, program: String) {
 
 #[cfg(test)]
 mod tests {
+    const SWITCH: &str = "winhttp.dll";
     use super::*;
     use std::io::Write;
 
@@ -232,7 +238,7 @@ mod tests {
         std::fs::create_dir_all(&game.prefix).unwrap();
         std::fs::write(game.prefix.join("user.reg"), "WINE REGISTRY Version 2\n\n[Software\\\\Wine\\\\DllOverrides] 1700000000\n#time=1\n\"atl\"=\"builtin\"\n").unwrap();
         let store = place.path().join("store");
-        let loader = zip(&["version.dll", "MelonLoader/net35/MelonLoader.dll"]);
+        let loader = zip(&["winhttp.dll", "MelonLoader/net35/MelonLoader.dll"]);
         install(&folder, &store, &loader, &zip(&["Client v1/UserLibs/Lib.dll", "Client v1/Mods/Other.dll"]), b"helper").unwrap();
         assert!(folder.join("Mods/Other.dll").exists() && folder.join("UserLibs/Lib.dll").exists() && folder.join("MelonLoader/net35/MelonLoader.dll").exists());
         assert!(!folder.join(SWITCH).exists(), "off until played from here");
@@ -241,7 +247,7 @@ mod tests {
         assert!(folder.join(SWITCH).exists());
         if !cfg!(windows) {
             let rules = std::fs::read_to_string(game.prefix.join("user.reg")).unwrap();
-            assert_eq!(rules.matches("\"version\"=\"native,builtin\"").count(), 1);
+            assert_eq!(rules.matches("\"winhttp\"=\"native,builtin\"").count(), 1);
             assert!(rules.contains("\"atl\"=\"builtin\""));
         }
         off(&folder).unwrap();

@@ -114,12 +114,14 @@ async fn a_steam_game_gets_its_mod() {
     exe[0x84..0x86].copy_from_slice(&0x8664u16.to_le_bytes());
     std::fs::write(folder.join("Sonic.exe"), exe).unwrap();
     assert_eq!(ap.mod_steam_game(&game, about, &connection).await.unwrap(), "Sonic.exe");
-    for file in ["version.dll", "MelonLoader/net35/MelonLoader.dll", "Mods/APTMOSTH.Mono.dll", "Mods/Frapelago.dll", "UserLibs/Archipelago.MultiClient.Net.dll"] {
+    let switch = folder.join(std::fs::read_to_string(folder.join("frapelago-mod.txt")).unwrap());
+    assert!(switch.is_file());
+    for file in ["MelonLoader/net35/MelonLoader.dll", "Mods/APTMOSTH.Mono.dll", "Mods/Frapelago.dll", "UserLibs/Archipelago.MultiClient.Net.dll"] {
         assert!(folder.join(file).is_file(), "{file}");
     }
     assert_eq!(std::fs::read_to_string(folder.join("frapelago.txt")).unwrap(), "localhost\n1234\nŻaba\n");
     ap.tidy();
-    assert!(!folder.join("version.dll").exists());
+    assert!(!switch.exists());
 
     ap.install_addon(&game).await.unwrap();
     let player = Player { name: "Żaba".into(), game: Some(game.game.clone()), ready: true, host: true, options: json!({}) };

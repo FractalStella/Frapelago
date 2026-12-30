@@ -23,9 +23,11 @@ namespace Frapelago
         {
             try
             {
-                if (!File.Exists(InGame("frapelago-mod.txt")) || !File.Exists(InGame("version.dll"))) return;
+                if (!File.Exists(InGame("frapelago-mod.txt"))) return;
+                var onSwitch = InGame(File.ReadAllText(InGame("frapelago-mod.txt")));
+                if (!File.Exists(onSwitch)) return;
                 File.Delete(InGame("frapelago-off.dll"));
-                File.Move(InGame("version.dll"), InGame("frapelago-off.dll"));
+                File.Move(onSwitch, InGame("frapelago-off.dll"));
             }
             catch (Exception error) { MelonLogger.Warning("Frapelago will switch the mod off later: " + error.Message); }
         }
