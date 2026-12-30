@@ -137,7 +137,9 @@ pub(crate) fn unpacked(name: &str, bytes: &[u8]) -> Option<Result<Files>> {
             Ok(files)
         })());
     }
-    if !bytes.starts_with(b"PK\x03\x04") || [".apworld", ".jar", ".ccmod", ".geode", ".sdkmod", ".lmlm", ".xpi"].iter().any(|e| lower.ends_with(e)) {
+    // Some authors sign their zip, which puts a few bytes in front of it.
+    let signed = || lower.ends_with(".zip") && zip::ZipArchive::new(std::io::Cursor::new(bytes)).is_ok();
+    if !(bytes.starts_with(b"PK\x03\x04") || signed()) || [".apworld", ".jar", ".ccmod", ".geode", ".sdkmod", ".lmlm", ".xpi"].iter().any(|e| lower.ends_with(e)) {
         return None;
     }
     Some((|| {
@@ -820,7 +822,7 @@ mod tests {
             zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
             zip.write_all(b"after").unwrap();
         }
-        let zip = zip.finish().unwrap().into_inner();
+        let zip = [b"signature".to_vec(), zip.finish().unwrap().into_inner()].concat();
         let get: Get = serde_json::from_value(json!({ "repo": "a/b", "file": "x", "to": "{game}", "only": "mod-[^/]+/" })).unwrap();
         let values = BTreeMap::from([("game", game.display().to_string())]);
         let mut journal = Journal::open(&data, "x");
