@@ -25,7 +25,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
-from aiohttp import web
+from aiohttp import ClientError, ClientSession, WSMsgType, web
 
 try:
     import resource
@@ -40,6 +40,7 @@ PATCH_RE = re.compile(r"_P\d+_(.+)\.[A-Za-z0-9]+$")
 MAX_UPLOAD = 64 * 1024 * 1024
 MAX_UNPACKED = 256 * 1024 * 1024
 MAX_OPTIONS = 64 * 1024
+INSIDE = 1000  # Archipelago listens this much above the port friends connect to
 
 
 def env_int(name: str, default: int) -> int:
@@ -54,6 +55,7 @@ class Config:
         self.download_url = os.environ.get("FRAPELAGO_DOWNLOAD_URL", "")  # empty until there is something to download
         self.port_first = env_int("FRAPELAGO_PORT_FIRST", 38300)
         self.port_last = env_int("FRAPELAGO_PORT_LAST", 38349)
+        self.tls = os.environ.get("FRAPELAGO_TLS", "")  # the web server that holds our certificate, as host:port
         self.idle_seconds = env_int("FRAPELAGO_IDLE_SECONDS", 2 * 3600)  # a quiet game sleeps, its save stays
         self.keep_days = env_int("FRAPELAGO_KEEP_DAYS", 60)  # unused lobbies and their saves are deleted after this
         self.max_lobbies = env_int("FRAPELAGO_MAX_LOBBIES", 1000)
@@ -95,7 +97,7 @@ class Server:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.executescript(SCHEMA)
-        self.games: dict[str, tuple[asyncio.subprocess.Process, int]] = {}
+        self.games: dict[str, tuple[asyncio.subprocess.Process, int, asyncio.Task]] = {}
         self.locks: dict[str, asyncio.Lock] = collections.defaultdict(asyncio.Lock)
         self.hits: dict[tuple[str, str], collections.deque] = {}
 
@@ -287,8 +289,9 @@ class Server:
         running = self.games.get(code)
         if running and running[0].returncode is None:
             return running[1]
-        self.games.pop(code, None)
-        taken = {port for _, port in self.games.values()}
+        if running:
+            await running[2]
+        taken = {port for _, port, _ in self.games.values()}
         ports = [p for p in range(self.config.port_first, self.config.port_last + 1) if p not in taken]
         if not ports:
             raise fail(web.HTTPServiceUnavailable, "Too many games are running right now. Please try again later.")
@@ -298,19 +301,21 @@ class Server:
         memory = self.config.game_memory_mb * 1024 * 1024
         with open(room / "server.log", "wb") as out:
             process = await asyncio.create_subprocess_exec(
-                sys.executable, "MultiServer.py", str(room / "game.archipelago"), "--host", "0.0.0.0",
-                "--port", str(port), "--savefile", str(room / "game.apsave"), "--use_embedded_options",
+                sys.executable, "MultiServer.py", str(room / "game.archipelago"), "--host", "127.0.0.1",
+                "--port", str(port + INSIDE), "--savefile", str(room / "game.apsave"), "--use_embedded_options",
                 "--auto_shutdown", str(self.config.idle_seconds),
                 cwd=self.config.archipelago, stdin=asyncio.subprocess.DEVNULL, stdout=out, stderr=out,
                 env={**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1"},
                 preexec_fn=resource and (lambda: resource.setrlimit(resource.RLIMIT_AS, (memory, memory))))
-        self.games[code] = (process, port)
+        door = await asyncio.start_server(lambda *caller: self.answer(port, *caller), "0.0.0.0", port, start_serving=False)
+        self.games[code] = (process, port, asyncio.create_task(self.watch(code, process, door)))
         for _ in range(300):
             if process.returncode is not None:
                 break
             try:
-                _, writer = await asyncio.open_connection("127.0.0.1", port)
+                _, writer = await asyncio.open_connection("127.0.0.1", port + INSIDE)
                 writer.close()
+                await door.start_serving()
                 self.db.execute("UPDATE lobby SET port = ? WHERE code = ?", (port, code))
                 return port
             except OSError:
@@ -320,14 +325,62 @@ class Server:
         raise fail(web.HTTPInternalServerError, "The game couldn't be started.")
 
     async def stop(self, code: str) -> None:
-        process, _ = self.games.pop(code, (None, None))
-        if process and process.returncode is None:
+        process, _, watching = self.games.get(code, (None, None, None))
+        if not process:
+            return
+        if process.returncode is None:
             process.send_signal(2) if resource else process.terminate()  # Archipelago saves on the way out of an interrupt
             try:
                 await asyncio.wait_for(process.wait(), 10)
             except asyncio.TimeoutError:
                 process.kill()
-                await process.wait()
+        await watching
+
+    async def watch(self, code: str, process: asyncio.subprocess.Process, door: asyncio.Server) -> None:
+        """Give the port back once a game stops or goes to sleep."""
+        await process.wait()
+        door.close()
+        self.games.pop(code, None)
+
+    async def answer(self, port: int, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        """Friends reach a game with plain and with secure connections on the same port: games on a secure web page can
+        only make secure ones. Our web server has the certificate, so those go there, and come back to `secure`."""
+        other = None
+        try:
+            first = await asyncio.wait_for(reader.read(1), 20)
+            secure = first == b"\x16"  # how every TLS connection starts
+            if not first or secure and not self.config.tls:
+                return
+            host, _, at = self.config.tls.rpartition(":") if secure else ("127.0.0.1", "", port + INSIDE)
+            back, other = await asyncio.open_connection(host, int(at))
+            other.write(first)
+            both = [asyncio.create_task(copy(reader, other)), asyncio.create_task(copy(back, writer))]
+            await asyncio.wait(both, return_when=asyncio.FIRST_COMPLETED)
+            for task in both:
+                task.cancel()
+        except (OSError, asyncio.TimeoutError):
+            pass
+        finally:
+            for end in filter(None, (writer, other)):
+                end.close()
+
+    async def secure(self, request: web.Request) -> web.StreamResponse:
+        """A secure connection to a game, unwrapped by our web server. The port the player used says which game."""
+        port = request.url.port
+        if port not in {port for _, port, _ in self.games.values()}:
+            raise fail(web.HTTPNotFound, "This game isn't running.")
+        player = web.WebSocketResponse(max_msg_size=0)
+        try:
+            async with ClientSession() as session, session.ws_connect(f"ws://127.0.0.1:{port + INSIDE}", max_msg_size=0) as game:
+                await player.prepare(request)
+                both = [asyncio.create_task(tell(player, game)), asyncio.create_task(tell(game, player))]
+                await asyncio.wait(both, return_when=asyncio.FIRST_COMPLETED)
+                for task in both:
+                    task.cancel()
+        except (ClientError, OSError) as error:
+            raise fail(web.HTTPBadGateway, "This game isn't running.") from error
+        await player.close()
+        return player
 
     async def clean(self) -> None:
         now = time.time()
@@ -346,7 +399,9 @@ class Server:
 
     # ---- pages
 
-    async def front(self, _: web.Request) -> web.Response:
+    async def front(self, request: web.Request) -> web.StreamResponse:
+        if request.headers.get("Upgrade", "").lower() == "websocket":
+            return await self.secure(request)
         return page("Frapelago", FRONT + self.download())
 
     async def invite(self, request: web.Request) -> web.Response:
@@ -360,7 +415,7 @@ class Server:
         return DOWNLOAD.format(url=url) if url else SOON
 
     async def health(self, _: web.Request) -> web.Response:
-        return web.json_response({"ok": True, "games": sum(p.returncode is None for p, _ in self.games.values())})
+        return web.json_response({"ok": True, "games": sum(p.returncode is None for p, _, _ in self.games.values())})
 
 
 SITE = Path(__file__).parent / "site"
@@ -390,6 +445,20 @@ SOON = "<p>The first version is almost ready. Come back soon to download it.</p>
 def page(title: str, words: str) -> web.Response:
     text = string.Template((SITE / "page.html").read_text()).substitute(title=title, words=words)
     return web.Response(text=text, content_type="text/html", headers={"Content-Security-Policy": "default-src 'self'"})
+
+
+async def copy(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    try:
+        while data := await reader.read(65536):
+            writer.write(data)
+            await writer.drain()
+    except OSError:
+        pass  # they left
+
+
+async def tell(source, to) -> None:
+    async for message in source:
+        await (to.send_bytes(message.data) if message.type is WSMsgType.BINARY else to.send_str(message.data))
 
 
 def unpack(raw: bytes, room: Path, slugs: set[str]) -> None:

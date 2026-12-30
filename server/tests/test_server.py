@@ -8,6 +8,9 @@ import io
 import json
 import os
 import re
+import shutil
+import ssl
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -43,9 +46,9 @@ async def lobby(client):
     return base, tokens
 
 
-async def play(address, name, send=False):
+async def play(address, name, send=False, tls=None):
     """Connect like a real game does. Returns the checks still open and how many items arrived."""
-    async with websockets.connect(f"ws://{address}", max_size=None) as ws:
+    async with websockets.connect(f"{'wss' if tls else 'ws'}://{address}", max_size=None, ssl=tls) as ws:
         await ws.send(json.dumps([{"cmd": "Connect", "password": None, "name": name, "game": PLAYERS[name],
                                    "uuid": name, "version": {"major": 0, "minor": 6, "build": 8, "class": "Version"},
                                    "items_handling": 7, "tags": []}]))
@@ -160,6 +163,40 @@ async def test_quiet_game_sleeps(tmp_path):
     async with TestClient(TestServer(app)) as c:
         base, tokens = await lobby(c)
         await api(c, "POST", base + "/start", tokens["FreeFriend"], data=Path(GAME).read_bytes())
-        process, _ = app[SERVER].games[base.rsplit("/", 1)[1]]
-        await asyncio.wait_for(process.wait(), 20)
+        process, _, watching = app[SERVER].games[base.rsplit("/", 1)[1]]
+        await asyncio.wait_for(watching, 20)
+        assert process.returncode is not None and not app[SERVER].games  # its port is free for someone else
         await api(c, "GET", base + "/connect", tokens["PcFriend"])
+
+
+@pytest.mark.skipif(not GAME or not shutil.which("caddy"), reason="FRAPELAGO_TEST_GAME not set, or no Caddy")
+async def test_secure_connections(tmp_path):
+    """Browser games on a secure page connect securely, to the same port as everyone else."""
+    app = make_app(config(tmp_path, tls="localhost:38443"))
+    async with TestClient(TestServer(app)) as c:
+        (tmp_path / "Caddyfile").write_text(f"""{{
+            admin off
+            skip_install_trust
+            http_port 38480
+            https_port 38443
+            storage file_system {tmp_path / "caddy"}
+        }}
+        localhost {{
+            tls internal
+            reverse_proxy 127.0.0.1:{c.port}
+        }}""")
+        caddy = subprocess.Popen(["caddy", "run", "--config", tmp_path / "Caddyfile", "--adapter", "caddyfile"])
+        try:
+            base, tokens = await lobby(c)
+            where = await api(c, "POST", base + "/start", tokens["FreeFriend"], data=Path(GAME).read_bytes())
+            root = tmp_path / "caddy/pki/authorities/local/root.crt"
+            for _ in range(100):
+                if root.exists() and list((tmp_path / "caddy/certificates").rglob("*.crt")):
+                    break
+                await asyncio.sleep(0.1)
+            missing, _ = await play(where["address"], "PcFriend", tls=ssl.create_default_context(cafile=root), send=True)
+            _, items = await play(where["address"], "FreeFriend")
+            assert len(missing) > 100 and items > 0
+        finally:
+            caddy.terminate()
+            caddy.wait()

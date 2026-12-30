@@ -35,6 +35,7 @@ jobs:
       - name: Test
         working-directory: server
         run: |
+          sudo apt-get update -q && sudo apt-get install -yq caddy >/dev/null
           pip install -q -r requirements.txt pytest pytest-asyncio
           FRAPELAGO_TEST_GAME=$(ls "$RUNNER_TEMP"/out/*.zip) ARCHIPELAGO_DIR="$RUNNER_TEMP/live" python -m pytest -v
       - name: Start the image
