@@ -2,7 +2,7 @@ name: Survey
 # Checks every game on the community's list. Slow, so it only runs when the survey itself changes.
 on:
   push:
-    paths: [app/survey/**, .github/workflows/survey.yml]
+    paths: [app/survey/survey.py, app/survey/look.py, app/survey/games.json, .github/workflows/survey.yml]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

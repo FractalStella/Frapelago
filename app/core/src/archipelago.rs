@@ -55,8 +55,10 @@ type Kept = (String, Vec<u8>);
 struct Asset {
     name: String,
     browser_download_url: String,
-    #[serde(default, alias = "created_at")]
+    #[serde(default)]
     updated_at: String,
+    #[serde(default)] // Codeberg only has this one
+    created_at: String,
 }
 
 impl Archipelago {
@@ -148,7 +150,7 @@ impl Archipelago {
             // Not a project but the file itself. It doesn't say when it changed, so it's downloaded once a day.
             let day = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs() / 86400);
             let name = release.repo.rsplit('/').next().unwrap_or_default().into();
-            return Ok(Asset { name, browser_download_url: release.repo.clone(), updated_at: day.to_string() });
+            return Ok(Asset { name, browser_download_url: release.repo.clone(), created_at: String::new(), updated_at: day.to_string() });
         }
         let url = match release.repo.starts_with("https://") {
             true => format!("{}/releases?limit=50", release.repo),
@@ -495,7 +497,7 @@ impl Wizard {
 
 impl Asset {
     fn stamp(&self) -> String {
-        format!("{}\n{}\n{}", self.name, self.browser_download_url, self.updated_at)
+        format!("{}\n{}\n{}{}", self.name, self.browser_download_url, self.created_at, self.updated_at)
     }
 }
 
