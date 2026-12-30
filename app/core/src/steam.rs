@@ -1,7 +1,7 @@
 //! Games the player has in Steam: finding them, and putting a mod in them that is only on while they're played from
 //! here. The mod loader (MelonLoader) wakes up through one file, `version.dll`. Without it the game is its normal self.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 use crate::{OrSay, Result};
@@ -92,6 +92,10 @@ pub fn install(folder: &Path, store: &Path, loader: &[u8], mods: &[u8], helper: 
     let theirs = folder.join(SWITCH).exists() && !folder.join(OURS).exists();
     if !theirs {
         unpack(loader, folder, |path| if path == Path::new(SWITCH) { store.join(SWITCH) } else { folder.join(path) })?;
+        if !store.join(SWITCH).is_file() {
+            let names: Vec<_> = zip::ZipArchive::new(std::io::Cursor::new(loader)).or_say(DISK)?.file_names().map(String::from).collect();
+            return Err(format!("no {SWITCH} in {names:?}")).or_say(DISK);
+        }
         std::fs::write(folder.join(OURS), "Frapelago put MelonLoader in this folder.\n").or_say(DISK)?;
         off(folder)?;
     }
@@ -108,6 +112,7 @@ fn unpack(bytes: &[u8], folder: &Path, place: impl Fn(&Path) -> PathBuf) -> Resu
     for i in 0..archive.len() {
         let mut file = archive.by_index(i).or_say(DISK)?;
         let Some(path) = file.enclosed_name() else { continue };
+        let path: PathBuf = path.components().filter(|c| *c != Component::CurDir).collect();
         if file.is_dir() {
             continue;
         }

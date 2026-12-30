@@ -53,7 +53,7 @@ async fn from_nothing_to_playing(game: &str, opened: &str) {
         let patch = if matches!(game.play, Play::Console(_)) { Some(server.patch(&friend).await.unwrap()) } else { None };
         let mut child = ap.play(&game, &connection, patch, &host.code).await.unwrap().unwrap();
         let mut seen = false;
-        for _ in 0..60 {
+        for _ in 0..150 { // a slow computer takes a while to open BizHawk
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
             let log = std::fs::read_to_string(data.path().join("play.log")).unwrap_or_default();
             let logs = data.path().join("archipelago/logs");
@@ -63,6 +63,10 @@ async fn from_nothing_to_playing(game: &str, opened: &str) {
             if seen || all.contains("Failed to connect") || child.try_wait().unwrap().is_some_and(|s| !s.success()) {
                 break;
             }
+        }
+        if !seen && cfg!(target_os = "linux") {
+            let look = "xwininfo -root -tree | grep '\"'; import -window root -resize 700x -colors 32 /tmp/shot.png; echo SHOT; base64 -w0 /tmp/shot.png; echo";
+            let _ = std::process::Command::new("sh").args(["-c", look]).status();
         }
         let _ = child.kill().await;
         assert!(seen, "{}", std::fs::read_to_string(data.path().join("play.log")).unwrap_or_default());

@@ -3,13 +3,16 @@
 Reads one JSON question per line and prints one JSON answer per line, so Archipelago only has to load once."""
 import inspect
 import json
+import os
 import random
 import re
 import sys
 from argparse import Namespace
 
-answers = sys.stdout
-sys.stdout = sys.stderr  # add-ons print all sorts of things
+# Add-ons print all sorts of things, and so do the programs they run. Only answers may go where the launcher reads.
+answers = os.fdopen(os.dup(1), "w", encoding="utf-8")
+os.dup2(2, 1)
+sys.stdout = sys.stderr
 
 from BaseClasses import CollectionState, MultiWorld  # noqa: E402
 from Options import Choice, NamedRange, Range, Removed, Toggle, Visibility, get_option_groups  # noqa: E402

@@ -32,7 +32,7 @@ jobs:
           key: ${{ matrix.os }}-${{ hashFiles('app/Cargo.lock') }}
       - name: Install Linux libraries
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev librsvg2-dev xvfb xdg-utils
+        run: sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev librsvg2-dev xvfb xdg-utils x11-utils imagemagick
       - name: Bundle Python and Archipelago
         run: app/tools/bundle.sh
       - name: Start a lobby server
@@ -49,7 +49,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: app
         env: { FRAPELAGO_SERVER: "http://localhost:8788", FRAPELAGO_TEST_PLAY: "1", SDL_AUDIODRIVER: dummy, ALSOFT_DRIVERS: "null", LIBGL_ALWAYS_SOFTWARE: "1" }
-        run: FRAPELAGO_RUNTIME="$PWD/runtime" xvfb-run -a cargo test -p frapelago-core -- --nocapture --test-threads 1
+        run: FRAPELAGO_RUNTIME="$PWD/runtime" xvfb-run -a -s "-screen 0 1280x800x24" cargo test -p frapelago-core -- --nocapture --test-threads 1
       - name: Test creating a game
         if: runner.os == 'Windows'
         working-directory: app
