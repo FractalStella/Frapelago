@@ -17,6 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, windows-latest]  # an AppImage only runs on systems at least as new as its builder
+        part: [games, installer]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -29,7 +30,7 @@ jobs:
           path: |
             ~/.cargo/registry
             app/target
-          key: ${{ matrix.os }}-${{ hashFiles('app/Cargo.lock') }}
+          key: ${{ matrix.os }}-${{ matrix.part }}-${{ hashFiles('app/Cargo.lock') }}
       - name: Install Linux libraries
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev librsvg2-dev xvfb xdg-utils x11-utils imagemagick
@@ -47,16 +48,17 @@ jobs:
           ARCHIPELAGO_DIR="$temp/ap" FRAPELAGO_DATA="$temp/data" nohup "$python" server/app.py > "$temp/server.log" 2>&1 &
           curl -sf --retry 30 --retry-all-errors --retry-delay 1 http://localhost:8788/health || { cat "$RUNNER_TEMP/server.log"; exit 1; }
       - name: Test, with the real games
+        if: matrix.part == 'games'
         working-directory: app
         env: { FRAPELAGO_SERVER: "http://localhost:8788", FRAPELAGO_TEST_PLAY: "1", SDL_AUDIODRIVER: dummy, ALSOFT_DRIVERS: "null", LIBGL_ALWAYS_SOFTWARE: "1" }
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
-            export KIVY_GL_BACKEND=angle_sdl2  # these machines have no graphics card
             FRAPELAGO_RUNTIME="$(cygpath -m "$PWD/runtime")" cargo test -p frapelago-core -- --nocapture --test-threads 1
           else
             FRAPELAGO_RUNTIME="$PWD/runtime" xvfb-run -a -s "-screen 0 1280x800x24" cargo test -p frapelago-core -- --nocapture --test-threads 1
           fi
       - name: Build the installer
+        if: matrix.part == 'installer'
         working-directory: app/src-tauri
         env:
           FRAPELAGO_SERVER: https://ap.fractalstella.com
@@ -64,7 +66,7 @@ jobs:
           NO_STRIP: "1"
         run: npx --yes @tauri-apps/cli@2 build
       - name: Install it and click through it
-        if: runner.os == 'Windows'
+        if: matrix.part == 'installer' && runner.os == 'Windows'
         env: { FRAPELAGO_SERVER: "http://localhost:8788" }
         run: |
           installer=$(cygpath -w "$(ls app/target/release/bundle/nsis/*.exe | head -1)")
@@ -87,6 +89,7 @@ jobs:
           tail -15 "$log"; grep -q "has joined" "$log" || good=1
           exit $good
       - uses: actions/upload-artifact@v4
+        if: matrix.part == 'installer'
         with:
           name: frapelago-${{ runner.os }}
           path: |

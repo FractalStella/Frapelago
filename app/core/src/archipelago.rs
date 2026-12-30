@@ -82,7 +82,10 @@ impl Archipelago {
         command.env("SKIP_REQUIREMENTS_UPDATE", "1").env("PYTHONDONTWRITEBYTECODE", "1").env("PYTHONUTF8", "1");
         command.env_remove("PYTHONHOME").env_remove("PYTHONPATH");
         #[cfg(windows)]
-        command.creation_flags(0x0800_0000); // no black console window
+        {
+            command.creation_flags(0x0800_0000); // no black console window
+            command.env("KIVY_GL_BACKEND", "angle_sdl2"); // draw with DirectX, which also works without good graphics drivers
+        }
         command
     }
 
