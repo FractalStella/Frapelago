@@ -561,3 +561,89 @@ mod("Rayman 2: The Great Escape", get("spitfirex86/Ray2Fix", r"Ray2Fix_[\d.]*\.z
     get("Aeltumn/Rayman2AP", r"Rayman2AP\.zip", "{game}"), program="Rayman2.exe", open=[["{game}/Ray2x.exe"]], once="This needs the version from GOG.")
 mod("Command & Conquer: Mental Omega", get("Heinki/Mental-Omega-Randomizer", r"MentalOmegaRandomizer\.exe", "{game}"), program="MentalOmegaClient.exe", open=[["{game}/MentalOmegaRandomizer.exe"]], **ONLY_WINDOWS)
 mod("Stella", steam=2940840, once="In the game's main menu, choose Archipelago.")
+
+# Mods that talk to an Archipelago program
+OWN_COPY = "This needs your own copy of version 1.0 of the game (US)."
+mod("Ys I Chronicles", get("", "{game}/steam_api.dll", "{game}=steam_api_orig.dll"), get("Glomels/ys-archipelago", r"ys-chronicles-ap-v[\w.-]*\.zip", "{game}", only=r".*?(?:aphook|steam_api)\.dll$"), steam=223810,
+    write=[{"to": "{game}/ap_connect.txt", "text": "server={address}\nslot={name}\npassword=\n"}])
+steam("League of Legends", get=[get("kbab13reel/Archipelago", r"Connector\.exe", "{own}")], open=[["{own}/Connector.exe"]], once="Start League of Legends the way you always do. The two windows that open here watch your matches.", **ONLY_WINDOWS)
+steam("Warcraft 3", get=[get("MatthewMarinets/war3-ap-maps", r"archipelago\.w3n", "{documents}/Warcraft III/Maps/Archipelago", packed=True)], open=[],
+      once="Start Warcraft III the way you always do. Under Custom Games, open the Archipelago folder and pick a map.", **ONLY_WINDOWS)
+add("Crash Team Racing", files=[{"setting": "frapelago.", "title": "Crash Team Racing (USA, as a .bin)"}], client=None, type_in=False,
+    get=[get("dowlle/ctr-native-ap", r"ctr-archipelago-v[\w.-]*-windows-x86\.zip", "{own}", linux=r"ctr-archipelago-v[\w.-]*-linux-x86\.tar\.gz", only="[^/]*/"), get("", "{file}", "{own}/assets=ctr-u.bin")],
+    write=[{"to": "{own}/ap-config.txt", "text": "uri={address}\nslot={name}\npassword=\n"}], open=[["{own}/ctr_native_ap.exe"]], open_on_linux=[["{own}/ctr_native_ap"]])
+add("The Legend of Zelda: Ocarina of Time - Ship of Harkinian", files=[{"setting": "frapelago.", "title": "The Legend of Zelda: Ocarina of Time (not Master Quest)"}], client=None, type_in=True,
+    get=[get("HarbourMasters/Archipelago-SoH", r"SoH_Archipelago_[\w.-]*_Windows\.zip", "{own}", linux=r"SoH_Archipelago_[\w.-]*_Linux\.zip"), get("", "{file}", "{own}=oot.z64")], open=[["{own}/soh.exe"]], open_on_linux=[["{own}/soh.appimage"]],
+    once="The first time, let it make its files out of your copy. In the game, press Escape and open the Archipelago menu.")
+alone("Jet Set Radio Future", get("rvanmatre50/JSRF-Archipelago-Randomizer", r"JSRF-Unleashed-Archipelago-[\w.-]*-windows-x86_64\.zip", "{own}", only="[^/]*/"), program="JSRF Unleashed.exe",
+      once="The first time, it asks where your own copy of the game is. Then open Archipelago and Connect in the menu at the top. F11 shows that menu.", **ONLY_WINDOWS)
+steam("Grand Theft Auto: San Andreas", program="gta_sa.exe", get=[get("GTAmodding/ASI-Loader", r"silents_asi_loader_\d*\.zip", "{game}"), get("awakenbad/SanAndreasAP", r"SanAndreasAP-v[\w.-]*\.zip", "{game}/scripts")], open=[["{game}/gta_sa.exe"]], once=OWN_COPY, **ONLY_WINDOWS)
+steam("Grand Theft Auto III", program="gta3.exe", get=[get("ThirteenAG/Ultimate-ASI-Loader", r"Ultimate-ASI-Loader\.zip", "{game}"), get("Leiqart/gta3-archipelago", r"GTA3Archipelago-[\w.-]*\.zip", "{game}/scripts", only=r"[^/]*/GTA3Archipelago\.asi$")],
+      open=[["{game}/gta3.exe"]], once=OWN_COPY.replace(" (US)", ""), **ONLY_WINDOWS)
+steam("Castlevania: Lords of Shadow", steam=234080, get=[get("Haywire32/LoS-Archipelago", r"Game\.Folder\.[\d.]*\.zip", "{game}", only="Game Folder/")], once=CLOUD, **ONLY_WINDOWS)
+steam("Red Faction Guerrilla Re-Mars-tered", steam=667720, get=[get("Haywire32/RFG-AP", r"dinput8\.dll", "{game}")], say=["first:/game_folder {game}"], **ONLY_WINDOWS)
+add("Undertale Yellow", get=[get("Pugie38/Undertale-Yellow-AP", r"Undertale\.Yellow\.AP\.zip", "{own}", only="(?:Undertale[^/]*/)?")], say=["first:/savepath {local}/Undertale_Yellow"], open=[["{own}/Undertale Yellow.exe"]], **ONLY_WINDOWS)
+add("AP Rummy", open=[["https://miiroun.github.io/ap-rummy/"]], client=None, type_in=True)
+ARMADA = ("reedwhaley/star-trek-armada-apworld", r"StarTrekArmada-[\w.-]*-win32\.zip")
+steam("Star Trek: Armada", program="Armada.exe", get=[get(*ARMADA, "{game}", only=r"armada_\w*\.(?:exe|dll)$")], open=[], once="The first time, it asks for the game's folder. Start missions from the window that opens here.", **ONLY_WINDOWS)
+steam("Civilization IV", steam=8800, get=[get("VincentBorchardt/Civ4-Archipelago-Mod", r"Civ4-Archipelago-Mod-[\w.-]*\.zip", "{game}/Beyond the Sword/Mods")], once="In the game, open Advanced, then Load a Mod, and choose Civ4-Archipelago-Mod.", **ONLY_WINDOWS)
+RECIPES["PAYDAY 2: Criminal Dawn"] = dict(steam=218620, settings={"pd2_crimdawn.world_options.payday2_path": "{game}/payday2_win32_release.exe"}, get=[get("=https://api.modworkshop.net/mods/58342/download", ".*", "{game}"),
+    get("CATEM1NAL/PD2-Criminal-Dawn", r"BLT-Criminal_Dawn\.zip", "{game}/mods")], open=[["steam"]], once="The first time, the game asks to download the basemod. Press Yes, wait, and start it again.", windows_only=True)
+mod("Turok 2", get("chikakoo/Turok-2-AP-World", r"Turok2_Randomizer_v[\w.-]*\.zip", "{game}/mods"), steam=405830, client="Turok 2 Client", type_in=False, settings={"turok2_options.turok2_path": "{game}/Turok2.exe"},
+    patch=get("", "", "{game}/mods", only=r"rando\.kpf$"), once="In the game's options, turn off Auto-Switch New Weapon.", **ONLY_WINDOWS)
+
+# Factorio runs as a server beside the game. Each player's own mod goes in its folder.
+JOIN = "In Factorio, press Multiplayer, then Connect to address, and type localhost."
+for name, key in {"Factorio": "factorio_options", "Factorio: Space Age": "factorio_space_age_options", "Factorio Platformer": "factorio_platformer.world_options", "Factorio w/ Bob's Mods": "factorio_bobs_options", "Factorio - Space Age Without Space": "factorio_saws_options"}.items():
+    steam(name, steam=427520, settings={f"{key}.executable": "{game}/bin/x64/factorio.exe"}, patch=get("", "", "{roaming}/Factorio/mods"), once=JOIN + (" You need the Space Age expansion." if "Space Age" in name else ""), **ONLY_WINDOWS)
+
+add("Touhou Koumakyou ~ the Embodiment of Scarlet Devil", program="東方紅魔郷.exe", settings={"touhou_eosd_settings.game_exe": "{game}/東方紅魔郷.exe"}, say=["/launch"], open=[], **ONLY_WINDOWS)
+steam("Baba Is You", steam=736260, **ONLY_WINDOWS)
+steam("Dwarf Fortress", steam=975370, settings={"dwarf_fortress_options.game_path": "{game}/Dwarf Fortress.exe"}, get=[get("EthanTheBrave/Dwarfipelago", r"mods\.zip", "{game}")],
+      once="Install DFHack from Steam, which is free. In the game, make a new world, press Mods, and turn on Dwarfipelago first.", **ONLY_WINDOWS)
+HADES = "{game}/Content"
+add("Hades", settings={"hades_options.styx_scribe_path": "{game}/StyxScribe.py"}, keep=[HADES + "/Scripts", HADES + "/Game"], open=[], first=[[HADES + "/modimporter.exe", "--no-input"]], get=[
+    get("SGG-Modding/ModImporter", r"modimporter-windows\.zip", HADES), get("=https://github.com/SGG-Modding/ModUtil/archive/refs/tags/2.10.1.zip", ".*", HADES + "/Mods/ModUtil", only="[^/]*/"),
+    get("NaixGames/StyxScribeWithoutREPL", r"StyxScribeWTREPL\.zip", "{game}"), get("NaixGames/Polycosmos", r"Polycosmos\.zip", HADES + "/Mods")], **ONLY_WINDOWS)
+steam("Rift Wizard", steam=1271280, settings={"riftwizard_options.root_directory": "{game}/RiftWizard"}, get=[get("TheBigSalarius/RiftWizardArchipelagoMod", r"ArchipelagoMod\.zip", "{game}/RiftWizard/mods"),
+      get("=https://raw.githubusercontent.com/DaedalusGame/AAA_Loader/HEAD/AAA_Loader.py", ".*", "{game}/RiftWizard/mods/AAA_Loader")], **ONLY_WINDOWS)
+steam("HITMAN: World of Assassination", steam=1659040, get=[get("thepeacockproject/Peacock", r"Peacock-v[\d.]*\.zip", "{own}", only="[^/]*/"), get("BenDipp/Archipelago", r"archipelago\.plugin\.js", "{own}/plugins")],
+      open=[["{own}/Start Server.cmd"], ["{own}/PeacockPatcher.exe"], ["steam"]], once="Leave the two windows that open here alone while you play.", **ONLY_WINDOWS)
+steam("Running with Rifles", steam=270150, get=[get("mjousse72/archipelago_rwr", r"rwr_archipelago_mod\.zip", "{game}/media/packages")], once="When the game starts, pick the Archipelago mod.", **ONLY_WINDOWS)
+steam("A Hat in Time", steam=253230, workshop=[3026842601], once="In Steam, right-click the game, press Properties, then Betas, and choose tcplink.")
+steam("Psychonauts", steam=3830, settings={"psychonauts_options.root_directory": "{game}"}, patch=get("", "", "{game}/ModResource/PsychoRando/Scripts", only=r"(?:.*/)?RandoSeed\.lua$"), open=[["{game}/AstralatheLauncher.exe"]],
+      get=[get("https://gitlab.com/scrunguscrungus/astralathe", r"(?i).*\.zip", "{game}"), get("Akashortstack/PsychoRando", r"PsychoRandoV[\d.]*\.zip", "{game}/ModResource/PsychoRando", only="[^/]*/[^/]*/")])
+steam("Age of Mythology: Retold", steam=1934680, once="In the game's Mods menu, find Fall of the Trident Archipelago Randomizer, subscribe and turn it on. Then restart the game.", **ONLY_WINDOWS)
+mod("Teardown", get("Evereliquest/Archipelago", r"data\.zip", "{game}"), steam=1167630, client="Teardown Client", type_in=False, write=[{"to": "{ap}/teardownsettings.json", "text": '{"game_exe_path": "{game}/teardown.exe", "savegame_path": "{local}/Teardown/savegame.xml"}'}], **ONLY_WINDOWS)
+steam("Nuclear Throne", steam=242680, get=[get("GraphiteGraphic/NuclearThroneArchipelago", r"archipelago\.mod_v[\d.]*\.zip", "{game}/mods/archipelago.mod")],
+      once="In Steam, right-click the game, press Properties, then Betas, and choose ntt_development. This needs a game with every character unlocked.", **ONLY_WINDOWS)
+steam("Postal 2", steam=223470, get=[get("SmashUniverse64/postal2-archipelago", re.escape(f), "{game}/System") for f in ("Archipelago.u", "Archipelago.int")], once="In the game, open Workshop, turn on the Archipelago mutator, and start a new game.", **ONLY_WINDOWS)
+steam("Grapple Dog", steam=1345860, get=[get("ProfDeCube-org/Archipelago-GrappleDog", r"grappleDogPatch_[\w.]*\.xdelta", "{game}=data.win", changes=True)], **ONLY_WINDOWS)
+steam("Lethal Crisis", steam=2438190, get=[get("HyperGeek7/LethalCrisis-AP", r"lethal-crisis-ap\.zip", "{game}")], first=[["{game}/lc-ap_patcher.exe"]], keep=["{game}/Lethal Crisis.p"], **ONLY_WINDOWS)
+mod("Freedom Planet 2", BEPINEX5["x86"], get("Kuborros/FP2Lib", r"(?i)FP2Lib.*\.(?:zip|7z)", "{game}"), get("Knuxfan24/Freedom-Planet-2-Archipelago", r"Archipelago\.7z", "{game}"), steam=595500)
+steam("Zork: Grand Inquisitor", steam=570680, get=[get("=https://downloads.scummvm.org/frs/scummvm/2.7.1/scummvm-2.7.1-win32-x86_64.zip", ".*", "{own}", only="[^/]*/")], open=[["{own}/scummvm.exe", "--path={game}", "--recursive", "--auto-detect"]], **ONLY_WINDOWS)
+steam("Elden Ring Nightreign", steam=2622380, open=[["{game}/Game/nightreign.exe"]], write=[{"to": "{game}/Game/steam_appid.txt", "text": "2622380"}], once="Turn off anything online in the game's settings, and make a new save for every game.", **ONLY_WINDOWS)
+mod("VIVIDLOPE", get("EmilyEmmi/VIVIDLOPE-AP", r"VIVIDLOPE-AP\.xdelta", "{game}=data.win", changes=True), steam=2078510)
+steam("Pizza Tower", steam=2231450, get=[get("https://gamebanana.com/mods/598236", r"(?i).*\.(?:zip|7z|xdelta)", "{game}=data.win", changes=True, only=r"(?:.*/)?[^/]*\.xdelta$")])
+
+# More mods with everything inside
+SEKIRO = "antonovanton000/SekiroArchipelagoClient"
+mod("Sekiro: Shadows Die Twice", get(SEKIRO, r"randomizerAP_windows_v[\w.-]*\.zip", "{game}", linux=r"randomizerAP_linux_v[\w.-]*\.zip"), steam=814380, open=[["{game}/randomizerAP/SekiroAPClient.exe"]], once="Connect, wait for the list of items, and press Launch Game. In the game's options, choose to play offline.")
+mod("Bayonetta", get("Boi-027/BayonettaArchipelago", r"dinput8\.dll", "{game}"), steam=460790, once="In the title menu, choose Archipelago.")
+mod("Caves of Qud", get("SabreCat/CavesOfQudArchipelagoRandomizer", r"CavesOfQudArchipelagoRandomizer\.zip", "{user}/AppData/LocalLow/Freehold Games/CavesOfQud/Mods"), steam=333640, once="In the game, open Mods, approve the Archipelago mod, and start a new game in Joppa.")
+mod("Dark Souls II", get("WildBunnie/DarkSoulsII-Archipelago", r"dinput8_sotfs\.dll", "{game}/Game=dinput8.dll"), steam=335300, once="In the window that opens with the game, type /connect, the address and your name. In your settings, choose Scholar of the First Sin.")
+for number, name in ((2, "FyreDay/Ty2AP-Client"), (3, "xMcacutt-Archipelago/Ty3AP-Client")):
+    client = (name, rf"Ty{number}AP-Client\.zip")
+    mod(f"Ty the Tasmanian Tiger {number}", TYGER, get({2: "FyreDay", 3: "xMcacutt"}[number] + f"/TygerMemory{number}", rf"TygerMemory{number}\.dll", "{game}/Plugins/Dependencies"),
+        get(*client, "{game}/Plugins", only=rf"Ty{number}AP-Client\.dll$"), get(*client, "{game}", only=r"Patch_PC\.rkv$"), steam=411960 + 10 * number - 10)
+mod("Fez", get("", "{game}", "{own}=Fez"), get("FEZModding/HAT", r"HATinstaller-win-x64\.exe", "{own}", linux=r"HATinstaller-linux-x64"), get("nhyldmar/fez-ap", r"FezAP\.zip", "{own}/Fez/Mods/FezAP"), get("FEZModding/FEZUG", r"FEZUG\.zip", "{own}/Fez/Mods/FEZUG"),
+    steam=224760, first=[["{own}/HATinstaller-win-x64.exe", "{own}/Fez"]], open=[["{own}/Fez/HAT.exe"]], **ONLY_WINDOWS)
+mod("Look Outside", get("Turese/LOArchipelagoPlugins", r"LOAPClient\.zip", "{game}", only="Look Outside/"), steam=3373660,
+    change=[{"to": "{game}/js/plugins.js", **PLUGINS_JS, "with": ',\n{"name":"archipelago","status":true,"description":"Archipelago.js build for Look Outside client","parameters":{}}$1'}])
+unity("Yooka-Replaylee", 2448020, "melonloader", ("ninpalk/ReplayleeAPMod", r"Mods\.zip"))
+mod("Cassette Beasts", get("sitskin/apCassetteBeasts", r"cassBeastAP\.pck", "{roaming}/CassetteBeasts/mods"), steam=1321440, once="In the game's settings, the last tab is for Archipelago.")
+steam("Dome Keeper", steam=1637320, workshop=[3817887179], client=None, type_in=True, once="In the main menu, open Mod configuration to connect.")
+mod("Puyo Puyo Tetris", get("dragonchem/Puyo-Puyo-Tetris-Archipelago", r"Puyo-Puyo-Tetris-Archipelago-v[\w.-]*\.zip", "{own}"), steam=546050, open=[["steam"], ["{own}/Puyo-Puyo-Tetris-Archipelago.exe"]], **ONLY_WINDOWS)
+SA = "Press Install Loader, tick the Archipelago mod in the list, then press Save & Play. The mod's own settings are where you connect."
+mod("Sonic Adventure DX", get("X-Hax/SA-Mod-Manager", r"(?i)release_x64\.(?:7z|zip)", "{own}"), get("ClassicSpeed/sadx-classic-randomizer", r"SADX_Archipelago_v[\w.-]*\.zip", "{game}/mods"), steam=71250, open=[["{own}/SAModManager.exe"]], dotnet="8.0", once=SA, **ONLY_WINDOWS)
+mod("Sonic Adventure 2 Battle", get("X-Hax/SA-Mod-Manager", r"(?i)release_x64\.(?:7z|zip)", "{own}"), get("PoryGoneDev/SA2B_Archipelago", r"(?i)SA2B_Archipelago.*\.zip", "{game}/mods"), steam=213610, open=[["{own}/SAModManager.exe"]], dotnet="8.0", once=SA, **ONLY_WINDOWS)
