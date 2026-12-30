@@ -139,7 +139,7 @@ impl Loader {
 }
 
 /// BepInEx 6 is only published here for now.
-pub const DOLPHIN: &str = "https://dolphin-emu.org/download/";
+pub const DOLPHIN: &str = "https://dl.dolphin-emu.org/releases";
 pub const BEPINEX_BUILDS: &str = "https://builds.bepinex.dev/projects/bepinex_be";
 /// Followed by a mod's author and name.
 pub const THUNDERSTORE: &str = "https://thunderstore.io/api/experimental/package/";

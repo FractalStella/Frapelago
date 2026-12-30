@@ -400,11 +400,13 @@ impl Archipelago {
         let folder = self.data.join("dolphin");
         let stamp = folder.join("frapelago.txt");
         let have = std::fs::read_to_string(&stamp).ok();
-        let kind = if cfg!(windows) { r"7z" } else { r"AppImage" };
+        let kind = if cfg!(windows) { "7z" } else { "AppImage" };
         let newest = async {
-            let page = download(games::DOLPHIN).await?;
-            regex::Regex::new(&format!(r"https://dl\.dolphin-emu\.org/releases/[\w.-]+/dolphin-[\w.-]+-x64\.{kind}")).or_say(BROKEN)?
-                .find(&String::from_utf8_lossy(&page)).map(|m| m.as_str().to_string()).or_say(DOWNLOAD)
+            // Versions are named after their year and month, such as 2612 or 2603a.
+            let tags: Vec<Value> = serde_json::from_slice(&download(&format!("{}/repos/dolphin-emu/dolphin/tags?per_page=100", self.github)).await?).or_say(DOWNLOAD)?;
+            let named = regex::Regex::new(r"^\d{4}[a-z]?$").or_say(BROKEN)?;
+            let version = tags.iter().filter_map(|t| t["name"].as_str()).filter(|n| named.is_match(n)).max().or_say(DOWNLOAD)?;
+            Ok::<_, Error>(format!("{}/{version}/dolphin-{version}-x64.{kind}", games::DOLPHIN))
         };
         match newest.await {
             Ok(url) if have.as_ref() != Some(&url) => match download(&url).await {
