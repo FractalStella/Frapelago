@@ -73,6 +73,8 @@ async function lobby(code) {
   let drawn = "";
   const refresh = async () => {
     const data = await invoke("lobby", { code });
+    const mine = games.find(g => g.game === data.players.find(p => p.name === data.you)?.game);
+    data.missing = Boolean(mine?.play.steam) && !await invoke("installed", { game: mine.game });
     if (current !== code) return;
     const now = JSON.stringify(data);
     if (now !== drawn) { drawn = now; (data.state === "open" ? gathering : started)(data, link, refresh); }
@@ -87,6 +89,13 @@ function crew(data) {
     star({ id: `${data.code} ${p.name}`, core: p.ready ? COLORS[i % 8] : "#a8c8b0", depth: p.ready ? 3 : 0, wire: !p.ready, turn: i * .5 }, p.ready ? "" : "wait"),
     el("div", { className: p.ready ? "tag" : "tag wait" }, p.name, p.name === data.you ? " (you)" : "",
       el("small", {}, p.game || "picking a game…", p.ready && " ", p.ready && el("span", { className: "good" }, "✓ Ready"))))));
+}
+
+/** Shown while a game that comes from Steam isn't on this computer yet. */
+function getIt(game, main) {
+  return el("div", { className: "missing" }, el("p", {}, `You need ${game} from Steam. This page notices when it's installed.`),
+    action("Get it in Steam", "Opening Steam…", async () => { await invoke("get_in_steam", { game }); await new Promise(r => setTimeout(r, 3000)); }, main),
+    action("I have it, find it myself", "Pick the game's folder…", () => invoke("find_myself", { game }), "link"));
 }
 
 function gathering(data, link, refresh) {
@@ -118,6 +127,7 @@ function gathering(data, link, refresh) {
       return pick;
     })),
     me.ready && me.game && el("p", { className: "yours" }, settingsLine(data.code, me.game)),
+    data.missing && getIt(me.game, ""),
     me.host && start,
     el("div", { className: "actions" }, ...leave(data, me.host ? "Close this game" : "Leave")),
   );
@@ -134,7 +144,7 @@ function started(data) {
   show("ready",
     el("div", { className: "together" }, side(0), star({ ...bigStar(data.players.map((_, i) => COLORS[i % 8])), glow: COLORS[0] }), side(1)),
     el("h1", {}, "Ready to play"), el("p", {}, `You're playing ${me.game}. Your progress is saved, so come back any time.`),
-    action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main"),
+    data.missing ? getIt(me.game, "main") : action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main"),
     el("div", { className: "actions" }, el("button", { className: "link", onclick: home }, "Back")),
   );
 }

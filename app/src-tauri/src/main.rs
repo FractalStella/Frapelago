@@ -3,10 +3,11 @@
 
 use std::sync::Mutex;
 
-use frapelago_core::{archipelago::Archipelago, games::{self, Game, Play}, lobby::{clean_code, Lobby, Server}, store::{Saved, Store}, Error, Result};
+use frapelago_core::{archipelago::Archipelago, games::{self, Game, Play}, lobby::{clean_code, Lobby, Server}, steam, store::{Saved, Store}, Error, Result};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_dialog::DialogExt;
 
 struct App {
     server: Server,
@@ -108,6 +109,33 @@ async fn start(app: State<'_, App>, code: String) -> Result<()> {
     app.server.start(&seat, made).await
 }
 
+fn steam_game(name: &str) -> Result<games::Steam> {
+    match games::find(name)?.play {
+        Play::Steam(about) => Ok(about),
+        _ => Err(Error("That game doesn't come from Steam.".into())),
+    }
+}
+
+#[tauri::command]
+async fn installed(app: State<'_, App>, game: String) -> Result<bool> {
+    Ok(app.archipelago.installed(&steam_game(&game)?).is_some())
+}
+
+#[tauri::command]
+fn get_in_steam(game: String) -> Result<()> {
+    steam::ask(&format!("install/{}", steam_game(&game)?.app))
+}
+
+/// Let the player show us where a game is. False if they changed their mind.
+#[tauri::command]
+async fn find_myself(handle: AppHandle, app: State<'_, App>, game: String) -> Result<bool> {
+    let about = steam_game(&game)?;
+    let (send, picked) = tokio::sync::oneshot::channel();
+    handle.dialog().file().set_title("Where is the game?").pick_folder(move |folder| drop(send.send(folder)));
+    let Some(folder) = picked.await.ok().flatten().and_then(|f| f.into_path().ok()) else { return Ok(false) };
+    app.archipelago.show_folder(&about, &folder).map(|_| true)
+}
+
 #[tauri::command]
 async fn play(app: State<'_, App>, code: String) -> Result<()> {
     let _turn = app.busy.lock().await;
@@ -136,6 +164,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data)?;
@@ -153,6 +182,7 @@ fn main() {
                 busy: Default::default(),
                 invite: Default::default(),
             });
+            app.state::<App>().archipelago.tidy();
             #[cfg(target_os = "linux")]
             let _ = app.deep_link().register_all(); // an AppImage isn't installed, so it registers itself
             if let Ok(Some(links)) = app.deep_link().get_current() {
@@ -169,7 +199,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, play
+            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, installed, get_in_steam, find_myself, play
         ])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");

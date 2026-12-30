@@ -8,6 +8,7 @@ const FILES: &[&str] = &[
     include_str!("../../games/apquest.json"),
     include_str!("../../games/cave_story.json"),
     include_str!("../../games/gbapquest.json"),
+    include_str!("../../games/tmosth.json"),
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -56,6 +57,19 @@ pub enum Play {
     Hook(String),
     /// A console game, played in BizHawk.
     Console(Console),
+    /// A game the player has in Steam, with a mod that is only on while it's played from here.
+    Steam(Steam),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Steam {
+    /// The game's number in Steam.
+    pub app: u32,
+    /// The mod, as a zip to unpack in the game's folder.
+    pub client: Release,
+    /// Our own small mod that connects without asking, from `app/mods`.
+    pub helper: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -96,6 +110,9 @@ mod tests {
             match &game.play {
                 super::Play::Component(_) => {}
                 super::Play::Hook(name) => assert!(super::hook(name).is_some(), "{name}"),
+                super::Play::Steam(steam) => {
+                    regex::Regex::new(&steam.client.file).unwrap();
+                }
                 super::Play::Console(console) => {
                     regex::Regex::new(&console.rom.file).unwrap();
                     assert_eq!(console.setting.split('.').count(), 2);

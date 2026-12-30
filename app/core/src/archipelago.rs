@@ -1,6 +1,6 @@
 //! Runs the copy of Archipelago that ships inside Frapelago. Players never see it.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -11,7 +11,7 @@ use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
 use crate::games::{self, Files, Game, Play, Release};
 use crate::lobby::{Connection, Patch, Player};
-use crate::{Error, OrSay, Result};
+use crate::{steam, Error, OrSay, Result};
 
 const BROKEN: &str = "Frapelago is missing some of its files. Please install it again.";
 const DISK: &str = "Couldn't write to your disk. Is it full?";
@@ -32,7 +32,7 @@ pub struct Archipelago {
 /// Archipelago, loaded and waiting for questions about one game's settings. See `hooks/wizard.py`.
 struct Wizard {
     game: String,
-    _process: Child, // closed when this is dropped
+    process: Child, // closed when this is dropped
     ask: ChildStdin,
     answers: Lines<BufReader<ChildStdout>>,
 }
@@ -87,7 +87,7 @@ impl Archipelago {
         let archive = std::fs::File::open(self.shipped.join("runtime.tar.gz")).or_say(BROKEN)?;
         tokio::task::spawn_blocking(move || {
             let _ = std::fs::remove_file(&stamp);
-            for old in ["python", "mono", "archipelago/worlds", "archipelago/data"] {
+            for old in ["python", "mono", "mods", "archipelago/worlds", "archipelago/data"] {
                 match std::fs::remove_dir_all(to.join(old)) {
                     Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
                     _ => {}
@@ -166,7 +166,7 @@ impl Archipelago {
                 let mut process = self.hook("wizard")?.arg(&game.game).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(log)
                     .kill_on_drop(true).spawn().or_say(BROKEN)?;
                 let (ask, answers) = (process.stdin.take().or_say(FAILED)?, process.stdout.take().or_say(FAILED)?);
-                let mut wizard = Wizard { game: game.game.clone(), _process: process, ask, answers: BufReader::new(answers).lines() };
+                let mut wizard = Wizard { game: game.game.clone(), process, ask, answers: BufReader::new(answers).lines() };
                 wizard.answer(120).await.or_say(FAILED)?;
                 wizard
             }
@@ -276,7 +276,7 @@ impl Archipelago {
                         if asset.name.ends_with(".zip") {
                             zip::ZipArchive::new(std::io::Cursor::new(bytes))?.extract(&to)?;
                         } else {
-                            tar::Archive::new(flate2::read::GzDecoder::new(&bytes[..])).unpack(&to)?;
+                            untar(&bytes, &to)?;
                         }
                         std::fs::write(stamp, asset.stamp()).map_err(zip::result::ZipError::from)
                     }).await.or_say(DISK)?.or_say(DISK)?;
@@ -313,9 +313,13 @@ impl Archipelago {
     }
 
     /// Start a player's own game, already connected. Console games need the player's patch.
-    pub async fn play(&self, game: &Game, connection: &Connection, patch: Option<Patch>, code: &str) -> Result<Child> {
+    pub async fn play(&self, game: &Game, connection: &Connection, patch: Option<Patch>, code: &str) -> Result<Option<Child>> {
+        if let Play::Steam(about) = &game.play {
+            return self.play_in_steam(game, about, connection).await.map(|_| None);
+        }
         self.install_addon(game).await?;
         let mut command = match &game.play {
+            Play::Steam(_) => return Ok(None), // handled above
             Play::Component(name) => {
                 let mut command = self.command("Launcher.py");
                 command.arg(name).arg("--").arg(format!("archipelago://{}", login(connection)));
@@ -345,7 +349,67 @@ impl Archipelago {
             }
         };
         let log = std::fs::File::create(self.data.join("play.log")).or_say(DISK)?;
-        command.stdout(log.try_clone().or_say(DISK)?).stderr(log).spawn().or_say(BROKEN)
+        command.stdout(log.try_clone().or_say(DISK)?).stderr(log).spawn().map(Some).or_say(BROKEN)
+    }
+
+    /// Where a Steam game is on this computer, if it is.
+    pub fn installed(&self, about: &games::Steam) -> Option<steam::Installed> {
+        let shown = std::fs::read_to_string(self.data.join(format!("steam/{}.txt", about.app))).ok().map(PathBuf::from);
+        shown.filter(|f| steam::program(f).is_some()).map(|f| steam::Installed::at(f, about.app)).or_else(|| steam::find(about.app))
+    }
+
+    /// Remember the folder the player pointed at.
+    pub fn show_folder(&self, about: &games::Steam, folder: &Path) -> Result<()> {
+        steam::program(folder).or_say("The game isn't in that folder. Pick the folder that has the game's .exe in it.")?;
+        std::fs::create_dir_all(self.data.join("steam")).or_say(DISK)?;
+        std::fs::write(self.data.join(format!("steam/{}.txt", about.app)), folder.to_str().or_say(DISK)?).or_say(DISK)
+    }
+
+    async fn play_in_steam(&self, game: &Game, about: &games::Steam, connection: &Connection) -> Result<()> {
+        let program = self.mod_steam_game(game, about, connection).await?;
+        let found = self.installed(about).or_say(DISK)?;
+        if let Err(error) = steam::ask(&format!("rungameid/{}", about.app)) {
+            steam::off(&found.folder)?;
+            return Err(error);
+        }
+        tokio::spawn(steam::switch_off_after(found.folder, program));
+        Ok(())
+    }
+
+    /// Install or update the mod and switch it on. Answers with the name of the game's program.
+    pub async fn mod_steam_game(&self, game: &Game, about: &games::Steam, connection: &Connection) -> Result<String> {
+        self.prepare().await?;
+        let found = self.installed(about).or_say("Install this game in Steam first, then press Play again.")?;
+        let (program, is_64) = steam::program(&found.folder).or_say("Steam is still installing this game. Try again when it's done.")?;
+        if steam::is_running(&program) {
+            return Err(Error("The game is already open. Close it, then press Play again.".into()));
+        }
+        if found.is_new() {
+            steam::ask(&format!("rungameid/{}", about.app))?;
+            return Err(Error("Steam is setting this game up. Once you see it open, close it and press Play again.".into()));
+        }
+        let bits = if is_64 { "x64" } else { "x86" };
+        let loader = Release { repo: "LavaGang/MelonLoader".into(), file: format!(r"MelonLoader\.{bits}\.zip") };
+        let loader = self.newest_file(&loader, &self.data.join("files/melonloader"), &format!("mods/melonloader-{bits}")).await?;
+        let client = self.newest_file(&about.client, &self.data.join("files").join(&game.id), &format!("mods/{}", game.id)).await?;
+        let read = |path: PathBuf| std::fs::read(path).or_say(BROKEN);
+        let helper = read(self.data.join(format!("runtime/mods/{}.dll", about.helper)))?;
+        let store = self.data.join("files/melonloader").join(bits);
+        let (host, port) = connection.address.rsplit_once(':').or_say(BROKEN)?;
+        steam::install(&found.folder, &store, &read(loader)?, &read(client)?, &helper)?;
+        steam::on(&found, &store, &format!("{host}\n{port}\n{}\n", connection.name))?;
+        Ok(program)
+    }
+
+    /// Switch off mods that were left on, in case Frapelago closed before it could.
+    pub fn tidy(&self) {
+        for game in games::all() {
+            let Play::Steam(about) = &game.play else { continue };
+            let Some(found) = self.installed(about) else { continue };
+            if steam::program(&found.folder).is_some_and(|(program, _)| !steam::is_running(&program)) {
+                let _ = steam::off(&found.folder);
+            }
+        }
     }
 
     /// Forget the files of a shared game the player left.
@@ -355,9 +419,13 @@ impl Archipelago {
 }
 
 impl Wizard {
-    async fn answer(&mut self, seconds: u64) -> Option<Value> {
-        let line = tokio::time::timeout(Duration::from_secs(seconds), self.answers.next_line()).await.ok()?.ok()??;
-        serde_json::from_str(&line).ok()
+    async fn answer(&mut self, seconds: u64) -> std::result::Result<Value, String> {
+        match tokio::time::timeout(Duration::from_secs(seconds), self.answers.next_line()).await {
+            Ok(Ok(Some(line))) => serde_json::from_str(&line).map_err(|e| format!("the wizard said {line:?}: {e}")),
+            Ok(Ok(None)) => Err(format!("the wizard stopped: {:?}", self.process.wait().await)),
+            Ok(Err(error)) => Err(format!("the wizard can't be read: {error}")),
+            Err(_) => Err(format!("the wizard said nothing for {seconds} seconds")),
+        }
     }
 }
 
@@ -400,6 +468,24 @@ fn unzip(bytes: &[u8], keep: &str, to: &Path) -> zip::result::ZipResult<()> {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755))?;
         }
+    }
+    Ok(())
+}
+
+/// Unpack BizHawk for Linux, whose files sit inside a folder named after its version.
+fn untar(bytes: &[u8], to: &Path) -> std::io::Result<()> {
+    for entry in tar::Archive::new(flate2::read::GzDecoder::new(bytes)).entries()? {
+        let mut entry = entry?;
+        let path = entry.path()?.into_owned();
+        let mut parts = path.components().filter(|c| *c != Component::CurDir).peekable();
+        parts.next_if(|c| c.as_os_str().to_string_lossy().starts_with("BizHawk-"));
+        let inside: PathBuf = parts.collect();
+        if inside.as_os_str().is_empty() || !inside.components().all(|c| matches!(c, Component::Normal(_))) {
+            continue;
+        }
+        let target = to.join(inside);
+        std::fs::create_dir_all(target.parent().unwrap_or(to))?;
+        entry.unpack(target)?;
     }
     Ok(())
 }

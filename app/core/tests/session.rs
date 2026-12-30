@@ -1,7 +1,7 @@
 //! Two players go from nothing to a running game, against a real lobby server and a real Archipelago.
 //! Needs FRAPELAGO_RUNTIME (see tools/bundle.sh) and FRAPELAGO_SERVER.
 
-use frapelago_core::{archipelago::Archipelago, games::{self, Play}, lobby::{Player, Server}, store::Store};
+use frapelago_core::{archipelago::Archipelago, games::{self, Play}, lobby::{Connection, Player, Server}, store::Store};
 use serde_json::json;
 
 #[tokio::test]
@@ -51,7 +51,7 @@ async fn from_nothing_to_playing(game: &str, opened: &str) {
     if std::env::var("FRAPELAGO_TEST_PLAY").is_ok() {
         // Opens the real game window and waits for the server to see it join.
         let patch = if matches!(game.play, Play::Console(_)) { Some(server.patch(&friend).await.unwrap()) } else { None };
-        let mut child = ap.play(&game, &connection, patch, &host.code).await.unwrap();
+        let mut child = ap.play(&game, &connection, patch, &host.code).await.unwrap().unwrap();
         let mut seen = false;
         for _ in 0..60 {
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
@@ -82,6 +82,46 @@ async fn a_game_is_created() {
     let made = ap.create_game(&[player("Żaba", true), player("Two", false)]).await;
     let log = std::fs::read(data.path().join("create.log")).unwrap_or_default();
     assert!(made.is_ok_and(|zip| zip.starts_with(b"PK")), "{}", String::from_utf8_lossy(&log));
+}
+
+/// The real mod loader, mod and add-on, put in a pretend Steam game. On Windows too.
+#[tokio::test]
+async fn a_steam_game_gets_its_mod() {
+    let Ok(runtime) = std::env::var("FRAPELAGO_RUNTIME") else {
+        eprintln!("skipped: FRAPELAGO_RUNTIME is not set");
+        return;
+    };
+    let data = tempfile::tempdir().unwrap();
+    let ap = Archipelago::new(runtime.as_ref(), data.path());
+    let game = games::find("The Murder of Sonic the Hedgehog").unwrap();
+    let Play::Steam(about) = &game.play else { panic!() };
+    let apps = data.path().join("Steam/steamapps");
+    let folder = apps.join("common/Sonic");
+    std::fs::create_dir_all(folder.join("Sonic_Data")).unwrap();
+    std::fs::create_dir_all(apps.join(format!("compatdata/{}/pfx", about.app))).unwrap();
+    std::fs::write(apps.join(format!("compatdata/{}/pfx/user.reg", about.app)), "WINE REGISTRY Version 2\n").unwrap();
+    std::fs::write(apps.join(format!("appmanifest_{}.acf", about.app)), "\"StateFlags\" \"4\"\n\"installdir\" \"Sonic\"").unwrap();
+    std::env::set_var("FRAPELAGO_STEAM", data.path().join("Steam"));
+    let connection = Connection { address: "localhost:1234".into(), name: "Żaba".into(), game: game.game.clone() };
+    assert!(ap.mod_steam_game(&game, about, &connection).await.unwrap_err().0.contains("still installing"));
+
+    let mut exe = vec![0; 0x100];
+    exe[0x3c] = 0x80;
+    exe[0x84..0x86].copy_from_slice(&0x8664u16.to_le_bytes());
+    std::fs::write(folder.join("Sonic.exe"), exe).unwrap();
+    assert_eq!(ap.mod_steam_game(&game, about, &connection).await.unwrap(), "Sonic.exe");
+    for file in ["version.dll", "MelonLoader/net35/MelonLoader.dll", "Mods/APTMOSTH.Mono.dll", "Mods/Frapelago.dll", "UserLibs/Archipelago.MultiClient.Net.dll"] {
+        assert!(folder.join(file).is_file(), "{file}");
+    }
+    assert_eq!(std::fs::read_to_string(folder.join("frapelago.txt")).unwrap(), "localhost\n1234\nŻaba\n");
+    ap.tidy();
+    assert!(!folder.join("version.dll").exists());
+
+    ap.install_addon(&game).await.unwrap();
+    let player = Player { name: "Żaba".into(), game: Some(game.game.clone()), ready: true, host: true, options: json!({}) };
+    let made = ap.create_game(&[player]).await;
+    let log = std::fs::read(data.path().join("create.log")).unwrap_or_default();
+    assert!(made.is_ok(), "{}", String::from_utf8_lossy(&log));
 }
 
 /// The settings wizard works on Windows too, and keeps working after an answer it can't give.

@@ -5,6 +5,7 @@
 - `ui/`: the screens, plain HTML, CSS and JavaScript with no build step.
 - `games/`: one file per supported game, listed in `core/src/games.rs`.
 - `hooks/`: scripts that open games whose own launcher would ask the player questions.
+- `mods/`: our own small mods for Steam games. They connect by themselves, and switch the mod off again after opening.
 - `runtime/`: a private Python and Archipelago, made by `tools/bundle.sh` and shipped in the installer.
 
 ## Running it
