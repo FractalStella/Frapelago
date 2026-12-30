@@ -1303,7 +1303,7 @@ add("Geoguessr", get=[get("remigranotier/geoguessr-archipelago", r"geoguessr-arc
 
 # Games that live on itch.io
 SPACE, CARTOGRAP, BROKEN_TIME = (f"https://{p}" for p in ("berserker66.itch.io/space-archipelago", "xmcacutt.itch.io/cartograp", "echtergott.itch.io/time-is-broken-again"))
-alone("A Space Archipelago", get(SPACE, r"ASpaceArchipelago_[\w.-]*_win64\.zip", "{own}", linux=r"ASpaceArchipelago_[\w.-]*_linux64\.tar\.gz", only="to be found out"), program="ASpaceArchipelago.exe")
+alone("A Space Archipelago", get(SPACE, r"ASpaceArchipelago_[\w.-]*_win64\.zip", "{own}", linux=r"ASpaceArchipelago_[\w.-]*_linux64\.tar\.gz", only=r"exe\.[^/]*/"), program="ASpaceArchipelago*.exe", open_on_linux=[["{own}/ASpaceArchipelago*"]])
 alone("CartogrAP", get(CARTOGRAP, r"cartograp-windows\.zip", "{own}", linux=r"cartograp-linux\.zip"), program="CartogrAP.exe", open_on_linux=[["{own}/CartogrAP.x86_64"]])
 alone("Time is broken again", get(BROKEN_TIME, r"timeisbrokenagain\.exe", "{own}"), program="timeisbrokenagain.exe")
 alone("Lakelands", get("https://ninjakakes.itch.io/lakelands", r"Lakelands\.zip", "{own}", only="Lakelands/"), program="Lakelands.exe")

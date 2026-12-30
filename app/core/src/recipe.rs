@@ -287,7 +287,10 @@ fn put(get: &Get, name: &str, bytes: &[u8], values: &BTreeMap<&str, String>, bef
         Some(files) => files?,
         None => vec![(PathBuf::from(name), bytes.to_vec())],
     };
-    let there: Vec<_> = files.iter().take(if cfg!(test) { 150 } else { 12 }).map(|(path, _)| path.display().to_string()).collect();
+    // The files that say most about how a download is laid out are the ones that aren't deep inside it.
+    let mut there: Vec<_> = files.iter().map(|(path, _)| path.display().to_string()).collect();
+    there.sort_by_key(|path| path.matches(['/', '\\']).count());
+    there.truncate(if cfg!(test) { 150 } else { 12 });
     if cfg!(test) && files.len() > 1 {
         println!("RECIPE HAS {name}: {there:?}");
     }
