@@ -9,7 +9,6 @@ import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OWN = {json.load(open(f"{HERE}/../games/{f}"))["game"] for f in os.listdir(f"{HERE}/../games") if f != "list.json"}
-SYSTEMS = {"N64"}
 
 
 def plain(name):
@@ -38,6 +37,7 @@ def describe(game, addon, report, world):
     files = [f for f in world.get("files") or [] if f["kind"] in ("UserFilePath", "LocalFilePath", "FilePath") and not f["exe"]
              and re.search(r"rom|iso|disc|cart|black|white|dump", f["name"]) and not re.search(r"tracker|ut_|pack|start|export", f["name"])]
     emulated = [b for b in report.get("bizhawk") or [] if b["game"] == name]
+    snes = not emulated and files and any(s["game"] == name for s in report.get("sni") or [])
     patched = any(not f.endswith((".archipelago", "Spoiler.txt")) for f in world.get("output", []))
     about = (game.get("notes") or "").split("\n")[0].strip()
     told = {"id": re.sub(r"[^a-z0-9]+", "_", unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()).strip("_"),
@@ -50,7 +50,7 @@ def describe(game, addon, report, world):
             told["addon"] = {"repo": addon["repo"], "file": "(?i)" + re.sub(r"(?:\d+[._-])+\d+", r"[\\w.-]+", re.escape(addon["inside"]).replace("\\-", "-").replace("\\.", ".").replace(".", "\x00")).replace("\x00", "\\."), "inside": addon["file"]}
     if not world.get("made"):
         told["broken"] = True
-    if emulated and (files or not patched):
+    if snes or emulated and (files or not patched):
         wanted = [{"setting": f"{world['settings_key']}.{f['name']}", "title": f["about"] or game["game"], "md5s": f["md5s"]} for f in files]
         for file in wanted:
             file["title"] = re.sub(r"(?i)\s*\b(rom|iso)?\s*file\b\.?", "", file["title"]).strip() or game["game"]
@@ -58,7 +58,9 @@ def describe(game, addon, report, world):
             if not file["md5s"]:
                 del file["md5s"]
         told["play"] = {"console": {"files": wanted or [{"setting": f"frapelago.{told['id']}", "title": game["game"]}]}}
-        if "N64" in emulated[0]["systems"]:
+        if snes:
+            told["play"]["console"]["snes"] = True
+        elif "N64" in emulated[0]["systems"]:
             told["about"] = (told["about"] + " Nintendo 64 games may not run on Linux.").strip()
         return told
     clients = [c for c in report.get("components") or [] if ("CLIENT" in c["type"] or "lient" in c["name"]) and not re.search(r"(?i)tracker|manager|adjuster|install", c["name"])

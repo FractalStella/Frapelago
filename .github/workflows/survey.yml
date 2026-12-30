@@ -35,7 +35,7 @@ jobs:
       - name: Try it all
         run: |
           (cd "$RUNNER_TEMP/ap" && SKIP_REQUIREMENTS_UPDATE=1 "$RUNNER_TEMP/py/bin/python" -c "import worlds" </dev/null >/dev/null 2>&1 || true)
-          python3 app/survey/survey.py look "$RUNNER_TEMP/work" "$RUNNER_TEMP/ap" "$RUNNER_TEMP/py/bin/python"
+          xvfb-run -a -s "-screen 0 1280x800x24" python3 app/survey/survey.py look "$RUNNER_TEMP/work" "$RUNNER_TEMP/ap" "$RUNNER_TEMP/py/bin/python"
       - name: Show the results
         if: always()
         run: python3 app/survey/survey.py show "$RUNNER_TEMP/work"

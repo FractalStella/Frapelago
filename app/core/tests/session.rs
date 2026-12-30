@@ -1,7 +1,7 @@
 //! Two players go from nothing to a running game, against a real lobby server and a real Archipelago.
 //! Needs FRAPELAGO_RUNTIME (see tools/bundle.sh) and FRAPELAGO_SERVER.
 
-use frapelago_core::{archipelago::Archipelago, games::{self, Play}, lobby::{Connection, Player, Server}, store::Store};
+use frapelago_core::{archipelago::Archipelago, games::{self, Console, GameFile, Play}, lobby::{Connection, Player, Server}, store::Store};
 use serde_json::json;
 
 #[tokio::test]
@@ -65,12 +65,7 @@ async fn from_nothing_to_playing(game: &str, opened: &str) {
             }
         }
         if !seen {
-            let look = "xwininfo -root -tree | grep '\"'; import -window root -resize 700x -colors 32 /tmp/shot.png; echo SHOT; base64 -w0 /tmp/shot.png; echo";
-            let _ = if cfg!(windows) {
-                std::process::Command::new("powershell").args(["-ExecutionPolicy", "Bypass", "-File", "../tools/screen.ps1"]).status()
-            } else {
-                std::process::Command::new("sh").args(["-c", look]).status()
-            };
+            look();
         }
         let _ = child.kill().await;
         assert!(seen, "{}", std::fs::read_to_string(data.path().join("play.log")).unwrap_or_default());
@@ -151,4 +146,54 @@ async fn settings_and_checks() {
     assert_eq!(ap.checks(&game, &json!({})).await.unwrap(), Some(6));
     assert_eq!(ap.checks(&game, &json!({ "trap_chance": "nonsense" })).await.unwrap(), None);
     assert_eq!(ap.checks(&game, &settings["presets"][1]["options"]).await.unwrap(), Some(7));
+}
+
+/// A Super Nintendo game that does nothing at all still has to open in BizHawk and be found by Archipelago, through SNI.
+#[tokio::test]
+async fn snes_games_connect() {
+    let (Ok(runtime), Ok(_)) = (std::env::var("FRAPELAGO_RUNTIME"), std::env::var("FRAPELAGO_TEST_PLAY")) else {
+        eprintln!("skipped: FRAPELAGO_RUNTIME and FRAPELAGO_TEST_PLAY are not set");
+        return;
+    };
+    let mut rom = vec![0u8; 0x8000];
+    rom[..2].copy_from_slice(&[0x80, 0xfe]); // jump to itself, forever
+    rom[0x7fc0..0x7fd5].copy_from_slice(b"FRAPELAGO TEST       ");
+    rom[0x7fd5..0x7fdc].copy_from_slice(&[0x20, 0, 5, 0, 1, 0, 0]);
+    rom[0x7fdc..0x7fe0].copy_from_slice(&[0xff, 0xff, 0, 0]);
+    rom[0x7ffc..0x7ffe].copy_from_slice(&[0x00, 0x80]);
+    let data = tempfile::tempdir().unwrap();
+    std::fs::write(data.path().join("test.sfc"), rom).unwrap();
+    let ap = Archipelago::new(runtime.as_ref(), data.path());
+    let mut game = games::find("APQuest").unwrap();
+    let wanted = GameFile { setting: "test.rom".into(), title: "Test".into(), md5s: vec![] };
+    game.play = Play::Console(Console { rom: None, files: vec![wanted.clone()], snes: true });
+    assert_eq!(ap.missing(&game).len(), 1);
+    ap.show_file(&wanted, &data.path().join("test.sfc")).unwrap();
+    assert!(ap.missing(&game).is_empty());
+    let connection = Connection { address: "localhost:1".into(), name: "Żaba".into(), game: game.game.clone() };
+    let mut child = ap.play(&game, &connection, None, "TEST").await.unwrap().unwrap();
+    let mut log = String::new();
+    for _ in 0..120 {
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        log = std::fs::read_to_string(data.path().join("play.log")).unwrap_or_default();
+        if log.contains("Attached to") || child.try_wait().unwrap().is_some() {
+            break;
+        }
+    }
+    let seen = log.contains("Attached to");
+    if !seen {
+        look();
+    }
+    let _ = child.kill().await;
+    assert!(seen, "{log}");
+}
+
+/// Show what is on the screen, to find out from a log why a game didn't connect.
+fn look() {
+    let look = "xwininfo -root -tree | grep '\"'; import -window root -resize 700x -colors 32 /tmp/shot.png; echo SHOT; base64 -w0 /tmp/shot.png; echo";
+    let _ = if cfg!(windows) {
+        std::process::Command::new("powershell").args(["-ExecutionPolicy", "Bypass", "-File", "../tools/screen.ps1"]).status()
+    } else {
+        std::process::Command::new("sh").args(["-c", look]).status()
+    };
 }

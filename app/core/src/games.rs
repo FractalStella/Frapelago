@@ -110,6 +110,9 @@ pub struct Console {
     pub rom: Option<Release>,
     /// The game files the add-on looks for. Each player's own version is made from them.
     pub files: Vec<GameFile>,
+    /// Super Nintendo games connect through one more program, SNI.
+    #[serde(default)]
+    pub snes: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -127,6 +130,7 @@ pub fn hook(name: &str) -> Option<&'static str> {
     match name {
         "cave_story" => Some(include_str!("../../hooks/cave_story.py")),
         "client" => Some(include_str!("../../hooks/client.py")),
+        "snes" => Some(include_str!("../../hooks/snes.py")),
         "wizard" => Some(include_str!("../../hooks/wizard.py")),
         "bizhawk" => Some(include_str!("../../hooks/bizhawk.py")),
         _ => None,

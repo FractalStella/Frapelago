@@ -310,6 +310,7 @@ impl Archipelago {
             .unwrap_or_else(|| json!({ "FirstBoot": false, "UpdateAutoCheckEnabled": false, "SkipOutdatedOsCheck": true }));
         // BizHawk stops to warn about settings from another version of itself, though it reads them fine.
         let name = std::fs::read_to_string(folder.join("frapelago.txt")).or_say(DISK)?;
+        settings["PreferredCores"]["SNES"] = "BSNESv115+".into(); // the one Archipelago's games are made for
         settings["LastWrittenFrom"] = name.split('-').nth(1).unwrap_or_default().into();
         std::fs::write(&config, settings.to_string()).or_say(DISK)?;
         let config = format!("--config={}", config.display());
@@ -376,8 +377,13 @@ impl Archipelago {
                 }
                 // BizHawk names saves after the file, so every shared game gets its own name.
                 let file = patch.map(|p| self.save_patch(game, p, &self.data.join("play").join(code), code)).transpose()?;
-                let mut command = self.hook("bizhawk")?;
+                let mut command = self.hook(if console.snes { "snes" } else { "bizhawk" })?;
                 command.arg(file.unwrap_or_default()).arg(login(connection)).arg(json!(files).to_string()).arg(emulator.to_string());
+                if console.snes {
+                    let file = if cfg!(windows) { r"sni-.*windows-amd64\.zip" } else { r"sni-.*linux-amd64\.tar\.xz" };
+                    let sni = Release { repo: "alttpo/sni".into(), file: file.into(), inside: None };
+                    command.arg(self.newest_file(&sni, &self.data.join("files/sni"), "mods/sni", as_it_is).await?);
+                }
                 command
             }
         };
@@ -401,7 +407,7 @@ impl Archipelago {
 
     /// The files the player still has to show us before they can play this.
     pub fn missing(&self, game: &Game) -> Vec<GameFile> {
-        let Play::Console(Console { rom: None, files }) = &game.play else { return vec![] };
+        let Play::Console(Console { rom: None, files, .. }) = &game.play else { return vec![] };
         let have = self.files();
         files.iter().filter(|f| !have.get(&f.setting).is_some_and(|p| p.is_file())).cloned().collect()
     }

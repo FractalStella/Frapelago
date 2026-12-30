@@ -188,10 +188,42 @@ def inspect(ap, python, addon=None, game=None):
             world["made"] = bool(made) and code == 0
             if made:
                 world["output"] = [re.sub(r"AP_\d+", "AP", n) for n in zipfile.ZipFile(made[0]).namelist()][:8]
+                zipfile.ZipFile(made[0]).extractall(f"{home}/out")
+                clients = [c["name"] for c in report.get("components") or [] if ("CLIENT" in c["type"] or "lient" in c["name"]) and (not c["game"] or c["game"] == world["game"])]
+                world["helpers"] = [helper(home, python, c, world["game"], glob.glob(f"{home}/out/*")) for c in clients[:2]]
             if not world["made"]:
                 lines = [line for line in said.splitlines() if line.strip() and "Press enter" not in line and "EOFError" not in line]
                 world["why"] = [line[:300] for line in lines if re.match(r"\s*[\w.]*(Error|Exception|Fail\w*)\b", line)][-3:] or lines[-3:]
         return report
+
+
+def helper(home, python, component, game, made):
+    """Open a game's own Archipelago program the way the launcher does, and see how far it gets without the game."""
+    port = 20000 + int(home.split("/")[-2].encode().hex(), 16) % 40000
+    log = {"env": {"PATH": os.environ["PATH"], "HOME": home, "SKIP_REQUIREMENTS_UPDATE": "1", "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1",
+                   "DISPLAY": os.environ.get("DISPLAY", ""), "LIBGL_ALWAYS_SOFTWARE": "1", "SDL_AUDIODRIVER": "dummy", "BROWSER": "true"},
+           "cwd": home, "stdin": subprocess.DEVNULL, "stderr": subprocess.STDOUT, "start_new_session": True}
+    shutil.copy(f"{HERE}/../hooks/client.py", f"{home}/frapelago_client.py")
+    patch = next((n for n in made if not n.endswith((".archipelago", ".txt"))), "")
+    with open(f"{home}/server.log", "w") as server_log, open(f"{home}/client.log", "w") as client_log:
+        server = subprocess.Popen([python, "MultiServer.py", next(n for n in made if n.endswith(".archipelago")), "--port", str(port)], stdout=server_log, **log)
+        time.sleep(8)
+        client = subprocess.Popen([python, "frapelago_client.py", component, f"Player:None@localhost:{port}", patch], stdout=client_log, **log)
+        for _ in range(50):
+            time.sleep(1)
+            if "has joined" in open(f"{home}/server.log", errors="replace").read() or client.poll() is not None:
+                break
+    said = open(f"{home}/client.log", errors="replace").read()
+    result = ("joined" if "has joined" in open(f"{home}/server.log", errors="replace").read() else "reached the server" if "Room Information" in said
+              else "open" if client.poll() is None else "closed")
+    for process in (client, server):
+        try:
+            os.killpg(process.pid, 9)
+        except ProcessLookupError:
+            pass
+        process.wait()
+    lines = [line[:250] for line in said.splitlines() if line.strip()]
+    return {"name": component, "result": result, "said": lines[-5:] if result != "joined" else []}
 
 
 def look(work, ap, python):
