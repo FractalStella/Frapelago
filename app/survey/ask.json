@@ -1,10 +1,7 @@
 [
+ "Minish-Link/HeroCore-Archipelago#(?i).*\\.ini",
+ "Minish-Link/Iji-Archipelago#(?i).*\\.(ini|txt)",
+ "ThatOneGuy27/Archipelago-aus#(?i).*\\.(ini|txt)",
  "QPL22/MHW_Archipelago#(?i).*(README\\.txt|runtimeconfig\\.json)",
- "silasary/FFXII-Trial-Mode-AP-Source",
- "Zoltun456/Archipelago-BG3-ToT",
- "BUTR/Bannerlord.MBOptionScreen",
- "BUTR/Bannerlord.ButterLib",
- "BUTR/Bannerlord.UIExtenderEx",
- "Bartz24/FFModdingWPF",
- "bordplate/rac1-multiplayer"
+ "Aragas/Bannerlord.MBOptionScreen"
 ]

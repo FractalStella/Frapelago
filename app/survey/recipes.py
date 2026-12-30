@@ -171,8 +171,9 @@ steam("The Elder Scrolls Online", get=[get("spencer2585/APESO", r"APESO\.zip", "
 steam("Red Dead Redemption", get=[get("DoctorSpechemen/RDR-AP", r"RDR-AP[\w.-]*\.zip", "{game}", only="[^/]*/1 - Game folder/"), get("K3rhos/RedHookSDK", r"RedHook\.v[\w.-]*\.zip", "{game}")], say=["first:/gamedir {game}"],
       open=[], then=[["steam"]], **ONLY_WINDOWS)
 steam("You Have to Win the Game", get=[get("blitzashspear/ap-yhtwtg", r"game[_-]mods\.zip", "{documents}/My Games/You Have to Win the Game", only="game mods/")], once="In the game, choose the Archipelago campaign and start a new game.", **ONLY_WINDOWS)
-add("Sternly Worded Adventures", get=[get("ChaoskillerSR/Sternly-Worded-Peninsula", r"Archipelago\.zip", "{roaming}/SternlyWordedAdventures/mods")], open=[["steam"]],
-    change=[], once="In the game, open the Almanac, press Mods, and turn on Archipelago.")
+add("Sternly Worded Adventures", get=[get("ChaoskillerSR/Sternly-Worded-Peninsula", r"Archipelago\.zip", "{roaming}/SternlyWordedAdventures/mods")], open=[["steam"]], client=None,
+    write=[{"to": "{roaming}/SternlyWordedAdventures/mods/Archipelago/mount/ap/apconfig.lua", "text": 'return { server = "{address}", slot = "{name}", password = "", overrideDeathlink = false }\n'}],
+    change=[], once="In the game, open the Almanac, press Mods, and turn on Archipelago. If you played it with other friends before, take the files persistentSaveData and archipelago_transfer out of the folder SternlyWordedAdventures first, or it starts with what you had there.")
 
 
 def mod(name, *gets, **more):
@@ -719,7 +720,7 @@ steam("DOOM: The Dark Ages", steam=3017860, get=[get("FlavorfulGecko5/EntityAtla
       first=[["{game}/AtlanModLoader.exe", "--nolaunch"], ["{game}/StageLogo.exe"]], keep=["{game}/base/packagemapspec.json"], once="If the game won't start on its own later, have Steam check its files.", **ONLY_WINDOWS)
 mod("C&C Reloaded", get("Heinki/Reloaded-Randomizer", r"CnCReloadedRandomizer\.exe", "{game}"), program="CnCReloadedClient.exe", open=[["{game}/CnCReloadedRandomizer.exe"]], **ONLY_WINDOWS)
 mod("Garry's Mod (apAdventure)", *[get("FredyH/GWSockets", rf"gmsv_gwsockets_{bits}\.dll", "{game}/garrysmod/lua/bin") for bits in ("win32", "win64")], get("ChrisCj8/gm_ap", r"gmap\.zip", "{game}/garrysmod/addons/gmap"),
-    get("ChrisCj8/ap_adventure", r"apadv\.zip", "{game}/garrysmod/addons"), steam=4000, once="In the game, choose the game mode apAdventure at the bottom right, then start a new game.",
+    get("ChrisCj8/ap_adventure", r"apadv\.zip", "{game}/garrysmod/addons"), steam=4000, type_in=True, once="In the game, choose the game mode apAdventure at the bottom right, then start a new game on the map ap_orange. Hold C, press Connection on the left, and fill in the address and your name.",
     write=[{"to": "{ap}/gmod_apadv/gmodpath.txt", "text": "{game}"}])
 mod("Frogmonster", steam=1853760, once="In Steam, right-click the game, press Properties, then Betas, and choose archipelago.")
 SHAPEZ2 = "{user}/AppData/LocalLow/tobspr Games/shapez 2"
@@ -1243,7 +1244,7 @@ steam("Final Fantasy XII: Trial Mode", files=LOADERS,
 NOVA = theirs("the mod manager Nova Chrysalia", "https://mega.nz/file/24gyiB7b#nTIlktJb8ZCo8dXZDxCgwsdHAUDPURQhixSfucypIVg", r"NovaChrysalia\.exe")
 NOVAS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs/nova.py")).read()
 for name, app, repo, file, short, exe, data, program, ending in (
-        ("Final Fantasy XIII-2", 292140, "Bartz24/FFModdingWPF", r"(?i)FF13_?2Randomizer[\d.]*\.7z", "13-2", "alba_data\\prog\\win\\bin\\ffxiii2img.exe", "alba_data", "FF13_2Rando.exe", "APFF132"),
+        ("Final Fantasy XIII-2", 292140, "Bartz24/FFModdingWPF", r"FF13_2Randomizer(?:0\.[89]|[1-9])[\d.]*\.7z", "13-2", "alba_data\\prog\\win\\bin\\ffxiii2img.exe", "alba_data", "FF13_2Rando.exe", "APFF132"),
         ("Final Fantasy XIII - Lightning Returns", 345350, "Bartz24/ArchipelagoLR", r"LRRandomizer[\d.]*\.7z", "LR", "LRFF13.exe", "weiss_data", "LRRando.exe", "APLRFF13")):
     steam(name, steam=app, files=[NOVA], get=[get(repo, file, "{own}"), get("", "{file}", "{documents}/Nova Chrysalia", only=r"(?:[^/]*/)??(?:Nova[^/]*/)?")], write=[{"to": "{own}/data/RandoPaths.csv", "text": f"{short};{{game}}\\{exe}\r\nNova;{{documents}}\\Nova Chrysalia\\NovaChrysalia.exe\r\n"}, {"to": "{own}/make.py", "text": NOVAS}],
           patch=get("", "", "{own}"), dotnet="8.0", first=[["unless", "{own}/made.txt", "{python}", "{own}/make.py", "{own}", "{game}/" + data + "/db/resident/wdbpack.bin", "{documents}/Nova Chrysalia/NovaChrysalia.exe", program]],
