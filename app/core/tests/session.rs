@@ -60,7 +60,9 @@ async fn from_nothing_to_playing(game: &str, opened: &str) {
             let all: String = log + &std::fs::read_dir(logs).into_iter().flatten().flatten()
                 .map(|f| std::fs::read_to_string(f.path()).unwrap_or_default()).collect::<String>();
             seen = all.contains(&format!("Żaba (Team #1) playing {} has joined", game.game)) && all.contains(opened);
-            if seen || all.contains("Failed to connect") || child.try_wait().unwrap().is_some_and(|s| !s.success()) {
+            // While a slow computer opens the game, its helper says that it can't reach that yet, and tries again.
+            let gave_up = all.lines().any(|l| l.contains("Failed to connect") && !l.contains("retrying"));
+            if seen || gave_up || child.try_wait().unwrap().is_some_and(|s| !s.success()) {
                 break;
             }
         }
