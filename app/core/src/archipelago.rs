@@ -102,6 +102,7 @@ impl Archipelago {
                 }
             }
             tar::Archive::new(flate2::read::GzDecoder::new(std::io::BufReader::new(archive))).unpack(&to)?;
+            std::fs::create_dir_all(to.join("archipelago/logs"))?; // some add-ons expect it
             std::fs::write(stamp, version) // last, so a half unpacked one is done over
         })
         .await
@@ -521,9 +522,23 @@ fn addon(inside: Option<&str>, name: &str, bytes: Vec<u8>) -> Result<Kept> {
         std::io::copy(&mut archive.by_name(&path).or_say(BAD)?, &mut found).or_say(BAD)?;
         return addon(None, inside, found);
     }
-    let folder = archive.file_names().next().and_then(|n| n.split_once('/')).map(|(folder, _)| folder.to_string());
+    if archive.file_names().any(|n| n.contains('\\')) {
+        // Made by a Windows tool that writes paths in a way Python can't load.
+        let mut fixed = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        for i in 0..archive.len() {
+            let mut file = archive.by_index(i).or_say(BAD)?;
+            let path = file.name().replace('\\', "/");
+            if !path.ends_with('/') {
+                fixed.start_file(path, zip::write::SimpleFileOptions::default()).or_say(BAD)?;
+                std::io::copy(&mut file, &mut fixed).or_say(BAD)?;
+            }
+        }
+        return addon(None, name, fixed.finish().or_say(BAD)?.into_inner());
+    }
+    let start = archive.file_names().filter(|n| n.ends_with("/__init__.py")).min_by_key(|n| n.len()).or_say(BAD)?;
+    let name = format!("{}.apworld", start.split('/').next().unwrap_or(name));
     drop(archive);
-    Ok((folder.filter(|f| !f.starts_with('.')).map_or(name.into(), |f| format!("{f}.apworld")), bytes))
+    Ok((name, bytes))
 }
 
 /// How Archipelago's programs are told who to connect as.
@@ -593,4 +608,29 @@ fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    #[test]
+    fn addons_are_saved_the_way_archipelago_wants() {
+        let zip = |files: &[(&str, &[u8])]| {
+            let mut zip = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+            for (name, bytes) in files {
+                zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+                zip.write_all(bytes).unwrap();
+            }
+            zip.finish().unwrap().into_inner()
+        };
+        let good = zip(&[("archipelago.json", b"{}"), ("some_game/__init__.py", b""), ("some_game/a/__init__.py", b"")]);
+        assert_eq!(super::addon(None, "Some Game-1.2.apworld", good.clone()).unwrap(), ("some_game.apworld".into(), good.clone()));
+        let packed = zip(&[("readme.txt", b""), ("stuff/some_game.apworld", &good)]);
+        assert_eq!(super::addon(Some("some_game.apworld"), "all.zip", packed).unwrap().1, good);
+        let (name, fixed) = super::addon(None, "x.apworld", zip(&[("some_game\\__init__.py", b"1")])).unwrap();
+        assert_eq!(name, "some_game.apworld");
+        assert!(zip::ZipArchive::new(std::io::Cursor::new(fixed)).unwrap().by_name("some_game/__init__.py").is_ok());
+        assert!(super::addon(None, "x.apworld", b"nonsense".to_vec()).is_err());
+    }
 }

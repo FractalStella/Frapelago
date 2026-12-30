@@ -7,6 +7,7 @@
 import base64
 import collections
 import concurrent.futures
+import difflib
 import glob
 import gzip
 import io
@@ -76,7 +77,29 @@ def guide(url):
 
 
 def plain(name):
-    return re.sub(r"[-_. ]*v?\d+([._-]\d+)*[a-z]*\d*", "", name.removesuffix(".apworld")).lower()
+    """A file's name without its version."""
+    return re.sub(r"[-_. ]*v?\d+(?:[._-]\d+)+[\w.-]*$|[-_ ]v\d+$", "", name.removesuffix(".apworld")).lower()
+
+
+def fits(name, title):
+    """How well a file's name fits a game's title. Many are initials: mmx3 is Mega Man X3."""
+    name, words = re.sub(r"[^a-z0-9]", "", plain(name)), re.findall(r"[a-z]+|\d+", title.lower())
+    initials = "".join(w if w.isdigit() else w[0] for w in words)
+    return max(difflib.SequenceMatcher(None, name, other).ratio() for other in ("".join(words), initials, initials[:len(name)]))
+
+
+def tidy(addon):
+    """The add-on's inner folder. Zips made on some Windows tools have backslashes in them, which Python can't load."""
+    with zipfile.ZipFile(addon) as archive:
+        names = archive.namelist()
+        if any("\\" in n for n in names):
+            with zipfile.ZipFile(addon + ".new", "w", zipfile.ZIP_DEFLATED) as new:
+                for name in names:
+                    if not name.endswith(("\\", "/")):
+                        new.writestr(name.replace("\\", "/"), archive.read(name))
+            os.replace(addon + ".new", addon)
+            return tidy(addon)
+    return min((n for n in names if n.endswith("/__init__.py")), key=len).split("/")[0]
 
 
 def fetch(work, part):
@@ -122,13 +145,16 @@ def fetch(work, part):
             told["repos"][name] = [{"tag": r["tag_name"], "pre": r["prerelease"], "date": (r["published_at"] or "")[:10],
                                     "files": [[a["name"], a["size"]] for a in r["assets"]][:40]} for r in found[:6]]
             ordered = sorted(found, key=lambda r: r["prerelease"])
+            newest = {}
             for release in ordered:
                 for asset in release["assets"]:
-                    if asset["name"].endswith(".apworld") and plain(asset["name"]) not in told["addons"] and len(told["addons"]) < 25 and asset["size"] < 150e6:
-                        try:
-                            add(name, asset["name"], release["tag_name"], get(asset["browser_download_url"]))
-                        except Exception as error:
-                            told["fetch_errors"].append(f"{asset['name']}: {error}")
+                    if asset["name"].endswith(".apworld") and asset["size"] < 150e6:
+                        newest.setdefault(plain(asset["name"]), (release, asset))
+            for release, asset in sorted(newest.values(), key=lambda r: -fits(r[1]["name"], game["game"]))[:6]:
+                try:
+                    add(name, asset["name"], release["tag_name"], get(asset["browser_download_url"]))
+                except Exception as error:
+                    told["fetch_errors"].append(f"{asset['name']}: {error}")
             for release in ordered[:3] if not told["addons"] else []:  # some put it in a zip with everything else
                 for asset in release["assets"]:
                     if asset["name"].endswith(".zip") and asset["size"] < 300e6:
@@ -165,9 +191,10 @@ def inspect(ap, python, addon=None, game=None):
         home += "/ap"
         shutil.copytree(ap, home, copy_function=os.link)
         os.makedirs(f"{home}/custom_worlds", exist_ok=True)
+        os.makedirs(f"{home}/logs", exist_ok=True)
         if addon:
             # Archipelago only loads an add-on whose file is named after the folder inside it.
-            addon["folder"] = zipfile.ZipFile(f"{addon['path']}/addon").namelist()[0].split("/")[0]
+            addon["folder"] = tidy(f"{addon['path']}/addon")
             shutil.copy(f"{addon['path']}/addon", f"{home}/custom_worlds/{addon['folder']}.apworld")
         code, said = run([python, f"{HERE}/look.py", f"{home}/look.json"] + ([game] if game else []), home, 240)
         if not os.path.exists(f"{home}/look.json"):
@@ -192,7 +219,7 @@ def inspect(ap, python, addon=None, game=None):
                 clients = [c["name"] for c in report.get("components") or [] if ("CLIENT" in c["type"] or "lient" in c["name"]) and (not c["game"] or c["game"] == world["game"])]
                 world["helpers"] = [helper(home, python, c, world["game"], glob.glob(f"{home}/out/*")) for c in clients[:2]]
             if not world["made"]:
-                lines = [line for line in said.splitlines() if line.strip() and "Press enter" not in line and "EOFError" not in line]
+                lines = [line for line in said.splitlines() if line.strip() and "Press enter" not in line and "EOFError" not in line and "atexit" not in line and "EOF when" not in line]
                 world["why"] = [line[:300] for line in lines if re.match(r"\s*[\w.]*(Error|Exception|Fail\w*)\b", line)][-3:] or lines[-3:]
         return report
 
