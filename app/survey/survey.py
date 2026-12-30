@@ -1,0 +1,179 @@
+"""Finds out, for every game on the community's list, what its author publishes and whether it works with our Archipelago.
+
+  survey.py fetch WORK 0/12       needs GH_TOKEN: downloads add-ons, lists published files, reads guides
+  survey.py look WORK AP PYTHON   no secrets from here on: loads each add-on, and creates a game with it
+  survey.py show WORK             prints the results in a form that survives a log
+"""
+import base64
+import collections
+import concurrent.futures
+import glob
+import gzip
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORDS = ("BepInEx", "MelonLoader", "UE4SS", "Harmony", "tModLoader", "SMAPI", "Forge", "NeoForge", "Fabric", "Thunderstore", "r2modman",
+         "Steam Workshop", "Workshop", "BizHawk", "SNI", "Dolphin", "PCSX2", "DuckStation", "RetroArch", "mGBA", "melonDS", "Citra", "Azahar",
+         "Ryujinx", "Cemu", "RPCS3", "PPSSPP", "Xenia", "Proton", "Wine", "Linux", "GameMaker", "UndertaleModTool", "xdelta", "Universal Tracker",
+         "Text Client", "Godot", "Everest", "Reloaded", "Cheat Engine", "Nexus", "Mod Engine", "Lumafly", "Scarab", "OWML", "Balatro", "Lovely")
+
+
+def get(url, api=False):
+    headers = {"User-Agent": "frapelago-survey"}
+    if api:
+        headers["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
+    for wait in (2, 10, None):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as r:
+                return r.read()
+        except urllib.error.HTTPError as error:
+            if error.code in (404, 451) or wait is None:
+                raise
+        except OSError:
+            if wait is None:
+                raise
+        time.sleep(wait)
+
+
+def repo(url):
+    m = re.match(r"https?://(?:www\.)?github\.com/([\w.-]+)/([\w.-]+)", url or "")
+    return f"{m[1]}/{m[2].removesuffix('.git')}" if m else None
+
+
+def guide(url):
+    """The text of a guide on GitHub."""
+    m = re.match(r"https?://(?:www\.)?github\.com/([^/]+/[^/]+)/(?:blob|tree)/([^?#]+)", url or "")
+    if m and re.search(r"\.(md|txt)$", m[2]):
+        return get(f"https://raw.githubusercontent.com/{m[1]}/{m[2]}").decode(errors="replace")
+    if repo(url):
+        return get(f"https://raw.githubusercontent.com/{repo(url)}/HEAD/README.md").decode(errors="replace")
+    return ""
+
+
+def plain(name):
+    return re.sub(r"[-_. ]*v?\d+([._-]\d+)*[a-z]*\d*", "", name.removesuffix(".apworld")).lower()
+
+
+def fetch(work, part):
+    part, parts = map(int, part.split("/"))
+    games = json.load(open(f"{HERE}/games.json"))[part::parts]
+    releases = {}
+    for number, game in enumerate(games):
+        folder = f"{work}/{number:03}"
+        os.makedirs(folder)
+        told = {**game, "repos": {}, "addons": {}, "fetch_errors": []}
+        for link in dict.fromkeys(filter(None, (repo(game.get("download")), repo(game.get("guide"))))):
+            if game.get("core") or link.lower() == "archipelagomw/archipelago":
+                continue
+            try:
+                if link not in releases:
+                    releases[link] = json.loads(get(f"https://api.github.com/repos/{link}/releases?per_page=30", api=True))
+            except Exception as error:
+                told["fetch_errors"].append(f"{link}: {error}")
+                continue
+            told["repos"][link] = [{"tag": r["tag_name"], "pre": r["prerelease"], "date": r["published_at"][:10],
+                                    "files": [[a["name"], a["size"]] for a in r["assets"]][:40]} for r in releases[link][:6]]
+            for release in sorted(releases[link], key=lambda r: r["prerelease"]):
+                for asset in release["assets"]:
+                    key = plain(asset["name"])
+                    if not asset["name"].endswith(".apworld") or key in told["addons"] or len(told["addons"]) >= 8 or asset["size"] > 150e6:
+                        continue
+                    try:
+                        path = f"{folder}/{len(told['addons'])}"
+                        os.makedirs(path)
+                        open(f"{path}/{asset['name']}", "wb").write(get(asset["browser_download_url"]))
+                        told["addons"][key] = {"repo": link, "file": asset["name"], "tag": release["tag_name"], "path": path}
+                    except Exception as error:
+                        told["fetch_errors"].append(f"{asset['name']}: {error}")
+        try:
+            text = guide(game.get("guide")) or guide(game.get("download"))
+            told["words"] = {w: n for w in WORDS if (n := len(re.findall(rf"\b{re.escape(w)}\b", text, re.I)))}
+            told["steam"] = list(dict.fromkeys(re.findall(r"store\.steampowered\.com/app/(\d+)", text)))[:5]
+            told["mentioned"] = list(dict.fromkeys(repo(u) for u in re.findall(r"https?://github\.com/[\w.-]+/[\w.-]+", text)))[:12]
+            told["length"] = len(text)
+        except Exception as error:
+            told["fetch_errors"].append(f"guide: {error}")
+        json.dump(told, open(f"{folder}/told.json", "w"))
+        print(game["game"], list(told["addons"]), told["fetch_errors"], flush=True)
+
+
+def run(command, folder, seconds):
+    env = {"PATH": os.environ["PATH"], "HOME": folder, "SKIP_REQUIREMENTS_UPDATE": "1", "PYTHONUTF8": "1", "QT_QPA_PLATFORM": "offscreen"}
+    try:
+        done = subprocess.run(command, cwd=folder, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=seconds)
+        return done.returncode, done.stdout[-3000:] + done.stderr
+    except subprocess.TimeoutExpired:
+        return -1, "took too long"
+
+
+def inspect(ap, python, addon=None, game=None):
+    """Load it in its own copy of Archipelago, then create a one-player game with the default settings."""
+    with tempfile.TemporaryDirectory() as home:
+        home += "/ap"
+        shutil.copytree(ap, home, copy_function=os.link)
+        os.makedirs(f"{home}/custom_worlds", exist_ok=True)
+        if addon:
+            name = re.sub(r"[-_ ]+v?\d[\w.-]*$", "", addon["file"].removesuffix(".apworld")) or addon["file"]
+            shutil.copy(glob.glob(glob.escape(addon["path"]) + "/*")[0], f"{home}/custom_worlds/{addon['file']}")
+        code, said = run([python, f"{HERE}/look.py", f"{home}/look.json"] + ([game] if game else []), home, 240)
+        if not os.path.exists(f"{home}/look.json"):
+            return {"broken": said[-900:]}
+        report = json.load(open(f"{home}/look.json"))
+        if report.get("failed") or not report["worlds"]:
+            errors = [line for line in said.splitlines() if re.match(r"\w*(Error|Exception|Warning)\b", line)]
+            report["why"] = errors[-4:] or said[-500:]
+        for world in report["worlds"]:
+            os.makedirs(f"{home}/in", exist_ok=True)
+            shutil.rmtree(f"{home}/out", ignore_errors=True)
+            os.makedirs(f"{home}/out")
+            json.dump({"name": "Player", "game": world["game"], world["game"]: {}}, open(f"{home}/in/a.yaml", "w"))
+            start = time.time()
+            code, said = run([python, "Generate.py", "--player_files_path", f"{home}/in", "--outputpath", f"{home}/out"], home, 400)
+            made = glob.glob(f"{home}/out/*.zip")
+            world["seconds"] = round(time.time() - start)
+            world["made"] = bool(made) and code == 0
+            if made:
+                import zipfile
+                world["output"] = [re.sub(r"AP_\d+", "AP", n) for n in zipfile.ZipFile(made[0]).namelist()][:8]
+            if not world["made"]:
+                lines = [line for line in said.splitlines() if line.strip() and "Press enter" not in line]
+                world["why"] = [line[:300] for line in lines if re.match(r"\s*[\w.]*(Error|Exception|Fail\w*)\b", line)][-3:] or lines[-3:]
+        return report
+
+
+def look(work, ap, python):
+    def one(path):
+        told = json.load(open(path))
+        try:
+            if told.get("core"):
+                told["core_report"] = inspect(ap, python, game=told["game"])
+            for addon in told["addons"].values():
+                addon["report"] = inspect(ap, python, addon)
+                addon.pop("path")
+        except Exception as error:
+            told["look_error"] = repr(error)
+        json.dump(told, open(path.replace("told", "done"), "w"))
+        print(told["game"], [[w["game"], w["made"]] for a in told["addons"].values() for w in a.get("report", {}).get("worlds", [])], flush=True)
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+        list(pool.map(one, sorted(glob.glob(f"{work}/*/told.json"))))
+
+
+def show(work):
+    done = [json.load(open(p)) for p in sorted(glob.glob(f"{work}/*/done.json"))]
+    print(collections.Counter(any(w["made"] for a in d["addons"].values() for w in a.get("report", {}).get("worlds", [])) for d in done))
+    text = base64.b64encode(gzip.compress(json.dumps(done).encode())).decode()
+    for i in range(0, len(text), 4000):
+        print("DATA", text[i:i + 4000])
+
+
+if __name__ == "__main__":
+    {"fetch": fetch, "look": look, "show": show}[sys.argv[1]](*sys.argv[2:])

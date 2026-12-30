@@ -1,0 +1,41 @@
+name: Survey
+# Checks every game on the community's list. Slow, so it only runs when the survey itself changes.
+on:
+  pull_request:
+    paths: [app/survey/**, .github/workflows/survey.yml]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  survey:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@v6
+      - name: Get Archipelago
+        run: |
+          version=$(sed -n 's/^ARG ARCHIPELAGO=//p' server/Dockerfile)
+          git clone -q --depth 1 --branch "$version" https://github.com/ArchipelagoMW/Archipelago "$RUNNER_TEMP/ap"
+          rm -rf "$RUNNER_TEMP/ap/.git"
+          uv venv -q "$RUNNER_TEMP/py" --python 3.12
+          export VIRTUAL_ENV="$RUNNER_TEMP/py"
+          uv pip install -q -r "$RUNNER_TEMP/ap/requirements.txt" 'setuptools<81' requests
+          for r in "$RUNNER_TEMP"/ap/worlds/*/requirements.txt; do uv pip install -q -r "$r" || echo "skipped $r"; done
+      - name: Download what authors publish
+        run: python3 app/survey/survey.py fetch "$RUNNER_TEMP/work" ${{ matrix.part }}/12
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Try it all
+        run: |
+          (cd "$RUNNER_TEMP/ap" && SKIP_REQUIREMENTS_UPDATE=1 "$RUNNER_TEMP/py/bin/python" -c "import worlds" </dev/null >/dev/null 2>&1 || true)
+          python3 app/survey/survey.py look "$RUNNER_TEMP/work" "$RUNNER_TEMP/ap" "$RUNNER_TEMP/py/bin/python"
+      - name: Show the results
+        if: always()
+        run: python3 app/survey/survey.py show "$RUNNER_TEMP/work"
