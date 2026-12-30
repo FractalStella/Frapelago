@@ -326,7 +326,8 @@ class Server:
             if process.returncode is not None:
                 break
             try:
-                _, writer = await asyncio.open_connection("127.0.0.1", port + INSIDE)
+                # From another address, because Linux can pick this very port to call from, and then we'd answer ourselves.
+                _, writer = await asyncio.open_connection("127.0.0.1", port + INSIDE, local_addr=("127.0.0.2", 0))
                 writer.close()
                 await door.start_serving()
                 self.db.execute("UPDATE lobby SET port = ? WHERE code = ?", (port, code))
