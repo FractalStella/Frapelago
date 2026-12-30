@@ -7,7 +7,9 @@ const WHITE = "#dcd8f0";
 const { star } = (() => {
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
-  const sky = document.getElementById("sky"), canvas = document.getElementById("stars");
+  const sky = document.getElementById("sky"), shown = document.getElementById("stars");
+  // Drawn out of sight and then copied. On Windows, a 3D canvas on the page lost the parts opposite the buttons.
+  const canvas = document.createElement("canvas"), copy = shown.getContext("2d");
   const meshes = new Map(), arrived = new Map();
   let gl, at, uniform, slow = 0, last = 0;
 
@@ -92,7 +94,7 @@ const { star } = (() => {
   function draw(now) {
     const d = devicePixelRatio, [w, h] = [innerWidth, innerHeight];
     if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) {
-      canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); paintSky();
+      canvas.width = shown.width = Math.round(w * d); canvas.height = shown.height = Math.round(h * d); paintSky();
     }
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -111,13 +113,15 @@ const { star } = (() => {
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.drawArrays(look.wire ? gl.LINES : gl.TRIANGLES, 0, shape.count);
     }
+    copy.clearRect(0, 0, shown.width, shown.height);
+    copy.drawImage(canvas, 0, 0);
   }
 
   function frame(now) {
     // About 30 pictures a second, and only 4 on a PC that struggles.
     if (gl && !document.hidden && now - last >= (slow > 10 ? 250 : 30)) {
       const began = performance.now();
-      draw(now); gl.flush();
+      draw(now);
       slow = Math.max(0, slow + (performance.now() - began > 25 || now - last > 90 && last && slow <= 10 ? 1 : -1));
       if (slow > 10) slow = 60;
       last = now;
