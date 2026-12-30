@@ -463,7 +463,7 @@ YARIMONO = "=https://raw.githubusercontent.com/msent0/Yarimono-Archipelago/main/
 PLUGINS_JS = {"find": r"(?s),?(\s*\]\s*;\s*)$"}
 mod("Yarimono", get(YARIMONO + "YarimonoAP.js", ".*", "{game}/data/www/js/plugins"), get(YARIMONO + "archipelago.rpgmvp", ".*", "{game}/data/www/img/pictures/H_Scene/_DataBase/DouguIcon"),
     change=[{"to": "{game}/data/www/js/plugins.js", **PLUGINS_JS, "with": ',\n{"name":"YarimonoAP","status":true,"description":"Archipelago randomizer","parameters":{}}$1'}])
-mod("Hatsune Miku: Project Diva Megamix+", get("blueskythlikesclouds/DivaModLoader", r"DivaModLoader\.7z", "{game}"), get("Cynichill/Diva-Archipelago-Mod", ALL_ZIPS, "{game}/mods"), steam=1761390)
+mod("Hatsune Miku: Project Diva Megamix+", get("blueskythlikesclouds/DivaModLoader", r"DivaModLoader\.7z", "{game}"), get("Cynichill/Diva-Archipelago-Mod", ALL_ZIPS, "{game}/mods"), steam=1761390, settings={"megamix_options.game_exe": "{game}/DivaMegaMix.exe"})
 mod("Geometry Dash", get("geode-sdk/geode", r"geode-v[\w.-]*-win\.zip", "{game}"), get("matorblal-byte/ArchipelagoGD2", r"1257plays\.archipelagogd\.geode", "{game}/geode/mods", packed=True))
 SATISFACTORY = '{"profiles": {"Archipelago": {"mods": {"Archipelago": {"version": ">=0.0.0", "enabled": true}}, "name": "Archipelago", "required_targets": null}}, "selected_profile": "Archipelago", "version": 0}'
 mod("Satisfactory", get("satisfactorymodding/ficsit-cli", r"ficsit_windows_amd64\.exe", "{own}=ficsit.exe"), keep=["{game}/FactoryGame/Mods"], first=[["{own}/ficsit.exe", "apply", "--local-dir", "{own}/local", "--cache-dir", "{own}/cache"]],
@@ -501,7 +501,7 @@ page("MetroCUBEvania", "AmaziaTheAmazing/ap-metrocubevania", r"Client\.zip", "Cl
 page("Watery Words", "spineraks-org/ArchipelagoWateryWords", r"Website\d*\.zip", "Website/index.html")
 
 # Free games, or their engine. We bring all of it.
-alone("Celeste 64", get("PoryGoneDev/Celeste64", r"Celeste64-Archipelago-v[\w.-]*-win-x64\.zip", "{own}", linux=r"Celeste64-Archipelago-v[\w.-]*-linux-x64\.zip"), program="Celeste64.exe")
+alone("Celeste 64", get("PoryGoneDev/Celeste64", r"Celeste64-Archipelago-v[\w.-]*-win-x64\.zip", "{own}"), program="Celeste64.exe")
 alone("Dracomino", get("DragonWolfLeo/Dracomino", r"Dracomino\.Win\.V[\w.-]*\.zip", "{own}", linux=r"Dracomino\.Linux\.V[\w.-]*\.zip", only="[^/]*/"), program="Dracomino.exe", open_on_linux=[["{own}/Dracomino.x86_64"]])
 alone("Meritous", get("FelicitusNeko/meritous-ap", r"meritous-ap-[\w.-]*-win64\.zip", "{own}", linux=r"meritous-ap-[\w.-]*-linux\.zip"), program="meritous-ap.exe", open_on_linux=[["{own}/meritous-ap"]],
       write=[{"to": "{own}/meritous-ap.json", "text": '{"ap-enable": true, "server": "{host}", "port": {port}, "password": null, "slotname": "{name}"}'}])
@@ -680,7 +680,7 @@ mod("Very Very Valet", {**BEPINEX5["x64"], "to": "{game}/windows"}, get("xMcacut
 mod("Bendy and the Ink Machine", get("https://builds.bepinex.dev/projects/bepinex_be", r"BepInEx-Unity\.Mono-win-x64-.*\.zip", "{game}"), get("Lorecrafter703/BendyAndTheArchipelagoMachine", ALL_ZIPS, PLUGINS), steam=622650, type_in=True, write=HIDE)
 mod("Blue Fire", get("Nebulea-dev/Blue-Fire-Archipelago", ALL_ZIPS, "{game}"), steam=1220150)
 mod("Supraland", get("DrNjitram/SuprAP", ALL_ZIPS, "{game}"), steam=813630)
-mod("Bloodstained: Ritual of the Night", get("vgfreak95/BloodstainedAP", r"(?i)Bloodstained[\w.-]*\.zip", "{game}", only=r"(?:[^/]*/)?Game/"), steam=692850, once="Start a new story save. Once you're in, press F5 to connect.")
+mod("Bloodstained: Ritual of the Night", get("vgfreak95/BloodstainedAPClient", r"(?i)Bloodstained[\w.-]*\.zip", "{game}", only=r"(?:[^/]*/)?Game/"), steam=692850, once="Start a new story save. Once you're in, press F5 to connect.")
 reloaded("Sonic Heroes", "Tsonic_win.exe", "Sonic_Heroes_AP_Client", get("EthicalLogic-Archipelago-Org/Sonic-Heroes-AP-Client", r"(?i)Sonic.Heroes[\w.-]*\.(?:7z|zip)", "{own}/Mods/Sonic_Heroes_AP_Client"), get("crosire/d3d8to9", r"d3d8\.dll", "{game}"), program="Tsonic_win.exe")
 
 # Sonic games share a loader. It reads which mods are on from a list.
@@ -716,7 +716,8 @@ steam("DOOM: The Dark Ages", steam=3017860, get=[get("FlavorfulGecko5/EntityAtla
       first=[["{game}/AtlanModLoader.exe", "--nolaunch"], ["{game}/StageLogo.exe"]], keep=["{game}/base/packagemapspec.json"], once="If the game won't start on its own later, have Steam check its files.", **ONLY_WINDOWS)
 mod("C&C Reloaded", get("Heinki/Reloaded-Randomizer", r"CnCReloadedRandomizer\.exe", "{game}"), program="CnCReloadedClient.exe", open=[["{game}/CnCReloadedRandomizer.exe"]], **ONLY_WINDOWS)
 mod("Garry's Mod (apAdventure)", *[get("FredyH/GWSockets", rf"gmsv_gwsockets_{bits}\.dll", "{game}/garrysmod/lua/bin") for bits in ("win32", "win64")], get("ChrisCj8/gm_ap", r"gmap\.zip", "{game}/garrysmod/addons/gmap"),
-    get("ChrisCj8/ap_adventure", r"apadv\.zip", "{game}/garrysmod/addons"), steam=4000, once="In the game, choose the game mode apAdventure at the bottom right, then start a new game.")
+    get("ChrisCj8/ap_adventure", r"apadv\.zip", "{game}/garrysmod/addons"), steam=4000, once="In the game, choose the game mode apAdventure at the bottom right, then start a new game.",
+    settings={"gmod_apadv_options.gmodpath": "{game}"}, write=[{"to": "{ap}/gmod_apadv/gmodpath.txt", "text": "{game}"}])
 mod("Frogmonster", steam=1853760, once="In Steam, right-click the game, press Properties, then Betas, and choose archipelago.")
 SHAPEZ2 = "{user}/AppData/LocalLow/tobspr Games/shapez 2"
 steam("shapez 2", steam=2162800, client="patch", settings={"shapez_2_settings.save_data_folder": SHAPEZ2}, get=[get("BlastSlimey/2hapezipelago", r"2hapezipelago-[\w.-]*\.zip", SHAPEZ2 + "/mods/2hapezipelago")], type_in=True, once="Start a new game and choose the scenario made for Archipelago.")
@@ -768,7 +769,7 @@ mod("Celeste: Strawberry Jam", get("", "{game}", "{own}=Celeste"), get("EverestA
     **{k: v for k, v in RECIPES["Celeste (Open World)"].items() if k in ("first", "open", "open_on_linux", "windows_only")}, once="The first time, in Mod Options, press Install missing dependencies. It gets Strawberry Jam for you, which is large.")
 mod("One Must Fall: 2097", get("stubobis1/openomf", r"openomf-windows\.[\w.-]*\.zip", "{own}", linux=r"openomf-linux\.[\w.-]*\.zip", only=r"(?:openomf[^/]*/)?"), get("", "{game}", "{own}=resources"), program="", open=[["{own}/openomf.exe"]], open_on_linux=[["{own}/openomf"]],
     once="Show Frapelago the folder with your own copy of the game.")
-alone("The Legend of Dragoon", get("Legend-of-Dragoon-Java/Severed-Chains", r"(?i)Severed_Chains[\w.-]*Windows[\w.-]*\.zip", "{own}", linux=r"(?i)Severed_Chains[\w.-]*Linux[\w.-]*\.zip"), get("pkolb-dev/Archipelagoon", r"archipelagoon\.zip", "{own}/mods"),
+alone("The Legend of Dragoon", get("Legend-of-Dragoon-Modding/Severed-Chains", r"(?i)Severed_Chains[\w.-]*Windows[\w.-]*\.zip", "{own}", linux=r"(?i)Severed_Chains[\w.-]*Linux[\w.-]*\.zip"), get("pkolb-dev/Archipelagoon", r"archipelagoon\.zip", "{own}/mods"),
       *[get("", "{file" + n + "}", "{own}/isos") for n in ("", "2", "3", "4")], files=[{"setting": f"frapelago.legend_of_dragoon_{n}", "title": f"The Legend of Dragoon, disc {n} (USA, as a .bin or .iso)"} for n in (1, 2, 3, 4)], program="launch.bat", open_on_linux=[["{own}/launch"]],
       once="In the game's options, open Mods and turn on Archipelagoon.")
 mod("Shivers", get("=https://downloads.scummvm.org/frs/scummvm/2.9.1/scummvm-2.9.1-win32-x86_64.zip", ".*", "{own}/scummvm", only="[^/]*/"), get("Shivers-Randomizer/Shivers-Randomizer", ALL_ZIPS, "{own}/randomizer"), program="",
@@ -787,7 +788,7 @@ livesplit("Ender Lilies: Quietus of the Knights", 1369630, "EnderLilies.Randomiz
           once="In the LiveSplit window, right-click, press Edit Layout, then Layout Settings, and connect there.")
 livesplit("Momodora 4 - Reverie Under the Moonlight", 428550, "MomodoraRandomizer.dll", {"url": "{host}", "port": "{port}", "slot": "{name}", "password": ""}, get("ordinary-magic/MomodoraArchipelagoRandomizer", r"momo4_livesplit\.zip", "{own}"),
           once="Start a new game. If nothing happens, right-click the LiveSplit window, press Edit Layout, then Layout Settings, and connect there.")
-alone("Sonic Dreams Collection", get("=https://drive.usercontent.google.com/download?id=1mAxWu9gZlft0GG-cVcvFAzuBXHVSwXdo&export=download&confirm=t", ".*", "{own}"), {**BEPINEX5["x86"], "to": "{own}"}, get("KitLemonfoot/ArchipelagoSDC", r"SDC_Patches_[\w.-]*\.zip", "{own}"), program="Sonic Dreams Collection.exe")
+alone("Sonic Dreams Collection", get("=https://drive.usercontent.google.com/download?id=1mAxWu9gZlft0GG-cVcvFAzuBXHVSwXdo&export=download&confirm=t", ".*", "{own}", only="Sonic Dreams Collection[^/]*/"), {**BEPINEX5["x86"], "to": "{own}"}, get("KitLemonfoot/ArchipelagoSDC", r"SDC_Patches_[\w.-]*\.zip", "{own}"), program="Sonic Dreams Collection.exe")
 alone("Archipelaballs", get("=https://github.com/StellatedCUBE/Archipelaballs/archive/HEAD.zip", ".*", "{own}", only="[^/]*/www/"), program="", open=[["web", "{own}/index.html"]])
 alone("Simon Tatham's Portable Puzzle Collection", get("ishanpm/ap-sgtpuzzles-web", ALL_ZIPS, "{own}", only=r"(?:dist/)?"), program="", open=[["web", "{own}/index.html"]])
 alone("Friday Night Funkin'", get("Z11Coding/Mixtape-Engine-Rework", r"(?i).*win.*\.(?:zip|7z)", "{own}"), program="MixtapeEngine.exe", once="In the main menu, choose Archipelago, then the new menu.", **ONLY_WINDOWS)
@@ -795,3 +796,124 @@ add("OpenRCT2", steam=285330, get=[get("OpenRCT2/OpenRCT2", r"(?i)OpenRCT2-[\w.-
     write=[{"to": "{own}/user/config.ini", "text": '[general]\ngame_path = "{game}"\n'}], once="Pick a scenario from your settings. In the window that opens in the game, press Archipelago.", **ONLY_WINDOWS)
 add("Candy Box 2", open=[["https://candybox2-ap.vicr123.com/latest?hostport={address}&name={name}"]], client=None)
 mod("S.T.A.L.K.E.R 2 Heart of Chornobyl", get("UE4SS-RE/RE-UE4SS", UE4SS, "{game}/Stalker2/Binaries/Win64"), get("Hitmanty/S.T.A.L.K.E.R-2-Archipelago", r"STALKER2\.Archipelago\.Package\.zip", "{own}"), get("Hitmanty/S.T.A.L.K.E.R-2-Archipelago", r"STALKER2\.Archipelago\.Package\.zip", "{game}/Stalker2/Binaries/Win64/ue4ss/Mods", only=r"(?:.*/)?Mods/"), steam=1643320, **ONLY_WINDOWS)
+
+# GameCube and Wii games whose disc has to be prepared before Dolphin opens it. A shared game's own version is only made once.
+DOLPHIN = "Dolphin.Core."
+MADE = {"to": "{own}/made/about.txt", "text": "The player's own version of the game goes here."}
+
+
+def disc(name, version, *gets, **more):
+    console("dolphin", None, name, version, **{"get": list(gets), **more})
+
+
+disc("Mario Golf: Toadstool Tour", "USA", get("JackalopeSJ/MGTT-Archipelago", r"(?i)MGTT-(Archipelago-)?[\w.-]*(Patch|Bundle)[\w.-]*\.zip", "{own}", only="(?:.*/)?"),
+     first=[["unless", "{own}/game.iso", "{python}", "{own}/mgtt_patch.py", "apply", "{file}", "{own}/*.mgttpatch", "{own}/game.iso"]], open=[["emulator", "{own}/game.iso"]])
+disc("Mario Super Sluggers", "USA", get("MarioManTAW/mss-ap-patcher", r".*\.zip", "{own}", only=r"(?:mss-ap-patcher[^/]*/)?"),
+     first=[["unless", "{own}/game.wbfs", "{own}/bin/wit{exe}", "extract", "{file}", "-D", "{own}/tmp", "-o", "--psel", "DATA"], ["unless", "{own}/game.wbfs", "{python}", "{own}/patcher.py", "{patch}"],
+            ["unless", "{own}/game.wbfs", "{own}/bin/wit{exe}", "copy", "{own}/tmp", "-o", "{own}/game.wbfs"]], open=[["emulator", "{own}/game.wbfs"]])
+disc("The Legend of Zelda: Four Swords Adventure", "USA", get("", "{file}", "{own}=game.iso"), get("Drogebot/ZeldaFSA-APPatcher", r"FSAAPPatcher[\w.-]*\.zip", "{own}", only="(?:.*/)?"), dotnet="10.0",
+     first=[["unless", "{own}/game_modified.iso", "{own}/FSAAPPatcher.exe", "<", "{own}/game.iso"]], open=[["emulator", "{own}/game_modified.iso"]])
+disc("Super Mario Sunshine Arcade 2", "Super Mario Sunshine, USA, as an .iso", get("", "{file}", "{own}=game.iso"), get("https://gamebanana.com/mods/563498", ".*", "{own}=game.iso", changes=True, only=r".*\.(?:xdelta3?|vcdiff|bps)"),
+     get("Jorbori/SMSA2AP", r"GMSE21\.ini", "{emulator}/GameSettings"), settings=[DOLPHIN + "EnableCheats=True"], open=[["emulator", "{own}/game.iso"]])
+disc("Star Fox Adventures", "USA, version 1.0, as an .iso", get("", "{file}", "{own}=game.iso"), get("RenaKunisaki/StarFoxAdventures", r"sfa-amethyst-[\w.-]*\.xdelta", "{own}=game.iso", changes=True), settings=[DOLPHIN + "CPUThread=False"],
+     open=[["emulator", "{own}/game.iso"]])
+disc("LEGO Star Wars III (Wii)", "USA, version 1.1", once="Start a new game. When you see the sign that says not to close the game, wait until the window that opens here says it has loaded, connect, and press A.", type_in=True)
+disc("Pikmin 1", "Europe, as an .iso", setting="pikmin_options.iso_file", open=[], then=[["emulator", "{made}*.iso"]])
+disc("Scooby-Doo! Night of 100 Frights", "USA, the first version, as an .iso", get("", "{file}", "{ap}=Scooby-Doo! Night of 100 Frights.iso"), md5="6f078c687c81e26b8e81127ba4b747ba", open=[], then=[["emulator", "{made}.gcm"]])
+disc("New Super Mario Bros Wii", "as an .iso or .wbfs", setting="nsmbw_settings.game_file_path", open=[])
+RECIPES["New Super Mario Bros Wii"]["settings"] = {
+    "nsmbw_settings.dolphin_riivolution_folder": "{emulator}/Load/Riivolution", "nsmbw_settings.auto_start_riivolution": "true", "windows nsmbw_settings.dolphin_folder": "{programs}",
+    "linux nsmbw_settings.dolphin_exe": "{program}", "linux nsmbw_settings.dolphin_tool": "{programs}/dolphin-tool"}
+RECIPES["New Super Mario Bros Wii"]["write"] = [{"to": "{emulator}/Load/Riivolution/about.txt", "text": "Mods for Wii games go here."}]
+BRAWL = "Super Smash Bros. Brawl - The Subspace Emissary"
+disc(BRAWL, "USA, as an .iso", get("=https://www.dropbox.com/s/9288lgppfw39fs3/Minus%20Launcher.elf?dl=1", ".*", "{own}=Launcher.elf"), setting="sse_settings.brawl_iso", say=["/create_sd"], open=[],
+     settings=[DOLPHIN + s for s in ("WiiSDCard=True", "WiiSDCardAllowWrites=True", "WiiSDCardEnableFolderSync=True", "DefaultISO={file}")] + ["Dolphin.General.WiiSDCardSyncFolder={beside}/sd_card", "Dolphin.General.WiiSDCardPath={own}/sd.raw"],
+     then=[["after", "{beside}/sd_card/private/wii/app/RSBE/pf/menu2/sc_title.pac", "emulator", "{own}/Launcher.elf"]])
+RECIPES[BRAWL]["settings"] = {"windows sse_settings.dolphin_tool": "{programs}/DolphinTool.exe", "linux sse_settings.dolphin_tool": "{programs}/dolphin-tool"}
+# These randomizers only have a window. It opens with everything filled in.
+PRESS = "A window opens with everything filled in. Press Randomize, wait until it says that it's done, and close it. Then the game opens."
+disc("The Legend of Zelda: The Wind Waker", "USA, as an .iso", get("tanjo3/wwrando", r"(?i).*archipelago.*win.*\.zip", "{own}", linux=r"(?i).*archipelago.*linux.*\.zip", only=r"(?:The Wind Waker Archipelago Randomizer[^/]*/)?"),
+     write=[MADE, {"to": "{own}/settings.txt", "text": "clean_iso_path: '{file}'\noutput_folder: '{own}/made'\nplando_file: '{patch}'\n"}],
+     first=[["unless", "{own}/made/*.iso", "{own}/The Wind Waker Archipelago Randomizer{exe}"]], open=[["emulator", "{own}/made/*.iso"]], once=PRESS)
+disc("The Legend of Zelda: Skyward Sword", "USA, version 1.00, as an .iso", get("Battlecats59/SS_APWorld", r"SS_APPatcher[\w.-]*\.zip", "{own}", only="(?:.*/)?"),
+     write=[MADE], first=[["unless", "{own}/made/*.iso", "{own}/sspatcher{exe}", "--apssr", "{patch}", "--output-folder", "{own}/made"]], open=[["emulator", "{own}/made/*.iso"]], once="A window opens and asks for your copy of the game. Show it, press Randomize, wait until it says that it's done, and close it. Then the game opens.")
+
+# Nintendo 3DS
+console("azahar", None, "Metroid: Samus Returns", "USA or Europe, decrypted", setting="msr_options.rom_file", open=[])
+RECIPES["Metroid: Samus Returns"]["settings"] = {"msr_options.emulator_settings.user_path": "{emulator}", "msr_options.emulator_settings.rom_start": "azahar"}
+console("azahar", None, "The Legend of Zelda: A Link Between Worlds", "USA, decrypted", setting="albw_settings.rom_file", open=[],
+        then=[["after", "{made}.zip", "{python}", "-m", "zipfile", "-e", "{made}.zip", "{emulator}/load/mods"], ["emulator", "{file}"]])
+
+# Wii U
+console("cemu", None, "Xenoblade Chronicles X", "with its update in it, as a .wua", open=[], get=[get("cemu-project/cemu_graphic_packs", r"graphicPacks\d+\.zip", "{emulator}/graphicPacks/downloadedGraphicPacks/XenobladeChroniclesX", only="(?:[^/]*/)*?XenobladeChroniclesX/")],
+        once="Without a gamepad, the arrow keys, WASD and TFGH move you, and L and K are A and B. In Cemu, Options and then Input settings has the rest.")
+RECIPES["Xenoblade Chronicles X"]["settings"] = {"xenobladex_options.executable": "{program}", "xenobladex_options.cemu_mods": "{emulator}/graphicPacks/downloadedGraphicPacks/XenobladeChroniclesX/Mods"}
+console("cemu", None, "The Legend of Zelda: Wind Waker HD", "USA: the file cking.rpx in its folder called code", get=[get("Teotia444/twwhd-apworld", r"wwhd_rando_AP-[\w.-]*_windows\.zip", "{own}", only=r"(?:wwhd_rando[^/]*/)?")], windows_only=True,
+        write=[MADE, {"to": "{own}/config.yaml", "text": "program_version: Frapelago\nfile_version: Frapelago\n"}, {"to": "{own}/preferences.yaml", "text": "gameBaseDir: '{above}'\noutputDir: '{own}/made'\nplandomizerFile: '{patch}'\n"}],
+        first=[["unless", "{own}/made/code/*.rpx", "{own}/wwhd_rando.exe"]], open=[["emulator", "{own}/made/code/cking.rpx"]], say=["/cemu"], once=PRESS)
+
+# RetroArch
+console("retroarch", None, "Zillion", "USA and Europe", setting="zillion_options.rom_file", settings=["core=genesis_plus_gx"], say=["/sms"], open=[], then=[["emulator", "{made}.sms"]])
+console("retroarch", None, "Gauntlet Legends", "USA, as a .z64", setting="gl_options.rom_file", md5="9cb963e8b71f18568f78ec1af120362e", settings=["core=mupen64plus_next"], open=[],
+        write=[{"to": "{emulator}/" + name, "text": ""} for name in ("retroarch.exe", "cores/mupen64plus_next_libretro.dll")])  # it only looks whether they're there
+RECIPES["Gauntlet Legends"]["settings"] = {"gl_options.retroarch_path": "{emulator}"}
+
+mod("shapez", get("BlastSlimey/shapezipelago", r"(?i)shapezipelago@[\w.-]*\.js", "{roaming}/shapez.io/mods"))
+# The Jak games on PC take everything out of the player's disc once.
+for name, number, repo in (("Jak and Daxter: The Precursor Legacy", "1", "ArchipelaGOAL/ArchipelaGOAL"), ("Jak II", "2", "narramoment/ArchipelaGOAL-II"), ("Jak 3", "3", "Blake645/ArchipelaGOAL-3")):
+    group = {"1": "jakanddaxter_options", "2": "jakii_options", "3": "jak3_options"}[number]
+    add(name, files=[{"setting": f"frapelago.jak{number}", "title": f"{name.split(':')[0]} (PlayStation 2, as an .iso)"}],
+        get=[get(repo, r"(?i)windows-[\w.-]*\.zip", "{own}", linux=r"(?i)linux-[\w.-]*\.tar\.gz")], first=[["unless", f"{{own}}/data/out/jak{number}/iso/GAME.CGO", "{own}/extractor{exe}", "{file}", "-g", f"jak{number}", "-e", "-d", "-c"]],
+        settings={f"{group}.root_directory": "{own_slashed}", f"{group}.auto_detect_root_directory": "false"}, open=[], once="The first time, taking everything out of your disc can take half an hour. A black window shows how far it is.")
+
+# Kingdom Hearts. Players normally need the OpenKH Mods Manager for these. Its loader and our own `changer` do the same.
+DEPENDENCIES = "avcodec-vgmstream-59|avformat-vgmstream-59|avutil-vgmstream-57|bass|bass_vgmstream|libatrac9|libcelt-0061|libcelt-0110|libg719_decode|libmpg123-0|libspeex-1|libvorbis|swresample-vgmstream-4"
+KH_GAMES = {"kh1": "FINAL MIX", "kh2": "II FINAL MIX", "bbs": "Birth by Sleep FINAL MIX", "Recom": "Re_Chain of Memories", "kh3d": "Dream Drop Distance"}
+KH1_MAKER = """import csv, pathlib, shutil, sys
+here = pathlib.Path(__file__).parent
+if sys.argv[1] == "names":
+    names = {line["File"] for file in (here / "Documentation").glob("KH1FM Documentation*") for line in csv.DictReader(file.open(newline="")) if line.get("File")}
+    pathlib.Path(sys.argv[2]).write_text("\\n".join(sorted(names)))
+else:
+    from write_mod import write_mod
+    shutil.rmtree(here / "Output", ignore_errors=True)
+    (here / "Output").mkdir()
+    write_mod(sys.argv[2], sys.argv[3])
+    shutil.move(next((here / "Output").glob("*.zip")), sys.argv[4])
+"""
+
+
+def kingdom_hearts(name, game, app, *mods, get_more=(), write=(), first=(), seed=()):
+    own = [get(f"=https://github.com/{mod}/archive/HEAD.zip", ".*", "{own}/from/" + mod.split("/")[1]) for mod in mods]
+    collection = "HD 2.8 Final Chapter Prologue" if game == "kh3d" else "HD 1.5+2.5 ReMIX"
+    steam(name, steam=app, get=[
+        get("OpenKH/OpenKh", r"openkh\.zip", "{game}=DBGHELP.dll", only=r"(?:.*/)?OpenKH\.Panacea\.dll$"),
+        get("OpenKH/OpenKh", r"openkh\.zip", "{game}/dependencies", only=rf"(?:.*/)?(?:{DEPENDENCIES})\.dll$"),
+        get("Sirius902/LuaBackend", r"DBGHELP\.zip", "{game}=LuaBackend.dll", only=r"(?:.*/)?DBGHELP\.dll$"), *own, *get_more],
+        write=[{"to": "{game}/steam_appid.txt", "text": str(app)},
+               {"to": "{game}/panacea_settings.txt", "text": "mod_path={own}/mods\nshow_console=False\n"},
+               {"to": "{game}/LuaBackend.toml", "text": f"[{game.lower()}]\nscripts = [{{ path = '{{own}}/mods/{game}/scripts', relative = false }}]\nexe = \"KINGDOM HEARTS {KH_GAMES[game]}.exe\"\ngame_docs = \"My Games/KINGDOM HEARTS {collection}\"\n"}, *write],
+        first=[*first, ["changer", "openkh", game, "{game}", "{own}/mods", *["{own}/from/" + mod.split("/")[1] for mod in mods], *seed]],
+        open=[[f"{{game}}/KINGDOM HEARTS {KH_GAMES[game]}.exe"]],
+        once="Before the first time, open the game from Steam once, and save in it. Then press Play here.", **ONLY_WINDOWS)
+
+
+kingdom_hearts("Kingdom Hearts: RE Chain of Memories", "Recom", 2552430, "gaithern/KH-RECOM-AP-LUA")
+kingdom_hearts("Kingdom Hearts: Birth by Sleep Final Mix", "bbs", 2552430, "gaithern/KH-BBS-AP-LUA", seed=["{patch}"])
+kingdom_hearts("Kingdom Hearts Dream Drop Distance", "kh3d", 2552440, "LuxMake/KHDDD-AP")
+kingdom_hearts("Kingdom Hearts 2", "kh2", 2552430, "KH2FM-Mods-Num/GoA-ROM-Edition", "TopazTK/KH2-ArchipelagoEnablers", "JaredWeakStrike/APCompanion", seed=["{patch}"])
+kingdom_hearts("Kingdom Hearts", "kh1", 2552430, "gaithern/kh1-lua-library", seed=["{made}-seed.zip"],
+               get_more=[get("=https://github.com/gaithern/KH1FM-RANDOMIZER/archive/HEAD.zip", ".*", "{own}/randomizer", only="[^/]*/")],
+               write=[{"to": "{own}/randomizer/frapelago.py", "text": KH1_MAKER}],
+               first=[["unless", "{own}/data/btltbl.bin", "{python}", "{own}/randomizer/frapelago.py", "names", "{own}/names.txt"],
+                      ["unless", "{own}/data/btltbl.bin", "changer", "openkh-files", "kh1", "{game}", "{own}/data", "@{own}/names.txt"],
+                      ["unless", "{made}-seed.zip", "{python}", "{own}/randomizer/frapelago.py", "make", "{patch}", "{own}/data", "{made}-seed.zip"]])
+
+ps1("Digimon World 1", "USA", get=[get("ArsonAssassin/DWAP", r"DWAP\.zip", "{own}")], write=CONNECTION, open=[["emulator", "{file}"], ["{own}/DWAP.Desktop.exe"]])
+ps2("Dark Cloud 2", "USA", get=[get("ArsonAssassin/DC2AP", r"DC2AP\.zip", "{own}")], write=CONNECTION, open=[["emulator", "{file}"], ["{own}/DC2AP.Desktop.exe"]], client=None, windows_only=True, type_in=True)
+add("Kingdom Hearts 358/2 Days", files=[{"setting": "frapelago.days", "title": "Kingdom Hearts 358/2 Days (USA)"}], get=[get("LanaHIki/KHMelonMixAP", r"(?i)MelonMixAp[\w.-]*\.zip", "{own}")], open=[["{own}/MelonMix.exe", "{file}"]], **ONLY_WINDOWS)
+console("retroarch", None, "Landstalker - The Treasures of King Nole", "USA", settings=["core=genesis_plus_gx"], client=None, type_in=False, windows_only=True,
+        get=[get("Dinopony/randstalker-archipelago", r"randstalker_archipelago_[\w.-]*_win64\.zip", "{own}", only="(?:randstalker[^/]*/)?")],
+        write=[{"to": "{own}/client_settings.json", "text": '{"host": "{address}", "slot_name": "{name}", "input_rom_path": "{file}", "output_rom_path": "{own}/seeds/"}'}, {"to": "{own}/seeds/.keep", "text": ""}],
+        open=[["{own}/randstalker_archipelago.exe"], ["after", "{own}/seeds/*.md", "emulator", "{own}/seeds/*.md"]],
+        once="In Landstalker's own window, press Connect and then Build ROM. The game opens when it's done. Then press Connect to emulator there.")

@@ -120,7 +120,15 @@ OWN_CLIENTS = {"Ocarina of Time": ("OoT Client", "connector_oot.lua"), "The Lege
 # Console games whose add-on doesn't say so itself: which systems, and what the player has to bring.
 BIOS = {"setting": "frapelago.ps1_bios", "title": "your PlayStation's BIOS"}
 IN_BIZHAWK = {"Spyro the Dragon": ("USA, as a .cue", [BIOS]), "Spirit Tracks": ("Europe or USA", []), "The Legend of Zelda - Phantom Hourglass": ("Europe or USA", []),
-              "Paper Mario": ("USA", []), "Pokemon Snap": ("USA", []), "Crystalis": ("USA", []), "The Guardian Legend": ("USA", []), "New Super Mario Bros. DS": ("USA", [])}
+              "Paper Mario": ("USA", []), "Pokemon Snap": ("USA", []), "Crystalis": ("USA", []), "The Guardian Legend": ("USA", []), "New Super Mario Bros. DS": ("USA", []), "Sonic Advance 2": ("USA", []),
+              "Alundra": ("USA version 1.1, as a .bin", [BIOS]), "Etrian Odyssey": ("USA", [])}
+MADE = {"Alundra": "alundra.patcher._patch", "Etrian Odyssey": "changer etrian"}  # with a program of the add-on's own
+# These play the player's own game as it is, with an Archipelago program and script of their own.
+PLAIN = {
+    "Kingdom Hearts Chain of Memories": ("USA", [], {"client": "KHCOM Client", "script": "connector_khcom.lua", "from": "gaithernOrg/ArchipelagoKHCOM"}, {}),
+    "Tomba!": ("USA, as a .cue", [BIOS], {"client": "Tomba! Client", "script": "connector_bizhawk_generic.lua"}, {"PSX": "Octoshock"}),
+}
+PAGES = {"Secret of Evermore": "http://evermizer.com/apclient/#server={address}", "Secret of Mana": "http://evermizer.com/somclient/#server={address}"}
 N64 = {  # each changes the player's game with a program of its own
     "Glover": ("Glover Client", "connector_glover_bizhawk.lua", None, "glover_options.rom_path"), "Banjo-Tooie": ("Banjo-Tooie Client", "connector_banjo_tooie_bizhawk.lua", None, "banjo_tooie_options.rom_path"),
     "Star Fox 64": ("Star Fox 64 Client", "connector_sf64_bizhawk.lua", None, "sf64_options.rom_path"), "Shadowgate 64": ("Shadowgate 64 Client", "", None, "frapelago.shadowgate_64"),
@@ -242,6 +250,8 @@ def describe(game, addon, report, world):
         if not told["create"]:
             del told["create"]
             told["broken"] = True
+    if name == "Super Junkoid":
+        snes, wanted = True, [{"setting": "sm_options.rom_file", "title": "Super Metroid (JU)", "md5s": ["21f3e98df4780ee1c667b84e57d88675"]}]
     if not addon and name == "SMZ3":  # made from two games
         snes, wanted = True, [{"setting": "sm_options.rom_file", "title": "Super Metroid (JU)", "md5s": ["21f3e98df4780ee1c667b84e57d88675"]},
                               {"setting": "lttp_options.rom_file", "title": "ALTTP v1.0 J", "md5s": ["03a63945398191337e896e5771f77173"]}]
@@ -255,11 +265,20 @@ def describe(game, addon, report, world):
         told["play"] = {"console": {"files": [{"setting": setting, "title": f"{game['game'].split(' (')[0]} (USA)"}], "own": {"client": program, "script": script, **({"from": source} if source else {})}}}
         told["about"] = "Nintendo 64 games may not run on Linux."
         return told
+    if name in PLAIN:
+        version, more, own, cores = PLAIN[name]
+        told["play"] = {"console": {"files": [{"setting": f"frapelago.{told['id']}", "title": f"{game['game'].split(' (')[0]} ({version})"}, *more], "own": {**own, "plain": True}, **({"cores": cores} if cores else {})}}
+        return told
+    if name in PAGES:
+        told["play"] = {"console": {"files": told["create"], "snes": True, "page": PAGES[name]}}
+        return told
     if name in IN_BIZHAWK and (addon or name != "Crystalis"):
         version, more = IN_BIZHAWK[name]
         told["play"] = {"console": {"files": [*(wanted or [{"setting": f"frapelago.{told['id']}", "title": f"{game['game'].split(' (')[0]} ({version})"}]), *more]}}
         if name in ("Paper Mario", "Pokemon Snap"):
             told["about"] = "Nintendo 64 games may not run on Linux."
+        if name in MADE:
+            told["play"]["console"]["make"] = MADE[name]
         return told
     if snes or emulated and (files or not patched):
         told["play"] = {"console": {"files": wanted or [{"setting": f"frapelago.{told['id']}", "title": game["game"]}]}}
@@ -282,7 +301,8 @@ def describe(game, addon, report, world):
             return told
         told["play"] = {"recipe": recipe(game, told, client)}
         for setting in [*told["play"]["recipe"].get("settings", {}), *(f["setting"] for f in told["play"]["recipe"].get("files", []))]:
-            if setting.rpartition(".")[0] not in (world["settings_key"], "frapelago"):
+            group = re.sub("^(?:windows|linux) ", "", setting).rpartition(".")[0]
+            if group not in (world["settings_key"], "frapelago") and not group.startswith(world["settings_key"] + "."):
                 notes.append(("WRONG SETTING", game["game"], f"{setting} but it has {world['settings_key']}"))
         if not told["play"]["recipe"].keys() & {"client", "type_in", "write"} and "{address}" not in str(told["play"]):
             notes.append(("NOT CONNECTED", game["game"], "no program, no file and nothing to type in"))

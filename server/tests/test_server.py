@@ -20,7 +20,7 @@ import websockets
 from aiohttp.test_utils import TestClient, TestServer
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from app import SERVER, Config, make_app  # noqa: E402
+from app import SERVER, Config, make_app, whose  # noqa: E402
 
 GAME = os.environ.get("FRAPELAGO_TEST_GAME")
 PLAYERS = {"FreeFriend": "APQuest", "PcFriend": "TUNIC", "ConsoleFriend": "Pokemon Emerald"}
@@ -200,3 +200,18 @@ async def test_secure_connections(tmp_path):
         finally:
             caddy.terminate()
             caddy.wait()
+
+
+def test_every_way_of_naming_a_players_file():
+    def zipped(files):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for name, data in files.items():
+                z.writestr(name, data)
+        return out.getvalue()
+
+    mod = zipped({"archipelago.json": json.dumps({"player_name": "Two Fish"})})
+    names = {"AP_1_P1_Fish.apx": "fish", "AP-1-P2-Two_Fish_0.6.8.zip": "two_fish", "AP-1-P1-Fish-30Dec2026-020938-0.6.8.zip": "fish",
+             "AP-1-P2-Two_Fish.zip": "two_fish", "Fish_ccs_ap_config.zip": "fish", "Fisherman_ccs_ap_config.zip": None, "readme.txt": None}
+    with zipfile.ZipFile(io.BytesIO(zipped({n: mod if n == "AP-1-P2-Two_Fish.zip" else b"x" for n in names}))) as archive:
+        assert {n: whose(n, archive, {"fish", "two_fish"}) for n in names} == names

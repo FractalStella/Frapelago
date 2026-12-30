@@ -4,8 +4,9 @@ import sys
 
 files = json.loads(sys.argv.pop(1))
 
-import Generate  # noqa: E402
 import settings  # noqa: E402
+settings.no_gui = True  # some add-ons ask for a file as soon as they load, even if nobody plays them
+import Generate  # noqa: E402
 import Utils  # noqa: E402
 
 Utils.init_logging("Generate")

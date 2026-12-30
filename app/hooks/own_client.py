@@ -11,7 +11,7 @@ import sys
 import threading
 import webbrowser
 
-patch, address, files, emulator, name, script, play, code = sys.argv[1:9]
+patch, address, files, emulator, name, script, play, code, plain = sys.argv[1:10]
 files, emulator = json.loads(files), json.loads(emulator)
 
 sys.argv = [sys.argv[0], "--nogui"]  # Archipelago looks for this while it loads
@@ -113,7 +113,9 @@ def make_and_open(main):
 
 
 def run_here(main, name=None, args=()):
-    if hasattr(sys.modules[main.__module__], "patch_and_run") or hasattr(sys.modules[main.__module__], "apply_patch"):
+    if plain:
+        open_game(next(iter(files.values())))
+    elif hasattr(sys.modules[main.__module__], "patch_and_run") or hasattr(sys.modules[main.__module__], "apply_patch"):
         make_and_open(main)
     arguments = [*args, "--connect", address, "--nogui"]
     sys.argv = [sys.argv[0], *arguments]

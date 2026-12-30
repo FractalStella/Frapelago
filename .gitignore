@@ -7,3 +7,5 @@ deploy.env
 /app/runtime/*
 !/app/runtime/.gitkeep
 /app/src-tauri/gen/
+/app/tools/changer/bin/
+/app/tools/changer/obj/

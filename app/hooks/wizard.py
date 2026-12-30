@@ -14,6 +14,8 @@ answers = os.fdopen(os.dup(1), "w", encoding="utf-8")
 os.dup2(2, 1)
 sys.stdout = sys.stderr
 
+import settings  # noqa: E402
+settings.no_gui = True  # some add-ons ask for a file as soon as they load
 from BaseClasses import CollectionState, MultiWorld  # noqa: E402
 from Options import Choice, NamedRange, Range, Removed, Toggle, Visibility, get_option_groups  # noqa: E402
 from worlds import AutoWorld  # noqa: E402

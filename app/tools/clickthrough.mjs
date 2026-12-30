@@ -2,7 +2,8 @@
 // Needs the app running with --remote-debugging-port=9222 for its WebView2 (see app.yml), and playwright-core.
 import { chromium } from "playwright-core";
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
-const page = browser.contexts()[0].pages()[0];
+const context = browser.contexts()[0];
+const page = context.pages()[0] ?? await context.waitForEvent("page", { timeout: 60_000 });  // it may still be opening
 page.setDefaultTimeout(180_000);
 page.on("pageerror", error => console.log("page error:", error.message));
 let step = 0;

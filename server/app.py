@@ -36,7 +36,7 @@ log = logging.getLogger("frapelago")
 
 CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # no 0/O, 1/I/L: codes get read out loud
 NAME_RE = re.compile(r"\w(?:[\w -]{0,14}[\w-])?")  # Archipelago allows 16 characters
-PATCH_RE = re.compile(r"_P\d+_(.+)\.[A-Za-z0-9]+$")
+PATCH_RE = re.compile(r"[_-]P\d+[_-](.+)\.[A-Za-z0-9]+$")
 MAX_UPLOAD = 64 * 1024 * 1024
 MAX_UNPACKED = 256 * 1024 * 1024
 MAX_OPTIONS = 64 * 1024
@@ -461,6 +461,25 @@ async def tell(source, to) -> None:
         await (to.send_bytes(message.data) if message.type is WSMsgType.BINARY else to.send_str(message.data))
 
 
+def whose(name: str, archive: zipfile.ZipFile, slugs: set[str]) -> str | None:
+    """The player a file is for. Most are called like AP_123_P1_Name.apx, some have more behind the name, and mods come as
+    a zip that says it inside."""
+    found = PATCH_RE.search(name)
+    if found and slug(found[1]) in slugs:
+        return slug(found[1])
+    if name.endswith(".zip"):
+        try:
+            with zipfile.ZipFile(io.BytesIO(archive.read(name))) as mod:
+                about = mod.getinfo("archipelago.json")
+                told = json.loads(mod.read(about)).get("player_name") if about.file_size < 100_000 else None
+            if isinstance(told, str) and slug(told) in slugs:
+                return slug(told)
+        except (KeyError, ValueError, AttributeError, zipfile.BadZipFile):
+            pass
+    start = slug(found[1] if found else name.rsplit("/", 1)[-1])
+    return max((s for s in slugs if re.match(re.escape(s) + r"[_.-]", start)), key=len, default=None)
+
+
 def unpack(raw: bytes, room: Path, slugs: set[str]) -> None:
     """Keep the game file and each player's patch from an Archipelago output zip. The spoiler log is dropped."""
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
@@ -481,9 +500,10 @@ def unpack(raw: bytes, room: Path, slugs: set[str]) -> None:
         room.mkdir(parents=True)
         (room / "game.archipelago").write_bytes(data)
         for info in files:
-            match = PATCH_RE.search(info.filename)
-            if match and slug(match[1]) in slugs and info is not games[0]:
-                folder = room / "patches" / digest(slug(match[1]))[:16]
+            if info is games[0] or not re.search(r"\.[A-Za-z0-9]+$", info.filename) or info.filename.endswith("_Spoiler.txt"):
+                continue
+            if player := whose(info.filename, archive, slugs):
+                folder = room / "patches" / digest(player)[:16]
                 folder.mkdir(parents=True, exist_ok=True)
                 (folder / ("patch." + info.filename.rsplit(".", 1)[1])).write_bytes(archive.read(info))
 

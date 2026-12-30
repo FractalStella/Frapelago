@@ -21,6 +21,16 @@ class Here:
         pass
 
 
+def load():
+    """Load all add-ons. Some ask for a file while they do, before we could tell them, or although nobody plays them."""
+    import settings
+    before, settings.no_gui = settings.no_gui, True
+    try:
+        import worlds  # noqa: F401
+    finally:
+        settings.no_gui = before
+
+
 def start(component, arguments):
     if not component.func:
         import Utils
@@ -39,6 +49,7 @@ def start(component, arguments):
 
 def open_connected(name, address, patch=""):
     """Its author decides which ways of asking the program knows."""
+    load()
     from worlds.LauncherComponents import components
     component = next(c for c in components if c.display_name == name)
     link = [f"archipelago://{address}"]

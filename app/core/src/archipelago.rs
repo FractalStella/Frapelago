@@ -101,7 +101,7 @@ impl Archipelago {
         let archive = std::fs::File::open(self.shipped.join("runtime.tar.gz")).or_say(BROKEN)?;
         tokio::task::spawn_blocking(move || {
             let _ = std::fs::remove_file(&stamp);
-            for old in ["python", "mono", "mods", "archipelago/worlds", "archipelago/data"] {
+            for old in ["python", "mono", "mods", "changer", "archipelago/worlds", "archipelago/data"] {
                 match std::fs::remove_dir_all(to.join(old)) {
                     Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
                     _ => {}
@@ -366,7 +366,7 @@ impl Archipelago {
     }
 
     /// Install or update BizHawk, which plays the console games. Answers with how to start it.
-    async fn emulator(&self) -> Result<serde_json::Value> {
+    async fn emulator(&self, cores: &BTreeMap<String, String>) -> Result<serde_json::Value> {
         let release = Release {
             inside: None,
             repo: "TASEmulators/BizHawk".into(),
@@ -402,6 +402,10 @@ impl Archipelago {
         // BizHawk stops to warn about settings from another version of itself, though it reads them fine.
         let name = std::fs::read_to_string(folder.join("frapelago.txt")).or_say(DISK)?;
         settings["PreferredCores"]["SNES"] = "BSNESv115+".into(); // the one Archipelago's games are made for
+        settings["PreferredCores"]["PSX"] = "Nymashock".into();
+        for (console, core) in cores {
+            settings["PreferredCores"][console] = core.as_str().into();
+        }
         // Its way of saying "whatever works, or no sound". Otherwise it stops to complain on a PC without speakers.
         if !(cfg!(windows) && (settings["SoundOutputMethod"] == 2 || settings["SoundOutputMethod"] == "OpenAL")) {
             settings["SoundOutputMethod"] = 3.into();
@@ -542,7 +546,7 @@ impl Archipelago {
                 command
             }
             Play::Console(console) => {
-                let emulator = self.emulator().await?;
+                let emulator = self.emulator(&console.cores).await?;
                 let mut files = self.files();
                 if let Some(rom) = &console.rom {
                     let file = self.newest_file(rom, &self.data.join("files").join(&game.id), &format!("roms/{}", game.id), as_it_is).await?;
@@ -559,7 +563,7 @@ impl Archipelago {
                     std::fs::copy(&bios, folder.join(bios.file_name().or_say(BROKEN)?)).or_say(DISK)?;
                 }
                 // BizHawk names saves after the file, so every shared game gets its own name.
-                if patch.is_none() && console.own.is_none() {
+                if console.make.is_some() || patch.is_none() && console.own.as_ref().is_none_or(|o| o.plain) {
                     for file in files.values_mut() {
                         *file = own_name(file, &play, &format!("{} {code}", game.id))?;
                     }
@@ -575,11 +579,17 @@ impl Archipelago {
                         }
                         None => own.script.clone().into(),
                     };
-                    command.arg(&own.client).arg(script).arg(&play).arg(code);
+                    command.arg(&own.client).arg(script).arg(&play).arg(code).arg(if own.plain { "plain" } else { "" });
                 } else if console.snes {
                     let file = if cfg!(windows) { r"sni-.*windows-amd64\.zip" } else { r"sni-.*linux-amd64\.tar\.xz" };
                     let sni = Release { repo: "alttpo/sni".into(), file: file.into(), inside: None };
-                    command.arg(self.newest_file(&sni, &self.data.join("files/sni"), "mods/sni", as_it_is).await?);
+                    command.arg(self.newest_file(&sni, &self.data.join("files/sni"), "mods/sni", as_it_is).await?).arg(console.page.as_deref().unwrap_or_default());
+                } else {
+                    if let Some(what) = console.make.as_ref().and_then(|m| m.strip_prefix("changer ")) {
+                        command.arg(json!([self.changer().await?, vec![what.to_string()]].concat()).to_string());
+                    } else {
+                        command.args(&console.make);
+                    }
                 }
                 command
             }

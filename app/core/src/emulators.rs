@@ -68,35 +68,103 @@ fn one(section: &str, name: &str, value: impl Into<String>) -> (String, String, 
 
 /// Where one keeps the player's settings, and mods for its games.
 pub fn home(data: &Path, kind: Kind) -> PathBuf {
-    data.join(format!("{kind:?}").to_lowercase()).join("settings")
+    let home = data.join(format!("{kind:?}").to_lowercase()).join("settings");
+    match kind {
+        Kind::Dolphin => data.join("dolphin-settings"),
+        Kind::Azahar if !cfg!(windows) => home.join("azahar-emu"),
+        // Archipelago programs look for it where it always is, so that's how it looks to them.
+        Kind::Cemu if !cfg!(windows) => home.join(".local/share/Cemu"),
+        Kind::Cemu => home.join("Cemu"),
+        _ => home,
+    }
+}
+
+/// The buttons of a Wii U GamePad in the order Cemu counts them, on the same keys as the other emulators.
+fn wii_u_keys() -> String {
+    // Letters, then up, down, left, right, Return and Backspace.
+    let special: [u32; 6] = if cfg!(windows) { [38, 40, 37, 39, 13, 8] } else { [65362, 65364, 65361, 65363, 65293, 65288] };
+    let letter = |c: char| if cfg!(windows) { c.to_ascii_uppercase() as u32 } else { c as u32 };
+    let keys = "lkijqe13".chars().map(letter).chain([special[4], special[5]]).chain(special[..4].iter().copied()).chain("24wsadtgfh".chars().map(letter));
+    let entries: String = keys.enumerate().map(|(i, key)| format!("<entry><mapping>{}</mapping><button>{key}</button></entry>\n", i + 1)).collect();
+    format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<emulated_controller>\n<type>Wii U GamePad</type>\n<controller>\n<api>Keyboard</api>\n<uuid>keyboard</uuid>\n<display_name>Keyboard</display_name>\n<mappings>\n{entries}</mappings>\n</controller>\n</emulated_controller>\n")
+}
+
+/// Change values in RetroArch's settings, which have no sections.
+fn change_plain(text: &str, new: &[(&str, String)]) -> String {
+    let kept = text.lines().filter(|line| !line.split_once('=').is_some_and(|(key, _)| new.iter().any(|(name, _)| key.trim() == *name)));
+    kept.map(String::from).chain(new.iter().map(|(name, value)| format!("{name} = \"{value}\""))).map(|line| line + "\n").collect()
+}
+
+/// The newest file with one of these names somewhere in a folder.
+fn within(folder: &Path, names: &dyn Fn(&str) -> bool, depth: usize) -> Option<PathBuf> {
+    let mut entries: Vec<_> = std::fs::read_dir(folder).ok()?.flatten().map(|e| e.path()).collect();
+    entries.sort();
+    let is = |p: &PathBuf| p.is_file() && p.file_name().is_some_and(|n| names(&n.to_string_lossy()));
+    entries.iter().find(|p| is(p)).cloned().or_else(|| if depth == 0 { None } else { entries.iter().filter(|p| p.is_dir()).find_map(|p| within(p, names, depth - 1)) })
+}
+
+/// Let a folder also be found under another name.
+fn stand_in(name: &Path, folder: &Path) -> Result<()> {
+    std::fs::create_dir_all(folder).or_say(DISK)?;
+    #[cfg(windows)]
+    if !name.exists() {
+        // Unlike other links, everyone may make this one.
+        let done = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(name).arg(folder).stdout(std::process::Stdio::null()).status().or_say(DISK)?;
+        done.success().then_some(()).or_say(DISK)?;
+    }
+    #[cfg(not(windows))]
+    if !name.exists() {
+        std::os::unix::fs::symlink(folder, name).or_say(DISK)?;
+    }
+    Ok(())
 }
 
 /// Install or update one, and set it up for this shared game.
 pub async fn ready(app: &Archipelago, wanted: &Emulator, own: &Path, shown: &BTreeMap<String, PathBuf>) -> Result<Ready> {
+    if wanted.kind == Kind::Dolphin {
+        let command = app.dolphin(&own.join("saves"), &wanted.settings).await?;
+        return Ok(Ready { name: "dolphin", command, env: BTreeMap::new(), games: &[".iso", ".gcm", ".rvz", ".wbfs", ".ciso", ".gcz", ".wia", ".json"] });
+    }
     let release = |repo: &str, windows: &str, linux: &str| Release { repo: repo.into(), file: if cfg!(windows) { windows } else { linux }.into(), inside: None };
     let (name, release) = match wanted.kind {
         Kind::Pcsx2 => ("pcsx2", release("PCSX2/pcsx2", r"pcsx2-.*-windows-x64-Qt\.7z", r"pcsx2-.*-linux-appimage-x64-Qt\.AppImage")),
         Kind::DuckStation => ("duckstation", release("stenzek/duckstation", r"duckstation-windows-x64-release\.zip", r"DuckStation-x64\.AppImage")),
         Kind::Ppsspp => ("ppsspp", release("hrydgard/ppsspp", r"(?i)ppsspp-v[\w.-]*windows-x64\.zip", r"(?i)ppsspp.*x86_64\.AppImage|ppsspp.*x64\.AppImage")),
+        Kind::RetroArch => ("retroarch", Release { repo: format!("=https://buildbot.libretro.com/stable/1.22.2/{}/x86_64/RetroArch.7z", if cfg!(windows) { "windows" } else { "linux" }), file: ".*".into(), inside: None }),
+        Kind::Azahar => ("azahar", release("azahar-emu/azahar", r"(?i)azahar-(windows|win)[\w.-]*\.zip", r"(?i)azahar(-linux)?(-appimage)?(-[\d.]+)?\.AppImage")),
+        Kind::Cemu => ("cemu", release("cemu-project/Cemu", r"(?i)cemu-[\w.-]*windows-x64\.zip", r"(?i)cemu-[\w.-]*x86_64\.AppImage")),
+        Kind::Dolphin => return Err(Error(BROKEN.into())), // handled above
     };
     let folder = app.data.join(name);
     let programs: &[&str] = match (wanted.kind, cfg!(windows)) {
         (Kind::Pcsx2, true) => &["pcsx2-qt.exe"],
         (Kind::DuckStation, true) => &["duckstation-qt-x64-ReleaseLTCG.exe", "duckstation-qt-x64-ReleaseLTCG-SSE2.exe"],
         (Kind::Ppsspp, true) => &["PPSSPPWindows64.exe", "ppsspp_win/PPSSPPWindows64.exe"],
+        (Kind::RetroArch | Kind::Azahar | Kind::Cemu | Kind::Dolphin, true) => &["retroarch.exe", "azahar.exe", "Cemu.exe"],
         (_, false) => &["AppRun", "bin/PPSSPPSDL", "usr/bin/PPSSPPSDL"],
     };
-    let running = if cfg!(windows) { programs.iter().any(|p| steam::is_running(p.rsplit('/').next().unwrap_or(p))) } else { [("pcsx2-qt"), ("duckstation-qt"), ("PPSSPPSDL")].iter().any(|p| p.to_lowercase().starts_with(name) && steam::is_running(p)) };
+    let running = if cfg!(windows) { programs.iter().any(|p| steam::is_running(p.rsplit('/').next().unwrap_or(p))) } else { ["pcsx2-qt", "duckstation-qt", "PPSSPPSDL", "retroarch", "azahar", "Cemu"].iter().any(|p| p.to_lowercase().starts_with(name) && steam::is_running(p)) };
     if running {
         return Err(Error("The emulator is already open. Close it, then press Play again.".into()));
     }
     let installed = app.newest_program(&release, &folder, false).await?;
-    let program = programs.iter().map(|p| installed.join(p)).find(|p| p.is_file());
+    let mut program = programs.iter().map(|p| installed.join(p)).find(|p| p.is_file());
+    if program.is_none() && !cfg!(windows) {
+        // Some come as an archive with an AppImage in it.
+        if let Some(image) = within(&installed, &|n| n.ends_with(".AppImage"), 2) {
+            crate::recipe::unpack_appimage(&image, &installed.join("open"))?;
+            std::fs::remove_file(image).or_say(DISK)?;
+        }
+        program = Some(installed.join("open/AppRun")).filter(|p| p.is_file());
+    }
+    // Others have a folder in their archive, with a version number in its name.
+    let program = program.or_else(|| within(&installed, &|n| programs.contains(&n), 2));
     if program.is_none() {
         eprintln!("no {programs:?} in {:?}", std::fs::read_dir(&installed).map(|d| d.flatten().map(|e| e.path()).take(30).collect::<Vec<_>>()));
     }
     let program = program.or_say(BROKEN)?;
-    let settings: Vec<_> = wanted.settings.iter().map(|s| {
+    let core = wanted.settings.iter().find_map(|s| s.strip_prefix("core="));
+    let settings: Vec<_> = wanted.settings.iter().filter(|s| !s.starts_with("core=")).map(|s| {
         let (path, value) = s.split_once('=').or_say(BROKEN)?;
         let (section, name) = path.rsplit_once('.').or_say(BROKEN)?;
         Ok(one(section, name, value))
@@ -156,6 +224,64 @@ pub async fn ready(app: &Archipelago, wanted: &Emulator, own: &Path, shown: &BTr
             ])?;
             &[".iso", ".cso", ".chd", ".pbp"]
         }
+        Kind::RetroArch => {
+            let core = core.or_say(BROKEN)?;
+            let (system, end) = if cfg!(windows) { ("windows", "dll") } else { ("linux", "so") };
+            let from = Release { repo: format!("=https://buildbot.libretro.com/nightly/{system}/x86_64/latest/{core}_libretro.{end}.zip"), file: ".*".into(), inside: None };
+            let library = within(&app.newest_program(&from, &folder.join("cores").join(core), false).await?, &|n| n.ends_with(end), 2).or_say(BROKEN)?;
+            let file = home.join("retroarch.cfg");
+            std::fs::create_dir_all(home.join("config")).or_say(DISK)?;
+            let place = |path: &Path| path.display().to_string();
+            let always = [
+                ("network_cmd_enable", "true".into()), ("network_cmd_port", "55355".into()), ("quit_press_twice", "false".into()),
+                ("savefile_directory", place(&saves)), ("savestate_directory", place(&saves)), ("rgui_config_directory", place(&home.join("config"))),
+                ("sort_savefiles_enable", "false".into()), ("pause_nonactive", "false".into()),
+            ];
+            std::fs::write(&file, change_plain(&std::fs::read_to_string(&file).unwrap_or_default(), &always)).or_say(DISK)?;
+            command.extend(["--config".into(), file.display().to_string(), "-L".into(), library.display().to_string()]);
+            &[".sms", ".md", ".gen", ".bin", ".z64", ".n64", ".v64", ".sfc", ".smc", ".gb", ".gbc", ".gba", ".nes"]
+        }
+        Kind::Azahar => {
+            // On Windows it looks for this name next to itself. The folder has to stay when a new version comes.
+            let config = if cfg!(windows) {
+                stand_in(&program.with_file_name("user"), &home)?;
+                home.join("config")
+            } else {
+                env.insert("XDG_DATA_HOME", home.display().to_string());
+                env.insert("XDG_CONFIG_HOME", home.join("config").display().to_string());
+                std::fs::create_dir_all(home.join("azahar-emu")).or_say(DISK)?;
+                home.join("config/azahar-emu")
+            };
+            let mut always = vec![one("Miscellaneous", "check_for_update_on_start", "false"), one("Debugging", "enable_rpc_server", "true"), one("UI", "firstStart", "false"), one("UI", "confirmClose", "false")];
+            always.extend(["Miscellaneous.check_for_update_on_start", "Debugging.enable_rpc_server", "UI.firstStart", "UI.confirmClose"].iter().filter_map(|n| n.split_once('.')).map(|(section, name)| one(section, &format!("{name}\\default"), "false")));
+            update(config.join("qt-config.ini"), vec![], always)?;
+            &[".3ds", ".cci", ".cxi", ".app", ".zcci"]
+        }
+        Kind::Cemu => {
+            let data = self::home(&app.data, Kind::Cemu);
+            let config = if cfg!(windows) {
+                stand_in(&program.with_file_name("portable"), &data)?;
+                env.insert("APPDATA", home.display().to_string());
+                data.clone()
+            } else {
+                for (name, place) in [("HOME", ""), ("XDG_DATA_HOME", ".local/share"), ("XDG_CONFIG_HOME", ".config"), ("XDG_CACHE_HOME", ".cache")] {
+                    env.insert(name, home.join(place).display().to_string());
+                }
+                home.join(".config/Cemu")
+            };
+            for new in [&data, &config.join("controllerProfiles"), &saves] {
+                std::fs::create_dir_all(new).or_say(DISK)?;
+            }
+            let first = [("settings.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<content>\n    <check_update>false</check_update>\n    <GraphicPack>\n    </GraphicPack>\n</content>\n".to_string()), ("controllerProfiles/controller0.xml", wii_u_keys())];
+            for (name, text) in first {
+                if !config.join(name).exists() {
+                    std::fs::write(config.join(name), text).or_say(DISK)?;
+                }
+            }
+            command.extend(["--mlc".into(), saves.display().to_string(), "-g".into()]);
+            &[".wua", ".wud", ".wux", ".rpx", ".wuhb"]
+        }
+        Kind::Dolphin => &[],
     };
     Ok(Ready { name, command, env, games })
 }

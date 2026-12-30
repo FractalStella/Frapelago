@@ -8,7 +8,7 @@ import subprocess
 import sys
 import threading
 
-patch, address, files, emulator, archive = sys.argv[1:6]
+patch, address, files, emulator, archive, page = sys.argv[1:7]
 files, emulator = json.loads(files), json.loads(emulator)
 sys.argv = [sys.argv[0], "--nogui", "--connect", address]
 
@@ -49,4 +49,8 @@ def wait():
 
 threading.Thread(target=wait, daemon=True).start()
 logging.info("Playing %s", game)
+if page:
+    import webbrowser
+    webbrowser.open(page.replace("{address}", address.rpartition("@")[2]))
+    threading.Event().wait()
 asyncio.run(SNIClient.main())

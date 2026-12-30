@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::archipelago::{as_it_is, login, Archipelago, BROKEN, DISK};
-use crate::games::{Game, Get, Recipe, Release};
+use crate::games::{Emulator, Game, Get, Recipe, Release};
 use crate::lobby::{Connection, Patch};
 use crate::{emulators, steam, Error, OrSay, Result};
 
@@ -362,6 +362,21 @@ fn signs(folder: &Path) -> String {
     format!("/{}/", parts[parts.len().saturating_sub(2)..].join("/"))
 }
 
+/// Unpacked, it also starts on computers that can't open an AppImage.
+pub(crate) fn unpack_appimage(file: &Path, to: &Path) -> Result<()> {
+    let part = to.with_extension("image");
+    let _ = std::fs::remove_dir_all(&part);
+    std::fs::create_dir_all(&part).or_say(DISK)?;
+    #[cfg(unix)]
+    std::fs::set_permissions(file, std::os::unix::fs::PermissionsExt::from_mode(0o755)).or_say(DISK)?;
+    let done = std::process::Command::new(file).arg("--appimage-extract").current_dir(&part).stdout(Stdio::null()).status().or_say(DISK)?;
+    done.success().then_some(()).or_say(DISK)?;
+    let _ = std::fs::remove_dir_all(to);
+    // Some only leave a link by this name.
+    std::fs::rename(part.join("squashfs-root").canonicalize().or_say(DISK)?, to).or_say(DISK)?;
+    std::fs::remove_dir_all(&part).or_say(DISK)
+}
+
 impl Archipelago {
     /// Where the player has a recipe's game, if it needs to be anywhere.
     pub fn recipe_folder(&self, game: &Game, recipe: &Recipe) -> Option<steam::Installed> {
@@ -402,6 +417,29 @@ impl Archipelago {
             told.extend(self.one_dotnet(version).await?);
         }
         Ok(told)
+    }
+
+    /// The program of our own that makes changed copies of games, ready to be told how.
+    pub(crate) async fn changer(&self) -> Result<Vec<String>> {
+        const VERSION: &str = "8.0";
+        let folder = self.data.join("dotnet").join(format!("{VERSION}-ours"));
+        let program = folder.join(if cfg!(windows) { "dotnet.exe" } else { "dotnet" });
+        if !folder.join("ready").exists() {
+            let name = if cfg!(windows) { "win-x64.zip" } else { "linux-x64.tar.gz" };
+            let release = Release { repo: format!("=https://aka.ms/dotnet/{VERSION}/dotnet-runtime-{name}"), file: ".*".into(), inside: None };
+            let file = self.newest_file(&release, &folder.join("download"), "mods/dotnet-ours", as_it_is).await?;
+            let to = folder.clone();
+            tokio::task::spawn_blocking(move || {
+                for (path, bytes) in unpacked(name, &std::fs::read(&file).or_say(DISK)?).or_say(BROKEN)?? {
+                    write(&to.join(path), &bytes)?;
+                }
+                Ok::<_, Error>(())
+            }).await.or_say(DISK)??;
+            let _ = std::fs::remove_dir_all(folder.join("download"));
+            std::fs::write(folder.join("ready"), "").or_say(DISK)?;
+        }
+        let changer = self.home.parent().or_say(BROKEN)?.join("changer/changer.dll");
+        Ok(vec![program.display().to_string(), changer.display().to_string()])
     }
 
     async fn one_dotnet(&self, version: &str) -> Result<BTreeMap<String, String>> {
@@ -480,7 +518,11 @@ impl Archipelago {
         }
         let shown = self.files();
         if let Some(file) = recipe.files.iter().find(|f| !f.setting.ends_with("_bios")) {
-            values.insert("file", shown.get(&file.setting).or_say("Pick your own copy of this game first.")?.display().to_string());
+            let file = shown.get(&file.setting).or_say("Pick your own copy of this game first.")?;
+            values.insert("file", file.display().to_string());
+            for (name, folder) in ["beside", "above"].iter().zip(file.ancestors().skip(1)) {
+                values.insert(name, folder.display().to_string());
+            }
         }
         for (name, file) in ["file2", "file3", "file4"].iter().zip(recipe.files.iter().filter(|f| !f.setting.ends_with("_bios")).skip(1)) {
             values.insert(name, shown.get(&file.setting).or_say("Pick your own copies of this game's files first.")?.display().to_string());
@@ -491,6 +533,7 @@ impl Archipelago {
         Journal::open(&self.data, &game.id).undo()?;
 
         values.insert("ap", self.home.display().to_string());
+        values.insert("exe", if cfg!(windows) { ".exe" } else { "" }.into());
         values.insert("python", self.python.display().to_string());
         for path in &recipe.keep {
             Journal::open(&self.data, &game.id).keep(&as_it_is_spelled(Path::new(&fill(path, &values))))?;
@@ -542,12 +585,27 @@ impl Archipelago {
             std::fs::rename(&own_part, &own).or_say(DISK)?;
         }
         values.insert("own", own.display().to_string());
+        values.insert("own_slashed", own.display().to_string().replace('\\', "/")); // some only understand those
         let mut journal = Journal::open(&self.data, &game.id);
         let emulator = match &recipe.emulator {
-            Some(emulator) => Some(emulators::ready(self, emulator, &own, &shown).await?),
+            Some(emulator) => {
+                let emulator = Emulator { kind: emulator.kind, settings: emulator.settings.iter().map(|s| fill(s, &values)).collect() };
+                Some(emulators::ready(self, &emulator, &own, &shown).await?)
+            }
             None => None,
         };
-        values.extend(emulator.as_ref().map(|e| ("program", e.command[0].clone())));
+        if let Some(emulator) = &emulator {
+            let program = Path::new(&emulator.command[0]);
+            values.insert("program", program.display().to_string());
+            values.insert("programs", program.parent().or_say(BROKEN)?.display().to_string());
+        }
+        if let (Some(to), Some(patch)) = (&recipe.patch, &patch) {
+            let name = format!("{}{}", connection.name, patch.suffix);
+            put(to, &name, &patch.bytes, &values, &mut |path| if path.starts_with(&own) { Ok(()) } else { journal.about_to_write(path) })?;
+        }
+        let patch = patch.map(|p| self.save_patch(game, p, &self.data.join("play").join(code), code)).transpose()?;
+        values.extend(patch.as_ref().map(|p| ("patch", p.display().to_string())));
+        values.extend(patch.as_ref().map(|p| ("made", p.with_extension("").display().to_string())));
         for file in &recipe.write {
             let path = as_it_is_spelled(Path::new(&fill(&file.to, &values)));
             if !path.starts_with(&own) {
@@ -586,17 +644,17 @@ impl Archipelago {
                 write(&path, after.as_bytes())?;
             }
         }
-        if let (Some(to), Some(patch)) = (&recipe.patch, &patch) {
-            let name = format!("{}{}", connection.name, patch.suffix);
-            put(to, &name, &patch.bytes, &values, &mut |path| if path.starts_with(&own) { Ok(()) } else { journal.about_to_write(path) })?;
-        }
-        let patch = patch.map(|p| self.save_patch(game, p, &self.data.join("play").join(code), code)).transpose()?;
-        values.extend(patch.as_ref().map(|p| ("patch", p.display().to_string())));
         let steps = recipe.open_on_linux.as_ref().filter(|_| !cfg!(windows)).unwrap_or(&recipe.open);
         let minecraft = steps.iter().any(|s| s[0] == "minecraft").then(|| self.hook("minecraft")).transpose()?;
         let web = steps.iter().any(|s| s[0] == "web").then(|| self.hook("web")).transpose()?;
+        let changer = match recipe.first.iter().chain(&recipe.then).chain(steps).any(|s| s.iter().any(|w| w == "changer")) {
+            true => self.changer().await?,
+            false => vec![],
+        };
         let ready = |step: &Vec<String>| -> Result<Value> {
             let mut words: Vec<String> = step.iter().map(|w| fill(w, &values)).collect();
+            let unless = (words[0] == "unless").then(|| words.drain(..2).nth(1)).flatten();
+            let after = (words[0] == "after").then(|| words.drain(..2).nth(1)).flatten();
             let first = words.first().cloned().or_say(BROKEN)?;
             let (mut env, mut folder) = (json!(dotnet), self.data.clone());
             let mut wait_for = None;
@@ -614,9 +672,13 @@ impl Archipelago {
                 let page = as_it_is_spelled(Path::new(&words[1])).display().to_string();
                 wait_for = Some(page.clone());
                 words = vec![values["python"].clone(), self.home.join("frapelago_web.py").display().to_string(), page];
+            } else if first == "changer" {
+                words.splice(..1, changer.iter().cloned());
             } else if first == "emulator" {
                 let emulator = emulator.as_ref().or_say(BROKEN)?;
-                words = emulator.command.iter().cloned().chain(words.drain(1..)).collect();
+                wait_for = words.get(1).cloned();
+                let game = words.drain(1..).map(|w| if emulator.name == "dolphin" { format!("--exec={w}") } else { w });
+                words = emulator.command.iter().cloned().chain(game).collect();
                 env = json!(emulator.env);
             } else if first.ends_with(".html") && first.starts_with(&values["own"]) {
                 let page = as_it_is_spelled(Path::new(&first)).display().to_string();
@@ -626,7 +688,9 @@ impl Archipelago {
                 words = opener(&first);
             } else {
                 let program = as_it_is_spelled(Path::new(&first));
-                folder = program.parent().or_say(BROKEN)?.into();
+                // A script looks for what comes with it where it is itself.
+                let beside = if words[0] == values["python"] { words.get(1).map(Path::new).filter(|w| w.is_absolute()).unwrap_or(&program) } else { &program };
+                folder = beside.parent().or_say(BROKEN)?.into();
                 words[0] = program.display().to_string();
                 wait_for = Some(words[0].clone());
                 if let Some(app) = recipe.steam {
@@ -640,16 +704,20 @@ impl Archipelago {
                     }
                 }
             }
-            Ok(json!({ "command": words, "env": env, "folder": folder, "wait_for": wait_for }))
+            // What an Archipelago program makes is there later than the program we open it with.
+            let wait_for = step.iter().find(|w| w.contains("{made}")).map(|w| fill(w, &values)).or(wait_for);
+            let (after, wait_for) = (after.is_some(), after.or(wait_for));
+            Ok(json!({ "after": after, "command": words, "env": env, "folder": folder, "wait_for": wait_for, "unless": unless }))
         };
         let open: Vec<Value> = steps.iter().map(ready).collect::<Result<_>>()?;
         let first: Vec<Value> = recipe.first.iter().map(ready).collect::<Result<_>>()?;
         let then: Vec<Value> = recipe.then.iter().map(ready).collect::<Result<_>>()?;
-        let settings: BTreeMap<_, _> = recipe.settings.iter().map(|(k, v)| (k.clone(), starred(fill(v, &values))))
+        let settings: BTreeMap<_, _> = recipe.settings.iter()
+            .filter(|(k, _)| !k.starts_with(if cfg!(windows) { "linux " } else { "windows " })).map(|(k, v)| (k.trim_start_matches("windows ").trim_start_matches("linux ").to_string(), starred(fill(v, &values))))
             .chain(recipe.files.iter().filter_map(|f| Some((f.setting.clone(), shown.get(&f.setting)?.display().to_string()))).filter(|(k, _)| !k.starts_with("frapelago."))).collect();
         Ok(json!({
             "settings": settings, "client": recipe.client, "say": recipe.say.iter().map(|s| fill(s, &values)).collect::<Vec<_>>(), "first": first, "open": open, "then": then,
-            "address": login(connection), "patch": patch.unwrap_or_default(), "emulator": emulator,
+            "address": login(connection), "patch": patch.unwrap_or_default(), "emulator": emulator, "game": values.get("file").filter(|_| recipe.patch.is_none()),
             // Steam's own program ends right after it told Steam, and so does a browser.
             "close_with_game": recipe.then.last().or(steps.last()).is_some_and(|s| s[0] == "emulator" || s[0].starts_with("{own}") || s[0].starts_with("{ap}")),
         }))
@@ -680,17 +748,7 @@ impl Archipelago {
                         let _ = std::fs::remove_dir_all(&part);
                         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
                         if name.ends_with(".AppImage") {
-                            // Unpacked, it also starts on computers that can't open an AppImage. Some only leave a link by this name.
-                            std::fs::create_dir_all(&part).or_say(DISK)?;
-                            #[cfg(unix)]
-                            std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o755)).or_say(DISK)?;
-                            let done = std::process::Command::new(&file).arg("--appimage-extract").current_dir(&part).stdout(Stdio::null()).status().or_say(DISK)?;
-                            done.success().then_some(()).or_say(DISK)?;
-                            let inner = part.with_extension("inner");
-                            let _ = std::fs::remove_dir_all(&inner);
-                            std::fs::rename(part.join("squashfs-root").canonicalize().or_say(DISK)?, &inner).or_say(DISK)?;
-                            std::fs::remove_dir_all(&part).or_say(DISK)?;
-                            std::fs::rename(inner, &part).or_say(DISK)?;
+                            unpack_appimage(&file, &part)?;
                         } else {
                             for (path, bytes) in unpacked(&name, &std::fs::read(&file).or_say(DISK)?).or_say(BROKEN)?? {
                                 write(&part.join(path), &bytes)?;

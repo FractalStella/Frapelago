@@ -226,28 +226,41 @@ def serve():
     (folder / "server.properties").write_text("".join(f"{k}={v}\n" for k, v in rules.items()))
     (folder / "eula.txt").write_text("eula=true\n")  # the player was told so before they pressed Play
     server = subprocess.Popen([run, "-Xmx2G", f"@{args}", "nogui"], cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
-    try:
+    said = []
+
+    def saying():
         for line in server.stdout:
             print(line, end="", flush=True)
+            said.append(line)
+            yield line
+    try:
+        for line in saying():
             if re.search(r": Done \(", line):
                 break
         else:
-            sys.exit("Minecraft's world didn't start. Press Play again.")
+            sys.exit("Minecraft's world didn't start. Press Play again.\n" + "".join(said[-15:]))
         import threading
-        threading.Thread(target=lambda: [print(line, end="", flush=True) for line in server.stdout], daemon=True).start()
+        threading.Thread(target=lambda: [None for _ in saying()], daemon=True).start()
         minecraft_home = home()
         own_folder = minecraft_home / "frapelago" / code
         own_folder.mkdir(parents=True, exist_ok=True)
         (own_folder / "servers.dat").write_bytes(server_list())
         add_entry(minecraft_home, own_folder, minecraft)
         print("ready", minecraft, loader, flush=True)
-        if not CHECK:
+        if CHECK:
+            time.sleep(10)
+            if server.poll() is not None:
+                sys.exit("Minecraft's world closed right after it started.\n" + "".join(said[-15:]))
+        else:
             open_launcher()
             wait_for_player(server, str(own_folder))
     finally:
         if server.poll() is None:
-            server.stdin.write("stop\n")
-            server.stdin.flush()
+            try:
+                server.stdin.write("stop\n")
+                server.stdin.flush()
+            except OSError:
+                pass  # it's closing already
             try:
                 server.wait(60)
             except subprocess.TimeoutExpired:

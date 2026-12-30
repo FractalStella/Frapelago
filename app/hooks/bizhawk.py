@@ -1,13 +1,17 @@
 """Opens a console game in BizHawk, already connected, instead of asking the player to find files and load scripts."""
 import asyncio
+import glob
+import importlib
 import json
 import os
 import subprocess
 import sys
 import threading
+from pathlib import Path
 
 patch, address, files, emulator = sys.argv[1:5]  # without a patch, the player's own game file is played as it is
 files, emulator = json.loads(files), json.loads(emulator)
+make = (sys.argv[5:] or [""])[0]
 sys.argv = [sys.argv[0], "--nogui"]
 
 import settings  # noqa: E402
@@ -56,6 +60,20 @@ async def connect_to_bizhawk(ctx):
 
 context._run_game = run_game
 context.connect = connect_to_bizhawk
-if not patch:
+if make:  # the add-on has a program for this that asks for files, so we use what it does with them
+    theirs = next(iter(files.values()))
+    done = glob.glob(os.path.join(glob.escape(os.path.splitext(patch)[0]), "*.cue"))
+    if make.startswith("["):
+        made = os.path.splitext(patch)[0] + os.path.splitext(theirs)[1]
+        if not os.path.isfile(made) or os.path.getmtime(made) < os.path.getmtime(patch):
+            subprocess.run([*json.loads(make), theirs, patch, made + ".part"], check=True, stdin=subprocess.DEVNULL)
+            os.replace(made + ".part", made)
+        done = [made]
+    if not done:
+        module, name = make.rsplit(".", 1)
+        done = [str(getattr(importlib.import_module(f"worlds.{module}"), name)(Path(patch), Path(theirs)))]
+    open_game(os.path.splitext(done[0])[0] + ".cue" if os.path.isfile(os.path.splitext(done[0])[0] + ".cue") else done[0])
+    patch = ""
+elif not patch:
     open_game(next(iter(files.values())))
 context.launch(*([patch] if patch else []), "--connect", address, "--nogui")

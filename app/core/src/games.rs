@@ -85,7 +85,8 @@ pub enum Play {
 
 /// Text in it may name a place: `{game}` is where the player has the game, `{own}` a folder of this shared game's own,
 /// `{documents}`, `{roaming}`, `{local}` and `{user}` the player's Windows folders (in the game's own pretend Windows on
-/// Linux), and `{file}` the player's own copy of a console game, and `{emulator}` where its emulator keeps settings and `{program}` that emulator. `{ap}` is Archipelago's folder. `{host}`, `{port}`, `{address}` and `{name}` say where to
+/// Linux), and `{file}` the player's own copy of a console game, and `{emulator}` where its emulator keeps settings `{program}` that emulator and `{programs}` its folder. `{beside}` is the folder that file is in, `{above}` the one
+/// around that, and `{made}` what its Archipelago program makes, without its ending. `{exe}` is `.exe` on Windows. `{ap}` is Archipelago's folder. `{host}`, `{port}`, `{address}` and `{name}` say where to
 /// connect.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -109,7 +110,7 @@ pub struct Recipe {
     /// Where each player's own file goes, for games whose Archipelago program doesn't take it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub patch: Option<Get>,
-    /// Answers for Archipelago's settings, such as where the game is.
+    /// Answers for Archipelago's settings, such as where the game is. After `windows ` or `linux `, only there.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub settings: BTreeMap<String, String>,
     /// The game's program in Archipelago's launcher, which we connect.
@@ -132,13 +133,15 @@ pub struct Recipe {
     /// What the Archipelago program changes in the player's game, so we can put it back.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub keep: Vec<String>,
-    /// What to run and wait for before anything opens, such as an author's own installer.
+    /// What to run and wait for before anything opens, such as an author's own installer. After `<` is what to type in it. Starts with
+    /// `unless` and a file for what only has to happen while that isn't there.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub first: Vec<Vec<String>>,
     /// What to open, each with its arguments: a file, a web page, `steam` or `emulator`. The last one is the game.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub open: Vec<Vec<String>>,
-    /// What to open after that program did as it was told, for games it makes a changed copy of.
+    /// What to open after that program did as it was told, for games it makes a changed copy of. Starts with `after` and a
+    /// file if it has to wait for that.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub then: Vec<Vec<String>>,
     /// The same on Linux, where that differs. Without it, a Windows program runs in Proton.
@@ -211,6 +214,14 @@ pub enum Kind {
     Pcsx2,
     DuckStation,
     Ppsspp,
+    /// For games that need more done to their disc than `Dolphin` below does.
+    Dolphin,
+    /// Plays with the core that its settings name, as `core=genesis_plus_gx`.
+    RetroArch,
+    /// Nintendo 3DS.
+    Azahar,
+    /// Wii U.
+    Cemu,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -295,6 +306,16 @@ pub struct Console {
     /// Super Nintendo games connect through one more program, SNI.
     #[serde(default)]
     pub snes: bool,
+    /// The web page that connects such a game, instead of Archipelago's own program. `{address}` is where the game is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
+    /// What in the add-on makes the player's own version out of their patch and their game, as `add_on.module.function`,
+    /// or `changer` and how to tell our own program.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub make: Option<String>,
+    /// The part of BizHawk that has to play this, by the console's name there.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cores: BTreeMap<String, String>,
     /// Older games have an Archipelago program and BizHawk script of their own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own: Option<OwnClient>,
@@ -335,6 +356,9 @@ pub struct OwnClient {
     pub client: String,
     /// The script's name in Archipelago's `data/lua`. The add-on may bring it. Without one, the program looks into the emulator.
     pub script: String,
+    /// The game is played as it is, and the program leaves opening it to us.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plain: bool,
     /// Where its author publishes that script, if it's apart from the add-on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
@@ -401,7 +425,7 @@ mod tests {
                     assert!(!recipe.open.is_empty() || recipe.client.is_some(), "{} opens nothing", game.id);
                     let text = serde_json::to_string(recipe).unwrap();
                     assert!(!text.contains("{game}") || recipe.steam.is_some() || recipe.program.is_some(), "{} needs a folder", game.id);
-                    let known = ["game", "own", "documents", "roaming", "local", "user", "file", "host", "port", "address", "name", "emulator", "program", "ap", "python", "patch", "file2", "file3", "file4"];
+                    let known = ["game", "own", "documents", "roaming", "local", "user", "file", "host", "port", "address", "name", "emulator", "program", "ap", "python", "patch", "file2", "file3", "file4", "beside", "above", "made", "exe", "programs", "own_slashed"];
                     names.captures_iter(&text).for_each(|n| assert!(known.contains(&&n[1]), "{} asks for {}", game.id, &n[1]));
                 }
                 super::Play::Hook(name) => assert!(super::hook(name).is_some(), "{name}"),
