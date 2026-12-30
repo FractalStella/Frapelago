@@ -224,7 +224,13 @@ def recipe(game, told, client):
         written.setdefault("client", client)
     if link := https(game.get("guide")):
         written.setdefault("guide", link)
-    written["files"] = [{**f, "setting": f["setting"] + told["id"] if f["setting"] == "frapelago." else f["setting"]} for f in written.get("files", [])]
+    files, blank = written.get("files", []), 0
+    written["files"] = []
+    for file in files:  # each of them needs a name of its own
+        if file["setting"] == "frapelago.":
+            blank += 1
+            file = {**file, "setting": "frapelago." + told["id"] + (f"_{blank}" if blank > 1 else "")}
+        written["files"].append(file)
     return {k: v for k, v in written.items() if v or k == "program"}  # any folder will do for a program without a name
 
 

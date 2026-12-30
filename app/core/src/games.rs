@@ -457,6 +457,8 @@ mod tests {
                     recipe.get.iter().filter(|g| !g.repo.is_empty()).for_each(|g| drop(regex::Regex::new(&g.file).unwrap()));
                     recipe.get.iter().filter_map(|g| g.only.as_ref()).for_each(|o| drop(regex::Regex::new(o).unwrap()));
                     recipe.change.iter().for_each(|c| drop(regex::Regex::new(&c.find).unwrap()));
+                    let settings: std::collections::BTreeSet<_> = recipe.files.iter().map(|f| &f.setting).collect();
+                    assert_eq!(settings.len(), recipe.files.len(), "{} asks for two files under one name", game.id);
                     assert!(!recipe.open.is_empty() || recipe.client.is_some(), "{} opens nothing", game.id);
                     let text = serde_json::to_string(recipe).unwrap();
                     assert!(!text.contains("{game}") || recipe.steam.is_some() || recipe.program.is_some(), "{} needs a folder", game.id);

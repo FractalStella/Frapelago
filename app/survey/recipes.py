@@ -1220,14 +1220,14 @@ add("Hytale", open=[["{python}", "{own}/open.py"]], client=None,
 
 # Bartz24's randomizers make the player's game themselves. FF12Mods.cs in FFModdingWPF says where these loaders go.
 ZODIAC = dict(steam=595520, **ONLY_WINDOWS)
-LOADERS = [theirs("the mod External File Loader", NEXUS + "finalfantasy12/mods/170?tab=files", r"x64/modules/ff12-file-loader\.dll"), theirs("the mod Lua Loader", NEXUS + "finalfantasy12/mods/171?tab=files", r"modules/ff12-lua-loader\.dll")]
+LOADERS = [theirs("the mod External File Loader", NEXUS + "finalfantasy12/mods/170?tab=files", r"x64/modules/ff12-file-loader\.dll|dinput[^/]*/dinput8\.dll"), theirs("the mod Lua Loader", NEXUS + "finalfantasy12/mods/171?tab=files", r"modules/ff12-lua-loader\.dll")]
 
 
 def loaders(first, second):
     return [get("", first, "{game}/x64", only=r"(?:.*/)?x64/"), get("", first, "{game}/x64", only=r"(?:.*/)?dinput[^/]*/"), get("", second, "{game}/x64/modules", only=r"(?:[^/]*/)*?modules/")]
 
 
-steam("Final Fantasy XII: Open World", files=[*LOADERS, theirs("the VM script tools", NEXUS + "finalfantasy12/mods/124?tab=files", r"ff12-text\.exe"), theirs("the mod The Insurgent's Manifesto", NEXUS + "finalfantasy12/mods/218?tab=files", r"data/x64/scripts/TheInsurgentsManifesto\.lua")],
+steam("Final Fantasy XII: Open World", files=[*LOADERS, theirs("the VM script tools", NEXUS + "finalfantasy12/mods/124?tab=files", r"ff12-text\.exe"), theirs("the mod The Insurgent's Manifesto", NEXUS + "finalfantasy12/mods/218?tab=files", r"data/x64/scripts/TheInsurgentsManifesto\.lua|data/mods/deploy/ff12data/ps2data/image\.bin")],
       get=[get("Bartz24/Archipelago", r"FF12Randomizer[\d.]*\.7z", "{own}"), *loaders("{file}", "{file2}"), get("", "{file3}", "{own}/data/tools", only=r"(?:.*/)?"),
            get("", "{file4}", "{game}/x64/scripts", only=r"(?:.*/)?data/x64/scripts/"), get("", "{file4}", "{game}/rando/ps2data", only=r"(?:.*/)?data/mods/deploy/ff12data/ps2data/")],
       write=[{"to": "{own}/data/RandoPaths.csv", "text": "12;{game}\\x64\\FFXII_TZA.exe\r\n"}], change=[{"to": "{game}/x64/modules/config/ff12-file-loader.ini", "find": r"\[Paths\]", "with": "[Paths]\r\nrando=rando"}],
@@ -1285,7 +1285,7 @@ add("Beat Saber", program="Beat Saber.exe", client=None, type_in=True, patch=get
     write=[{"to": "{game}/steam_appid.txt", "text": "620980"}], open=[["{game}/Beat Saber.exe", "--no-yeet"]], once="The very first time, close Beat Saber once it's open and press Play again. In the game, press Archipelago on the left.", **ONLY_WINDOWS)
 add("Archipelacode", client=None, type_in=True, open=[["{python}", "{own}/open.py"]], write=[{"to": "{own}/open.py", "text": "import webbrowser\nwebbrowser.open('vscode:extension/ShackledMars261.archipelacode')\n"}],
     once="Install Visual Studio Code, which is free, from code.visualstudio.com. Press Play, and press Install on the page that opens in it. Then press Ctrl, Shift and P together, choose Start ArchipelaCode Session, and fill in what it asks. The address is the part before the colon, the port the part after it.")
-alone("vardrain--", get("https://kenan238.itch.io/vardrain", r"(?i).*(?:win|vardrain|zip).*", "{own}", only="to be found out"), get("flingoXD/Archipelago", r"vardrainAP\.xdelta", "{own}=data.win", changes=True), program="vardrain.exe", type_in=True, **ONLY_WINDOWS)
+alone("vardrain--", get("https://kenan238.itch.io/vardrain", r"(?i).*(?:win|vardrain|zip).*", "{own}"), get("flingoXD/Archipelago", r"vardrainAP\.xdelta", "{own}=data.win", changes=True), program="vardrain.exe", type_in=True, **ONLY_WINDOWS)
 
 # Browsers based on Chromium can open with an extension, in a profile of its own.
 EXTENSION = """import os, shutil, subprocess, sys
@@ -1303,7 +1303,7 @@ add("Geoguessr", get=[get("remigranotier/geoguessr-archipelago", r"geoguessr-arc
 
 # Games that live on itch.io
 SPACE, CARTOGRAP, BROKEN_TIME = (f"https://{p}" for p in ("berserker66.itch.io/space-archipelago", "xmcacutt.itch.io/cartograp", "echtergott.itch.io/time-is-broken-again"))
-alone("A Space Archipelago", get(SPACE, r"ASpaceArchipelago_[\w.-]*_win64\.zip", "{own}", linux=r"ASpaceArchipelago_[\w.-]*_linux64\.tar\.gz", only=r"exe\.[^/]*/"), program="ASpaceArchipelago*.exe", open_on_linux=[["{own}/ASpaceArchipelago*"]])
+alone("A Space Archipelago", get(SPACE, r"ASpaceArchipelago_[\w.-]*_win64\.zip", "{own}", linux=r"ASpaceArchipelago_[\w.-]*_linux64\.tar\.gz", only=r"(?:exe\.[^/]*/)?"), program="ASpaceArchipelago*.exe", open_on_linux=[["{own}/ASpaceArchipelago*"]])
 alone("CartogrAP", get(CARTOGRAP, r"cartograp-windows\.zip", "{own}", linux=r"cartograp-linux\.zip"), program="CartogrAP.exe", open_on_linux=[["{own}/CartogrAP.x86_64"]])
 alone("Time is broken again", get(BROKEN_TIME, r"timeisbrokenagain\.exe", "{own}"), program="timeisbrokenagain.exe")
 alone("Lakelands", get("https://ninjakakes.itch.io/lakelands", r"Lakelands\.zip", "{own}", only="Lakelands/"), program="Lakelands.exe")
