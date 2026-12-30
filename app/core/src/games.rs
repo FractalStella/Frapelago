@@ -139,6 +139,7 @@ impl Loader {
 }
 
 /// BepInEx 6 is only published here for now.
+pub const DOLPHIN: &str = "https://dolphin-emu.org/download/";
 pub const BEPINEX_BUILDS: &str = "https://builds.bepinex.dev/projects/bepinex_be";
 /// Followed by a mod's author and name.
 pub const THUNDERSTORE: &str = "https://thunderstore.io/api/experimental/package/";
@@ -157,6 +158,25 @@ pub struct Console {
     /// Older games have an Archipelago program and BizHawk script of their own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own: Option<OwnClient>,
+    /// GameCube and Wii games open in Dolphin, and connect through their add-on's own program.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dolphin: Option<Dolphin>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Dolphin {
+    /// The program's name in Archipelago's launcher.
+    pub client: String,
+    /// The program makes the player's own version and opens it. Otherwise the game is played as it is.
+    #[serde(default)]
+    pub opens: bool,
+    /// The program makes the player's own version next to their patch, and leaves opening it to us.
+    #[serde(default)]
+    pub makes: bool,
+    /// Settings of Dolphin's that this game needs, as `File.Section.Name=value`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settings: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -183,6 +203,7 @@ pub fn hook(name: &str) -> Option<&'static str> {
     match name {
         "cave_story" => Some(include_str!("../../hooks/cave_story.py")),
         "create" => Some(include_str!("../../hooks/create.py")),
+        "dolphin" => Some(include_str!("../../hooks/dolphin.py")),
         "client" => Some(include_str!("../../hooks/client.py")),
         "own_client" => Some(include_str!("../../hooks/own_client.py")),
         "snes" => Some(include_str!("../../hooks/snes.py")),

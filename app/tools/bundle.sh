@@ -13,6 +13,9 @@ rm -rf runtime/archipelago/{.git,.github,test,WebHostLib}
 extra=(); [ "$(uname -s)" = Linux ] && extra=(pysdl2-dll)  # for Linux games that expect SDL2 to be there
 # Some games and older add-ons still import pkg_resources, which newer setuptools dropped.
 uv pip install --python "$python" --break-system-packages --link-mode copy -r runtime/archipelago/requirements.txt 'setuptools<81' requests "${extra[@]}"
+# What add-ons for GameCube and Wii games take discs apart with. The official Archipelago makes players add it by hand.
+uv pip install --python "$python" --break-system-packages --link-mode copy psutil gcbrickwork==3.0.5 'disc-riider-py>=0.3.1' py-randomprime==1.31.1 ppc-asm==1.9.0 \
+  'gclib[speedups] @ git+https://github.com/LagoLunatic/gclib.git@abae309e05a8de4c2642e903611e65b4b124e1ce'
 for needs in runtime/archipelago/worlds/*/requirements.txt; do
   uv pip install --python "$python" --break-system-packages --link-mode copy -r "$needs" || { echo "::error::$needs didn't install"; exit 1; }
 done

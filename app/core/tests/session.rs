@@ -221,7 +221,7 @@ async fn snes_games_connect() {
     let ap = Archipelago::new(runtime.as_ref(), data.path());
     let mut game = games::find("APQuest").unwrap();
     let wanted = GameFile { setting: "test.rom".into(), title: "Test".into(), md5s: vec![] };
-    game.play = Play::Console(Console { rom: None, files: vec![wanted.clone()], snes: true, own: None });
+    game.play = Play::Console(Console { rom: None, files: vec![wanted.clone()], snes: true, own: None, dolphin: None });
     assert_eq!(ap.missing(&game).len(), 1);
     ap.show_file(&wanted, &data.path().join("test.sfc")).unwrap();
     assert!(ap.missing(&game).is_empty());
@@ -236,6 +236,49 @@ async fn snes_games_connect() {
         }
     }
     let seen = log.contains("Attached to");
+    if !seen {
+        look();
+    }
+    let _ = child.kill().await;
+    assert!(seen, "{log}");
+}
+
+/// A GameCube game that only says it's Mario Kart: Double Dash still has to open in Dolphin and be found by the add-on.
+#[tokio::test]
+async fn gamecube_games_connect() {
+    let (Ok(runtime), Ok(_)) = (std::env::var("FRAPELAGO_RUNTIME"), std::env::var("FRAPELAGO_TEST_PLAY")) else {
+        eprintln!("skipped: FRAPELAGO_RUNTIME and FRAPELAGO_TEST_PLAY are not set");
+        return;
+    };
+    // Writes "GM4E01" where every game has its name, and then jumps to the same place forever.
+    let code: [u32; 7] = [0x3c60_8000, 0x3c80_474d, 0x6084_3445, 0x9083_0000, 0x3c80_3031, 0x9083_0004, 0x4800_0000];
+    let mut program = vec![0u8; 0x100];
+    let mut put = |at: usize, value: u32| program[at..at + 4].copy_from_slice(&value.to_be_bytes());
+    put(0x00, 0x100); // where the code is in the file, where it goes, its size, and where to start
+    put(0x48, 0x8000_3100);
+    put(0x90, 0x20);
+    put(0xe0, 0x8000_3100);
+    program.extend(code.iter().flat_map(|c| c.to_be_bytes()));
+    program.resize(0x120, 0);
+    let data = tempfile::tempdir().unwrap();
+    std::fs::write(data.path().join("test.dol"), program).unwrap();
+    let ap = Archipelago::new(runtime.as_ref(), data.path());
+    ap.prepare().await.unwrap();
+    let mut game = games::find("Mario Kart Double Dash").unwrap();
+    let Play::Console(Console { files, dolphin: Some(dolphin), .. }) = &mut game.play else { panic!("{:?}", game.play) };
+    dolphin.settings = vec!["Dolphin.Core.GFXBackend=Null".into(), "Dolphin.Core.DSPHLE=True".into(), "Dolphin.DSP.Backend=No Audio Output".into()]; // this computer has neither
+    ap.show_file(&files[0], &data.path().join("test.dol")).unwrap();
+    let connection = Connection { address: "localhost:1".into(), name: "Żaba".into(), game: game.game.clone() };
+    let mut child = ap.play(&game, &connection, None, "TEST").await.unwrap().unwrap();
+    let mut log = String::new();
+    for _ in 0..90 {
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        log = std::fs::read_to_string(data.path().join("play.log")).unwrap_or_default();
+        if log.contains("Patch Applied") || child.try_wait().unwrap().is_some() {
+            break;
+        }
+    }
+    let seen = log.contains("Patch Applied");
     if !seen {
         look();
     }

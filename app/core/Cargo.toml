@@ -13,6 +13,7 @@ flate2 = "1"
 tar = "0.4"
 tokio = { version = "1", features = ["process", "fs", "macros", "rt-multi-thread", "time", "io-util"] }
 md-5 = "0.10"
+sevenz-rust2 = { version = "0.20", default-features = false, features = ["default"] }
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
 
 [target.'cfg(windows)'.dependencies]

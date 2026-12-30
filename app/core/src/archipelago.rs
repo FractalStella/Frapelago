@@ -387,6 +387,53 @@ impl Archipelago {
         } }))
     }
 
+    /// Install or update Dolphin, which plays GameCube and Wii games. Answers with how to start it. Every shared game
+    /// keeps its saves in its own folder, because old ones would finish parts of the game right away.
+    pub async fn dolphin(&self, saves: &Path, settings: &[String]) -> Result<Vec<String>> {
+        let running = if cfg!(windows) { "Dolphin.exe" } else { "dolphin-emu" };
+        if steam::is_running(running) {
+            return Err(Error("Dolphin is already open. Close it, then press Play again.".into()));
+        }
+        let folder = self.data.join("dolphin");
+        let stamp = folder.join("frapelago.txt");
+        let have = std::fs::read_to_string(&stamp).ok();
+        let kind = if cfg!(windows) { r"7z" } else { r"AppImage" };
+        let newest = async {
+            let page = download(games::DOLPHIN).await?;
+            regex::Regex::new(&format!(r"https://dl\.dolphin-emu\.org/releases/[\w.-]+/dolphin-[\w.-]+-x64\.{kind}")).or_say(BROKEN)?
+                .find(&String::from_utf8_lossy(&page)).map(|m| m.as_str().to_string()).or_say(DOWNLOAD)
+        };
+        match newest.await {
+            Ok(url) if have.as_ref() != Some(&url) => match download(&url).await {
+                Ok(bytes) => {
+                    let to = folder.clone();
+                    tokio::task::spawn_blocking(move || unpack_dolphin(bytes, &to, &url)).await.or_say(DISK)??;
+                }
+                Err(error) if have.is_none() => return Err(error),
+                Err(_) => {}
+            },
+            Err(error) if have.is_none() => return Err(error),
+            _ => {}
+        }
+        let program = ["app/Dolphin-x64/Dolphin.exe", "app/usr/bin/dolphin-emu", "app/AppRun"].iter().map(|p| folder.join(p)).find(|p| p.is_file()).or_say(BROKEN)?;
+        let (cards, wii) = (saves.join("gamecube"), saves.join("wii"));
+        for new in [&cards, &wii] {
+            std::fs::create_dir_all(new).or_say(DISK)?;
+        }
+        let mut command = vec![program.display().to_string(), format!("--user={}", self.data.join("dolphin-settings").display())];
+        let fixed = [
+            "Dolphin.Analytics.PermissionAsked=True".to_string(),
+            "Dolphin.AutoUpdate.UpdateTrack=".into(), // we do that
+            "Dolphin.Core.SlotA=8".into(),            // saves as files in a folder
+            format!("Dolphin.Core.GCIFolderAPath={}", cards.display()),
+            format!("Dolphin.General.NANDRootPath={}", wii.display()),
+            "Dolphin.Core.EnableCheats=False".into(),
+            "Dolphin.Core.RAMOverrideEnable=False".into(),
+        ];
+        command.extend(fixed.iter().chain(settings).map(|s| format!("--config={s}")));
+        Ok(command)
+    }
+
     /// Write one of our scripts beside Archipelago's code, so it can import it, and get ready to run it.
     fn hook(&self, name: &str) -> Result<Command> {
         let script = format!("frapelago_{name}.py");
@@ -421,6 +468,18 @@ impl Archipelago {
                 };
                 let mut command = self.hook(name)?;
                 command.arg(folder).arg(login(connection));
+                command
+            }
+            Play::Console(Console { files, dolphin: Some(dolphin), .. }) => {
+                let shown = self.files();
+                let shown: BTreeMap<_, _> = files.iter().filter_map(|f| Some((&f.setting, shown.get(&f.setting)?))).collect();
+                let disc = shown.values().next().or_say("Pick your own copy of this game first.")?;
+                let play = self.data.join("play").join(code);
+                let emulator = self.dolphin(&play.join(&game.id), &dolphin.settings).await?;
+                let file = patch.map(|p| self.save_patch(game, p, &play, code)).transpose()?;
+                let mut command = self.hook("dolphin")?;
+                command.arg(file.unwrap_or_default()).arg(login(connection)).arg(json!(shown).to_string()).arg(json!(emulator).to_string())
+                    .arg(&dolphin.client).arg(if dolphin.makes { Path::new("made") } else if dolphin.opens { Path::new("") } else { disc.as_path() });
                 command
             }
             Play::Console(console) => {
@@ -484,10 +543,14 @@ impl Archipelago {
 
     /// Remember where the player keeps a game file, if it's one that works.
     pub fn show_file(&self, wanted: &GameFile, path: &Path) -> Result<()> {
-        let bytes = std::fs::read(path).or_say("Couldn't open that file.")?;
-        let sum = format!("{:x}", <md5::Md5 as md5::Digest>::digest(&bytes));
-        if !wanted.md5s.is_empty() && !wanted.md5s.iter().any(|m| m.eq_ignore_ascii_case(&sum)) {
-            return Err(Error(format!("That file isn't the version of {} that works. Another region or release might.", wanted.title)));
+        let mut file = std::fs::File::open(path).or_say("Couldn't open that file.")?;
+        if !wanted.md5s.is_empty() {
+            let mut sum = <md5::Md5 as md5::Digest>::new();
+            std::io::copy(&mut file, &mut sum).or_say("Couldn't open that file.")?; // a bit at a time: a disc can be 8 GB
+            let sum = format!("{:x}", md5::Digest::finalize(sum));
+            if !wanted.md5s.iter().any(|m| m.eq_ignore_ascii_case(&sum)) {
+                return Err(Error(format!("That file isn't the version of {} that works. Another region or release might.", wanted.title)));
+            }
         }
         let mut files = self.files();
         files.insert(wanted.setting.clone(), path.into());
@@ -734,6 +797,32 @@ fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Unpack a new Dolphin next to the old one, and only then swap them.
+fn unpack_dolphin(bytes: Vec<u8>, folder: &Path, url: &str) -> Result<()> {
+    let (part, app) = (folder.join("part"), folder.join("app"));
+    let _ = std::fs::remove_dir_all(&part);
+    std::fs::create_dir_all(&part).or_say(DISK)?;
+    let new = if url.ends_with(".7z") {
+        sevenz_rust2::decompress(std::io::Cursor::new(bytes), &part).or_say(DISK)?;
+        part
+    } else {
+        // Unpacked, it also starts on computers that can't open an AppImage.
+        let file = part.join("Dolphin.AppImage");
+        std::fs::write(&file, bytes).or_say(DISK)?;
+        #[cfg(unix)]
+        std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o755)).or_say(DISK)?;
+        let done = std::process::Command::new(&file).arg("--appimage-extract").current_dir(&part).stdout(Stdio::null()).status().or_say(DISK)?;
+        done.success().then_some(()).or_say(DISK)?;
+        let _ = std::fs::remove_file(file);
+        part.join("squashfs-root")
+    };
+    if app.exists() && std::fs::remove_dir_all(&app).is_err() {
+        return Ok(()); // it's open, so this waits for another time
+    }
+    std::fs::rename(new, app).or_say(DISK)?;
+    std::fs::write(folder.join("frapelago.txt"), url).or_say(DISK)
 }
 
 #[cfg(test)]

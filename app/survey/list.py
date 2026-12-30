@@ -118,6 +118,24 @@ OWN_CLIENTS = {"Ocarina of Time": ("OoT Client", "connector_oot.lua"), "The Lege
 CLIENTS = {"Zillion": "Zillion Client", "ChecksFinder": "ChecksFinder Client", "Undertale": "Undertale Client", "Secret of Evermore": "SNI Client"}
 
 
+# GameCube and Wii games that need nothing by hand: the version that works, and the setting that says where the player's
+# file is. Without one, the game is played as it is. Read from each add-on's own code and guide.
+DOLPHIN = {
+    "Luigi's Mansion": ("USA, as an .iso", "iso_file"), "Super Mario Sunshine": ("USA, as an .iso", "iso_file"),
+    "Lost Kingdoms II": ("USA, as an .iso", "iso_file"), "Metroid Prime": ("GameCube version, as an .iso", "rom_file"), "Battle for Bikini Bottom": ("USA, as an .iso", "rom_file"),
+    "Paper Mario: The Thousand-Year Door": ("as an .iso", "rom_file"), "Pikmin 2": ("USA, as an .iso", "rom_file"), "Mario Sports Mix": ("not the Japanese version", "msm_iso_path"),
+    "TimeSplitters 2": ("USA, as an .iso", "game_path"), "TimeSplitters Future Perfect": ("USA, as an .iso", "game_path"), "Pokemon XD Gale of Darkness": ("USA, as an .iso", "rom_file"),
+    "Custom Robo": ("USA, as an .iso", "iso_file"), "Mega Man X Command Mission": ("Europe, as an .iso", "iso_file"), "Pokémon Battle Revolution": ("USA, as an .iso", "rom_file"),
+    "Mario Kart Double Dash": ("USA", None), "One Piece Unlimited Cruise 1": ("Europe", None), "Naruto Clash of Ninja 2": ("USA", None), "Hello Kitty: Roller Rescue": ("USA", None),
+    "Carnival Games MiniGolf": ("Europe", None), "Create": ("Europe or USA", None), "Marbles! Balance Challenge": ("Europe", None), "Sonic Riders": ("USA", None),
+    "Shadow The Hedgehog": ("USA", None),
+}
+DOLPHIN_SETTINGS = {"Pikmin 2": ["Dolphin.Core.RAMOverrideEnable=True", "Dolphin.Core.MEM1Size=67108864"], "Paper Mario: The Thousand-Year Door": ["Dolphin.Core.MMU=True"],
+                    "Pokémon Battle Revolution": ["Graphics.Hacks.EFBToTextureEnable=False"]}
+MAKES = {"Custom Robo", "Mega Man X Command Mission"}  # these leave opening the game to the player
+SAVE_SLOT_3 = {"Create", "Marbles! Balance Challenge"}
+
+
 def describe(game, addon, report, world):
     name = world["game"]
     files = [f for f in world.get("files") or [] if f["kind"].endswith(("FilePath", "RomPath")) and not f["kind"].startswith("Optional") and not f["exe"]
@@ -163,12 +181,24 @@ def describe(game, addon, report, world):
             told["about"] = (told["about"] + " Nintendo 64 games may not run on Linux.").strip()
         return told
     clients = [c for c in report.get("components") or [] if ("CLIENT" in c["type"] or "lient" in c["name"]) and not re.search(r"(?i)tracker|manager|adjuster|install|revert|discord|^text client", c["name"])
-               and (not c["game"] or c["game"] == name)]
+               and (not c["game"] or c["game"] in (name, f"{name} Client"))]
     client = max(clients, key=lambda c: alike(c["name"].replace("Client", ""), name))["name"] if clients else None
     if not client:
         client = "SNI Client" if any(s["game"] == name for s in report.get("sni") or []) else "BizHawk Client" if emulated else None
     if not addon and name in CLIENTS:
         client = CLIENTS[name]
+    if client and name in DOLPHIN:
+        version, setting = DOLPHIN[name]
+        file = {"setting": f"{world['settings_key']}.{setting}" if setting else f"frapelago.{told['id']}", "title": f"{game['game'].split(' (')[0]} ({version})"}
+        if md5s := next((f["md5s"] for f in world.get("files") or [] if f["name"] == setting and f["md5s"]), None):
+            file["md5s"] = md5s
+        dolphin = {"client": client, **({"makes" if name in MAKES else "opens": True} if setting else {}), **({"settings": DOLPHIN_SETTINGS[name]} if name in DOLPHIN_SETTINGS else {})}
+        told["play"] = {"console": {"files": [file], "dolphin": dolphin}}
+        if name in SAVE_SLOT_3:
+            told["about"] = "Always play on save slot 3."
+        elif re.search("setup guide|opening the client", told["about"]):  # we do those steps
+            told["about"] = ""
+        return told
     if modded := steam(game, addon, client):
         told["play"] = {"steam": modded}
         return told
