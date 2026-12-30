@@ -19,6 +19,7 @@ import resource
 import secrets
 import shutil
 import sqlite3
+import string
 import sys
 import time
 import zipfile
@@ -46,8 +47,7 @@ class Config:
         self.data = Path(os.environ.get("FRAPELAGO_DATA", "data"))
         self.archipelago = Path(os.environ.get("ARCHIPELAGO_DIR", "archipelago"))
         self.game_host = os.environ.get("FRAPELAGO_GAME_HOST", "localhost")
-        self.download_url = os.environ.get("FRAPELAGO_DOWNLOAD_URL",
-                                           "https://github.com/FractalStella/Frapelago/releases/latest")
+        self.download_url = os.environ.get("FRAPELAGO_DOWNLOAD_URL", "")  # empty until there is something to download
         self.port_first = env_int("FRAPELAGO_PORT_FIRST", 38300)
         self.port_last = env_int("FRAPELAGO_PORT_LAST", 38349)
         self.idle_seconds = env_int("FRAPELAGO_IDLE_SECONDS", 2 * 3600)  # a quiet game sleeps, its save stays
@@ -342,26 +342,50 @@ class Server:
 
     # ---- pages
 
+    async def front(self, _: web.Request) -> web.Response:
+        return page("Frapelago", FRONT + self.download())
+
     async def invite(self, request: web.Request) -> web.Response:
         lobby = self.lobby(request)
         host = html.escape(next((p["name"] for p in self.players(lobby["code"]) if p["host"]), "A friend"))
-        page = INVITE.format(host=host, code=lobby["code"], download=html.escape(self.config.download_url))
-        return web.Response(text=page, content_type="text/html", headers={
-            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
+        title = f"{host} invited you to play"
+        return page(title, INVITE.format(title=title, code=lobby["code"], download=self.download()))
+
+    def download(self) -> str:
+        url = html.escape(self.config.download_url.rstrip("/"))
+        return DOWNLOAD.format(url=url) if url else SOON
 
     async def health(self, _: web.Request) -> web.Response:
         return web.json_response({"ok": True, "games": sum(p.returncode is None for p, _ in self.games.values())})
 
 
-INVITE = """<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width"><title>{host} invited you to play</title>
-<style>body{{font:18px system-ui;max-width:26rem;margin:15vh auto;padding:0 1rem;text-align:center}}
-a{{display:block;margin:1rem 0;padding:1rem;border-radius:.7rem;border:2px solid #5b4bdb;color:#5b4bdb;
-text-decoration:none;font-weight:600}}a.main{{background:#5b4bdb;color:#fff}}</style>
-<h1>{host} invited you to play</h1>
-<a class="main" href="frapelago://join/{code}">Join the game</a>
-<p>Nothing happened? Get Frapelago first, then come back and press Join.</p>
-<a href="{download}">Get Frapelago</a><p>Invite code: <b>{code}</b></p></html>"""
+SITE = Path(__file__).parent / "site"
+
+FRONT = """<h1 class="logo">Frapelago</h1>
+<p>Play different games together. Everyone plays their own, and the things you find help your friends in theirs.</p>
+"""
+
+INVITE = """<h1>{title}</h1>
+<h2>1. Get Frapelago</h2>
+{download}
+<h2>2. Come back here</h2>
+<a class="button main join" href="frapelago://join/{code}">Join the game</a>
+<p class="soft">Or type this invite code into Frapelago: <b>{code}</b></p>"""
+
+DOWNLOAD = """<div class="words">
+<a class="button" data-os="windows" href="{url}/Frapelago-Windows.exe">Get it for Windows</a>
+<a class="button" data-os="linux" href="{url}/Frapelago-Linux.AppImage">Get it for Linux</a>
+</div>
+<p class="soft" data-os="windows">Open the file you downloaded. If Windows says it protected your PC, press More info, then Run anyway.</p>
+<p class="soft" data-os="linux">Right-click the file you downloaded, open its properties and allow it to run as a program. Then open it.</p>
+<p class="soft" data-os="other">Frapelago runs on Windows and Linux computers. Open this page there to get it.</p>"""
+
+SOON = "<p>The first version is almost ready. Come back soon to download it.</p>"
+
+
+def page(title: str, words: str) -> web.Response:
+    text = string.Template((SITE / "page.html").read_text()).substitute(title=title, words=words)
+    return web.Response(text=text, content_type="text/html", headers={"Content-Security-Policy": "default-src 'self'"})
 
 
 def unpack(raw: bytes, room: Path, slugs: set[str]) -> None:
@@ -400,6 +424,8 @@ def make_app(config: Config) -> web.Application:
     app[SERVER] = server
     app.add_routes([
         web.get("/health", server.health),
+        web.get("/", server.front),
+        web.static("/site", SITE),
         web.get("/j/{code}", server.invite),
         web.post("/api/lobbies", server.create),
         web.get("/api/lobbies/{code}", server.show),

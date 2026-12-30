@@ -7,6 +7,7 @@ import asyncio
 import io
 import json
 import os
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -80,6 +81,10 @@ async def test_lobby_rules(tmp_path):
         page = await c.get("/j/" + base.rsplit("/", 1)[1].lower())
         assert "FreeFriend invited you" in await page.text()
         assert (await c.get("/j/NOPE")).status == 404
+        front = await (await c.get("/")).text()
+        assert "almost ready" in front, "nothing to download yet"
+        for file in re.findall(r'(?:href|src)="(/site/[^"]+)', front):
+            assert (await c.get(file)).status == 200, file
         await api(c, "DELETE", base + "/me?name=PcFriend", tokens["FreeFriend"])
         await api(c, "GET", base, tokens["PcFriend"], status=401)
         await api(c, "DELETE", base + "/me", tokens["FreeFriend"])

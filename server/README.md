@@ -10,6 +10,8 @@ Runs invite lobbies, and the Archipelago games they turn into.
 Community add-ons never run here, only the finished game file. A game nobody plays for 2 hours goes to sleep; asking
 where to connect wakes it with its progress intact. Lobbies unused for 60 days are deleted with their saves.
 
+`/` is the download page. An invite link shows the same download, then a button that opens the app in that lobby.
+
 ## API
 
 `create` and `join` answer with a `token`. Every other call needs it as `Authorization: Bearer <token>`.
