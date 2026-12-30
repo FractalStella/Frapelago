@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="Connect.cs" />
     <Compile Include="$(Sources)/etrian/src/**/*.cs" Exclude="$(Sources)/etrian/src/Program.cs;$(Sources)/etrian/src/obj/**;$(Sources)/etrian/src/bin/**" />
     <EmbeddedResource Include="$(Sources)/etrian/src/Resource.resx" LogicalName="etrian_odyssey_ap_patcher.Resource.resources" />
     <PackageReference Include="SharpZipLib" Version="1.4.2" />

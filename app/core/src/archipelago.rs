@@ -755,18 +755,61 @@ impl Archipelago {
         let read = |path: PathBuf| std::fs::read(path).or_say(BROKEN);
         let store = self.data.join("files").join(&kind);
         let loader = read(self.newest_file(&about.loader.release(is_64), &store, &format!("mods/{kind}"), as_it_is).await?)?;
-        let mut mods = vec![];
-        for (i, release) in self.with_needed(game, &about.mods).await?.iter().enumerate() {
-            let file = self.newest_file(release, &self.data.join("files").join(&game.id).join(i.to_string()), &format!("mods/{}-{i}", game.id), as_it_is).await?;
-            mods.push((file.file_name().unwrap_or_default().to_string_lossy().into_owned(), read(file)?));
-        }
+        let mut mods = self.mods_for_steam(game, about).await?;
         if let Some(helper) = &about.helper {
             mods.push(("Frapelago.dll".into(), read(self.data.join(format!("runtime/mods/{helper}.dll")))?));
         }
-        let (host, port) = connection.address.rsplit_once(':').or_say(BROKEN)?;
         steam::install(&found.folder, &store, about.loader, &loader, &mods)?;
-        steam::on(&found, &store, &format!("{host}\n{port}\n{}\n", connection.name))?;
+        if about.helper.is_none() {
+            self.connect_mods(&steam::connect_file(&found.folder), steam::placed(&found.folder)).await;
+        }
+        steam::on(&found, &store, &where_to(connection)?)?;
         Ok(program)
+    }
+
+    /// The game's mods as they are now, by name.
+    async fn mods_for_steam(&self, game: &Game, about: &games::Steam) -> Result<Vec<(String, Vec<u8>)>> {
+        let mut mods = vec![];
+        for (i, release) in self.with_needed(game, &about.mods).await?.iter().enumerate() {
+            let file = self.newest_file(release, &self.data.join("files").join(&game.id).join(i.to_string()), &format!("mods/{}-{i}", game.id), as_it_is).await?;
+            mods.push((file.file_name().unwrap_or_default().to_string_lossy().into_owned(), std::fs::read(file).or_say(BROKEN)?));
+        }
+        Ok(mods)
+    }
+
+    /// Put the real mods in a pretend game, and tell how many of their files connect where we say.
+    #[cfg(test)]
+    pub(crate) async fn try_steam_mods(&self, game: &Game, about: &games::Steam, folder: &Path) -> Result<String> {
+        std::fs::create_dir_all(folder).or_say(DISK)?;
+        let mut loader = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        loader.start_file("winhttp.dll", zip::write::SimpleFileOptions::default()).or_say(DISK)?;
+        let mods = self.mods_for_steam(game, about).await?;
+        steam::install(folder, &self.data.join("store"), about.loader, &loader.finish().or_say(DISK)?.into_inner(), &mods)?;
+        let placed = steam::placed(folder);
+        let names: Vec<_> = placed.iter().filter(|p| p.extension().is_some_and(|e| e == "dll")).map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned()).take(40).collect();
+        Ok(format!("{} connected, {names:?}", self.connect_mods(&steam::connect_file(folder), placed).await))
+    }
+
+    /// Most mods for .NET games connect through the same library. Have those use what `from` says, whatever is typed in the
+    /// game. Answers with how many did. If it doesn't work, the player can still type it in.
+    pub(crate) async fn connect_mods(&self, from: &Path, files: Vec<PathBuf>) -> usize {
+        let connects = |path: &PathBuf| {
+            path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll") || e.eq_ignore_ascii_case("exe"))
+                && std::fs::metadata(path).is_ok_and(|m| m.len() < 100 << 20)
+                && std::fs::read(path).is_ok_and(|bytes| memchr::memmem::find(&bytes, b"ArchipelagoSessionFactory").is_some())
+        };
+        let files: Vec<_> = files.into_iter().filter(connects).collect();
+        if files.is_empty() {
+            return 0;
+        }
+        let Ok(changer) = self.changer().await else { return 0 };
+        let mut command = tokio::process::Command::new(&changer[0]);
+        command.args(&changer[1..]).arg("connect").arg(from).args(&files);
+        #[cfg(windows)]
+        command.creation_flags(0x0800_0000); // no black window
+        let Ok(told) = command.output().await else { return 0 };
+        eprint!("{}", String::from_utf8_lossy(&told.stderr));
+        String::from_utf8_lossy(&told.stdout).lines().count()
     }
 
     /// Mods on Thunderstore name the other mods they build on, and so do those.
@@ -1170,6 +1213,12 @@ fn unpack_dolphin(bytes: Vec<u8>, folder: &Path, url: &str) -> Result<()> {
     }
     std::fs::rename(new, app).or_say(DISK)?;
     std::fs::write(folder.join("frapelago.txt"), url).or_say(DISK)
+}
+
+/// The host, the port and the name, on a line each.
+pub(crate) fn where_to(connection: &Connection) -> Result<String> {
+    let (host, port) = connection.address.rsplit_once(':').or_say(BROKEN)?;
+    Ok(format!("{host}\n{port}\n{}\n", connection.name))
 }
 
 /// A download we look out for, from when its page was opened.

@@ -17,6 +17,7 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import sqlite3
 import string
 import sys
@@ -82,6 +83,18 @@ def fail(status: type[web.HTTPException], message: str) -> web.HTTPException:
 
 def slug(name: str) -> str:
     return name.replace(" ", "_").casefold()
+
+
+def is_free(port: int) -> bool:
+    """Whether a game can have this port. Any other program, even one that is only calling somewhere, may be on it."""
+    for host, at in ("0.0.0.0", port), ("127.0.0.1", port + INSIDE):
+        with socket.socket() as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # one that only just closed is fine
+            try:
+                s.bind((host, at))
+            except OSError:
+                return False
+    return True
 
 
 def digest(token: str) -> str:
@@ -292,7 +305,7 @@ class Server:
         if running:
             await running[2]
         taken = {port for _, port, _ in self.games.values()}
-        ports = [p for p in range(self.config.port_first, self.config.port_last + 1) if p not in taken]
+        ports = [p for p in range(self.config.port_first, self.config.port_last + 1) if p not in taken and is_free(p)]
         if not ports:
             raise fail(web.HTTPServiceUnavailable, "Too many games are running right now. Please try again later.")
         last = self.db.execute("SELECT port FROM lobby WHERE code = ?", (code,)).fetchone()["port"]

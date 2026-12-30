@@ -157,6 +157,16 @@ pub fn install(folder: &Path, store: &Path, kind: Loader, loader: &[u8], mods: &
     std::fs::write(list, format!("{sum}\n{}\n", lines.join("\n"))).or_say(DISK)
 }
 
+/// The files of the mods we put in this game.
+pub fn placed(folder: &Path) -> Vec<PathBuf> {
+    std::fs::read_to_string(folder.join(PLACED)).unwrap_or_default().lines().skip(1).map(|l| folder.join(l)).collect()
+}
+
+/// The file in this game's folder that says who to connect as.
+pub fn connect_file(folder: &Path) -> PathBuf {
+    folder.join(CONNECT)
+}
+
 /// Some games lack parts of .NET that their mod needs. Such a mod brings them in a folder, and names the folder in its
 /// own copy of the loader's settings.
 fn use_libraries(folder: &Path, zipped: &[u8]) -> Result<()> {

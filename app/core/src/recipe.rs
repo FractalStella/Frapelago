@@ -624,6 +624,19 @@ impl Archipelago {
             };
             write(&path, written.as_bytes())?;
         }
+        if recipe.type_in {
+            let from = self.data.join("connect").join(format!("{}.txt", game.id));
+            write(&from, crate::archipelago::where_to(connection)?.as_bytes())?;
+            let mut files: Vec<_> = journal.placed.iter().map(|p| p.path.clone()).collect();
+            if own.is_dir() {
+                walk(&own, &mut |path| { files.push(path.to_path_buf()); Ok(()) })?;
+            }
+            let all = files.len();
+            let connected = self.connect_mods(&from, files).await;
+            if cfg!(test) {
+                println!("RECIPE CONNECTS {}: {connected} of {all} files", game.title);
+            }
+        }
         // Windows takes a library from the game's own folder first. Proton has to be told to.
         if let Some(prefix) = prefix.as_deref().filter(|p| p.join("user.reg").exists()) {
             for file in journal.placed.iter().filter(|p| p.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll"))) {
@@ -852,6 +865,35 @@ mod tests {
     }
 
     /// Every recipe with the real downloads, in a pretend copy of each game. Says for each one whether it all fits.
+    /// Which games don't care what is typed in them, with their real mods. Those are marked in list.json.
+    #[tokio::test]
+    async fn games_connect() {
+        let (Ok(part), Ok(runtime)) = (std::env::var("FRAPELAGO_TEST_CONNECT"), std::env::var("FRAPELAGO_RUNTIME")) else {
+            eprintln!("skipped: FRAPELAGO_TEST_CONNECT and FRAPELAGO_RUNTIME are not set");
+            return;
+        };
+        let (part, parts) = part.split_once('/').unwrap();
+        let typed = |g: &Game| match &g.play {
+            crate::games::Play::Recipe(r) => r.type_in,
+            crate::games::Play::Steam(s) => s.helper.is_none(),
+            _ => false,
+        };
+        for game in crate::games::all().into_iter().filter(typed).skip(part.parse().unwrap()).step_by(parts.parse().unwrap()) {
+            let place = tempfile::tempdir().unwrap();
+            match &game.play {
+                crate::games::Play::Recipe(recipe) => {
+                    let told = try_recipe(place.path(), runtime.as_ref(), &game, *recipe.clone()).await;
+                    println!("CONNECT recipe {}: {}", game.title, told.err().unwrap_or("done".into()));
+                }
+                crate::games::Play::Steam(about) => {
+                    let ap = Archipelago::new(runtime.as_ref(), &place.path().join("data"));
+                    println!("CONNECT steam {}: {}", game.title, ap.try_steam_mods(&game, about, &place.path().join("game")).await.unwrap_or_else(|e| format!("BAD {}", e.0)));
+                }
+                _ => {}
+            }
+        }
+    }
+
     #[tokio::test]
     async fn recipes_work() {
         let (Ok(part), Ok(runtime)) = (std::env::var("FRAPELAGO_TEST_RECIPES"), std::env::var("FRAPELAGO_RUNTIME")) else {

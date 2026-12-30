@@ -2,6 +2,7 @@
 //   openkh <game> <where the game is> <folder for the finished mods> <mod> ...   the last mod wins
 //   etrian <the player's game> <their patch> <the new game>
 //   hammerwatch <where the game is>   makes one of its files wake up the mod beside it, like the mod's own installer
+//   connect <file that says where> <file> ...   makes the mods in these connect there, whatever is typed in the game
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -14,6 +15,7 @@ return args switch
     ["openkh-files", var game, var place, var to, .. var names] => KingdomHearts.TakeOut(game, place, to, names.SelectMany(n => n.StartsWith('@') ? File.ReadAllLines(n[1..]) : [n])),
     ["etrian", var from, var patch, var to] => Etrian.Change(from, patch, to),
     ["hammerwatch", var place] => Hammerwatch.WakeUp(place),
+    ["connect", var from, .. var files] => Connect.Change(from, files),
     _ => 2,
 };
 

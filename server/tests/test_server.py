@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import ssl
 import subprocess
 import sys
@@ -155,6 +156,16 @@ async def test_whole_game(tmp_path):
         missing, _ = await play(where["address"], "PcFriend")
         _, after = await play(where["address"], "FreeFriend")
         assert missing == [] and after == before
+
+
+@pytest.mark.skipif(not GAME, reason="FRAPELAGO_TEST_GAME not set")
+async def test_port_in_use(tmp_path):
+    """Another program on this computer can have one of our ports, and then a game takes the next."""
+    with socket.create_server(("127.0.0.1", 38400 + 1000)):
+        async with TestClient(TestServer(make_app(config(tmp_path)))) as c:
+            base, tokens = await lobby(c)
+            made = await api(c, "POST", base + "/start", tokens["FreeFriend"], data=Path(GAME).read_bytes())
+            assert made["address"].endswith(":38401")
 
 
 @pytest.mark.skipif(not GAME, reason="FRAPELAGO_TEST_GAME not set")
