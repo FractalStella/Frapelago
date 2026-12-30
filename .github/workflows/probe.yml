@@ -11,10 +11,11 @@ jobs:
     timeout-minutes: 8
     steps:
       - run: |
+          set +e
           sudo apt-get update -q && sudo apt-get install -yq xvfb libegl1 libgl1 libopengl0 >/dev/null
           v=$(git ls-remote --tags https://github.com/dolphin-emu/dolphin | sed -n 's#.*refs/tags/\([0-9]\{4\}[a-z]\?\)$#\1#p' | sort | tail -1); echo "version $v"
           curl -sfLo d "https://dl.dolphin-emu.org/releases/$v/dolphin-$v-x64.AppImage"; chmod +x d; ./d --appimage-extract >/dev/null; cd squashfs-root
-          echo "== top"; ls; file AppRun; head -c 1500 AppRun | strings | head -40; ls apprun-hooks 2>/dev/null
+          echo "== top"; ls; set +e
           echo "== libs"; ls usr/lib
           echo "== who needs pango, harfbuzz, gtk"; find . -type f -name '*.so*' -o -type f -path './usr/bin/*' | while read f; do n=$(readelf -d "$f" 2>/dev/null | grep -oE '(libpango|libharfbuzz|libgtk|libpangoft|libpangocairo)[^]]*' | tr '\n' ' '); [ -n "$n" ] && echo "$f: $n"; done
           readelf -d usr/bin/dolphin-emu | grep -E 'NEEDED|PATH'
