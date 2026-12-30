@@ -930,8 +930,16 @@ pub(crate) fn login(connection: &Connection) -> String {
 
 async fn download(url: &str) -> Result<Vec<u8>> {
     let http = reqwest::Client::builder().user_agent("Frapelago").connect_timeout(Duration::from_secs(20)).build().or_say(DOWNLOAD)?;
-    let response = http.get(url).send().await.and_then(|r| r.error_for_status()).or_say(DOWNLOAD)?;
-    Ok(response.bytes().await.or_say(DOWNLOAD)?.to_vec())
+    let once = || async { http.get(url).send().await?.error_for_status()?.bytes().await };
+    let mut got = once().await;
+    for wait in [2, 6] { // connections drop halfway, and servers have bad moments
+        if !matches!(&got, Err(e) if !e.status().is_some_and(|s| s.is_client_error())) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_secs(wait)).await;
+        got = once().await;
+    }
+    Ok(got.or_say(DOWNLOAD)?.to_vec())
 }
 
 /// The newest file like this on the pages where GitHub shows a project's releases.
