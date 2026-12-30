@@ -651,6 +651,7 @@ impl Archipelago {
             true => self.changer().await?,
             false => vec![],
         };
+        let game_id = &game.id;
         let ready = |step: &Vec<String>| -> Result<Value> {
             let mut words: Vec<String> = step.iter().map(|w| fill(w, &values)).collect();
             let unless = (words[0] == "unless").then(|| words.drain(..2).nth(1)).flatten();
@@ -683,7 +684,11 @@ impl Archipelago {
             } else if first == "emulator" {
                 let emulator = emulator.as_ref().or_say(BROKEN)?;
                 wait_for = words.get(1).cloned();
-                let game = words.drain(1..).map(|w| if emulator.name == "dolphin" { format!("--exec={w}") } else { w });
+                let mut game: Vec<_> = words.drain(1..).map(|w| if emulator.name == "dolphin" { format!("--exec={w}") } else { w }).collect();
+                if let (true, Some(file)) = (emulator.name == "bizhawk", game.last_mut()) {
+                    // It names saves after the file, so every shared game gets its own name.
+                    *file = crate::archipelago::own_name(Path::new(&*file), &own, &format!("{game_id} {code}"))?.display().to_string();
+                }
                 words = emulator.command.iter().cloned().chain(game).collect();
                 env = json!(emulator.env);
             } else if first.ends_with(".html") && first.starts_with(&values["own"]) {
@@ -849,7 +854,8 @@ mod tests {
             return;
         };
         let (part, parts) = part.split_once('/').unwrap();
-        let games: Vec<Game> = crate::games::all().into_iter().filter(|g| matches!(g.play, crate::games::Play::Recipe(_))).collect();
+        let tried = std::env::var("FRAPELAGO_TRIED").map(|file| std::fs::read_to_string(file).unwrap()).unwrap_or_default();
+        let games: Vec<Game> = crate::games::all().into_iter().filter(|g| matches!(g.play, crate::games::Play::Recipe(_)) && !tried.lines().any(|t| t == g.title)).collect();
         let mut bad = vec![];
         for game in games.iter().skip(part.parse().unwrap()).step_by(parts.parse().unwrap()) {
             let crate::games::Play::Recipe(recipe) = &game.play else { continue };

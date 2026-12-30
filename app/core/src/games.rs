@@ -227,6 +227,8 @@ pub enum Kind {
     Azahar,
     /// Wii U.
     Cemu,
+    /// For games whose Archipelago program is apart from the add-on.
+    BizHawk,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

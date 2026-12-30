@@ -19,6 +19,8 @@ uv pip install --python "$python" --break-system-packages --link-mode copy psuti
 for needs in runtime/archipelago/worlds/*/requirements.txt; do
   uv pip install --python "$python" --break-system-packages --link-mode copy -r "$needs" || { echo "::error::$needs didn't install"; exit 1; }
 done
+# Archipelago would try to build this part each time it starts, for which players lack the tools.
+(cd runtime/archipelago && "../../$python" -m Cython.Build.Cythonize -b -i _speedups.pyx && rm -rf _speedups.pyx _speedups.pyxbld _speedups.c build)
 for mod in mods/*/; do
   dotnet build -c Release -v q --nologo -o "runtime/mods/build" "$mod"
   mv "runtime/mods/build/Frapelago.dll" "runtime/mods/$(basename "$mod").dll"

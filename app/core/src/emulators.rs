@@ -125,6 +125,18 @@ pub async fn ready(app: &Archipelago, wanted: &Emulator, own: &Path, shown: &BTr
         let command = app.dolphin(&own.join("saves"), &wanted.settings).await?;
         return Ok(Ready { name: "dolphin", command, env: BTreeMap::new(), games: &[".iso", ".gcm", ".rvz", ".wbfs", ".ciso", ".gcz", ".wia", ".json"] });
     }
+    if wanted.kind == Kind::BizHawk {
+        if let Some(bios) = shown.get("frapelago.ps1_bios") {
+            let folder = app.data.join("bizhawk/Firmware"); // it recognizes them by what's inside
+            std::fs::create_dir_all(&folder).or_say(DISK)?;
+            std::fs::copy(bios, folder.join(bios.file_name().or_say(BROKEN)?)).or_say(DISK)?;
+        }
+        let set_up = app.emulator(&BTreeMap::new()).await?;
+        let command = serde_json::from_value(set_up["command"].clone()).or_say(BROKEN)?;
+        let env = ["LD_LIBRARY_PATH", "MONO_PATH", "MONO_CFG_DIR", "MONO_CRASH_NOFILE", "MONO_WINFORMS_XIM_STYLE"].into_iter()
+            .filter_map(|name| Some((name, set_up["env"][name].as_str()?.to_string()))).collect();
+        return Ok(Ready { name: "bizhawk", command, env, games: &[".cue", ".chd", ".iso", ".z64", ".gba", ".gb", ".gbc", ".nes", ".sfc", ".nds"] });
+    }
     let release = |repo: &str, windows: &str, linux: &str| Release { repo: repo.into(), file: if cfg!(windows) { windows } else { linux }.into(), inside: None };
     let (name, release) = match wanted.kind {
         Kind::Pcsx2 => ("pcsx2", release("PCSX2/pcsx2", r"pcsx2-.*-windows-x64-Qt\.7z", r"pcsx2-.*-linux-appimage-x64-Qt\.AppImage")),
@@ -133,14 +145,14 @@ pub async fn ready(app: &Archipelago, wanted: &Emulator, own: &Path, shown: &BTr
         Kind::RetroArch => ("retroarch", Release { repo: format!("=https://buildbot.libretro.com/stable/1.22.2/{}/x86_64/RetroArch.7z", if cfg!(windows) { "windows" } else { "linux" }), file: ".*".into(), inside: None }),
         Kind::Azahar => ("azahar", release("azahar-emu/azahar", r"(?i)azahar-(windows|win)[\w.-]*\.zip", r"(?i)azahar(-linux)?(-appimage)?(-[\d.]+)?\.AppImage")),
         Kind::Cemu => ("cemu", release("cemu-project/Cemu", r"(?i)cemu-[\w.-]*windows-x64\.zip", r"(?i)cemu-[\w.-]*x86_64\.AppImage")),
-        Kind::Dolphin => return Err(Error(BROKEN.into())), // handled above
+        Kind::Dolphin | Kind::BizHawk => return Err(Error(BROKEN.into())), // handled above
     };
     let folder = app.data.join(name);
     let programs: &[&str] = match (wanted.kind, cfg!(windows)) {
         (Kind::Pcsx2, true) => &["pcsx2-qt.exe"],
         (Kind::DuckStation, true) => &["duckstation-qt-x64-ReleaseLTCG.exe", "duckstation-qt-x64-ReleaseLTCG-SSE2.exe"],
         (Kind::Ppsspp, true) => &["PPSSPPWindows64.exe", "ppsspp_win/PPSSPPWindows64.exe"],
-        (Kind::RetroArch | Kind::Azahar | Kind::Cemu | Kind::Dolphin, true) => &["retroarch.exe", "azahar.exe", "Cemu.exe"],
+        (Kind::RetroArch | Kind::Azahar | Kind::Cemu | Kind::Dolphin | Kind::BizHawk, true) => &["retroarch.exe", "azahar.exe", "Cemu.exe"],
         (_, false) => &["AppRun", "bin/PPSSPPSDL", "usr/bin/PPSSPPSDL"],
     };
     let running = if cfg!(windows) { programs.iter().any(|p| steam::is_running(p.rsplit('/').next().unwrap_or(p))) } else { ["pcsx2-qt", "duckstation-qt", "PPSSPPSDL", "retroarch", "azahar", "Cemu"].iter().any(|p| p.to_lowercase().starts_with(name) && steam::is_running(p)) };
@@ -281,7 +293,7 @@ pub async fn ready(app: &Archipelago, wanted: &Emulator, own: &Path, shown: &BTr
             command.extend(["--mlc".into(), saves.display().to_string(), "-g".into()]);
             &[".wua", ".wud", ".wux", ".rpx", ".wuhb"]
         }
-        Kind::Dolphin => &[],
+        Kind::Dolphin | Kind::BizHawk => &[],
     };
     Ok(Ready { name, command, env, games })
 }

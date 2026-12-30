@@ -54,6 +54,36 @@ def with_a_puzzle(world, begin):
     world.generate_early = generate_early
 
 
+def with_plain_minecraft(world, begin):
+    """Without a list from the player's own mods, take what Minecraft has by itself."""
+    def generate_early(self):
+        if not self.options.checks.value:
+            import frapelago_advancements
+            self.options.checks.value = frapelago_advancements.checks()
+        begin(self)
+    world.generate_early = generate_early
+
+
+def with_the_game(world):
+    """This one looks for the game in Archipelago's own folder. The player's copy is where they told us."""
+    import sys
+    package = sys.modules[world.__module__]
+    package.MPADVClient.patch_suffix = ".apmpadv"
+    world.__annotations__ = {**world.__dict__.get("__annotations__", {}), "settings": package.MPADVSettings}
+
+    def theirs(name, *how, **more):
+        if name == "Mario Party Advance (USA).gba":
+            try:
+                name = Utils.user_path(str(settings.get_settings()["mpadv_options"]["rom_file"]))
+                return open(name, *how, **more)
+            except FileNotFoundError:
+                raise FileNotFoundError(f"{name} does not exist, but MPADVSettings.rom_file is required")
+        return open(name, *how, **more)
+    sys.modules[package.Rom.__module__].open = theirs
+    package.MPADVSettings.MPADVRomFile.md5s = [package.Rom.hash]
+    settings._world_settings_name_cache_updated = False
+
+
 def settle():
     """Once the add-ons are loaded: give every setting a default that it allows itself."""
     settings._world_settings_name_cache_updated = False  # an add-on that looks at its settings while it loads would leave out the ones after it
@@ -65,6 +95,10 @@ def settle():
             world.__annotations__["settings"] = kind.rpartition("type[")[2].rstrip("]")
         if game == "Crossword":
             with_a_puzzle(world, world.generate_early)
+        if game == "Modded Minecraft":
+            with_plain_minecraft(world, world.generate_early)
+        if game == "Mario Party Advance":
+            with_the_game(world)
         for name, option in world.options_dataclass.type_hints.items():
             if isinstance(getattr(option, "default", None), enum.IntEnum):  # written down, those look like other words
                 option.default = int(option.default)

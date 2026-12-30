@@ -147,7 +147,15 @@ impl Archipelago {
         }
         match self.newest_asset(release).await {
             Ok(asset) if have_file.is_none() || have != asset.stamp() => {
-                let (name, bytes) = match download(&asset.browser_download_url).await.and_then(|bytes| keep(&asset.name, bytes)) {
+                let (name, bytes) = match download(&asset.browser_download_url).await.and_then(|bytes| {
+                    // Some sites answer with a page about the file instead of the file.
+                    let start = String::from_utf8_lossy(&bytes[..bytes.len().min(100)]).trim_start_matches('\u{feff}').trim_start().to_lowercase();
+                    if !asset.name.to_lowercase().contains(".htm") && (start.starts_with("<!doctype html") || start.starts_with("<html")) {
+                        eprintln!("{} is a web page", asset.browser_download_url);
+                        return Err(Error(DOWNLOAD.into()));
+                    }
+                    keep(&asset.name, bytes)
+                }) {
                     Err(error) => return have_file.ok_or(error),
                     Ok(new) => new,
                 };
@@ -379,7 +387,7 @@ impl Archipelago {
     }
 
     /// Install or update BizHawk, which plays the console games. Answers with how to start it.
-    async fn emulator(&self, cores: &BTreeMap<String, String>) -> Result<serde_json::Value> {
+    pub(crate) async fn emulator(&self, cores: &BTreeMap<String, String>) -> Result<serde_json::Value> {
         let release = Release {
             inside: None,
             repo: "TASEmulators/BizHawk".into(),
@@ -497,6 +505,7 @@ impl Archipelago {
         std::fs::write(self.home.join("frapelago_open.py"), include_str!("../../hooks/open.py")).or_say(DISK)?;
         std::fs::write(self.home.join("frapelago_mend.py"), include_str!("../../hooks/mend.py")).or_say(DISK)?;
         std::fs::write(self.home.join("frapelago_crosswords.py"), include_str!("../../hooks/crosswords.py")).or_say(DISK)?;
+        std::fs::write(self.home.join("frapelago_advancements.py"), include_str!("../../hooks/advancements.py")).or_say(DISK)?;
         std::fs::write(self.home.join(&script), games::hook(name).or_say(BROKEN)?).or_say(DISK)?;
         Ok(self.command(&script))
     }
@@ -980,7 +989,7 @@ fn over_the_disc(disc: &Path, zipped: &[u8], folder: &Path) -> Result<PathBuf> {
 }
 
 /// The player's game under a name of its own. A disc's `.cue` only says where the disc is, so that one gets rewritten.
-fn own_name(file: &Path, folder: &Path, name: &str) -> Result<PathBuf> {
+pub(crate) fn own_name(file: &Path, folder: &Path, name: &str) -> Result<PathBuf> {
     std::fs::create_dir_all(folder).or_say(DISK)?;
     let ending = file.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     let ours = folder.join(format!("{name}.{ending}"));

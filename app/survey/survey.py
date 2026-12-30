@@ -328,7 +328,7 @@ def inspect(ap, python, addon=None, game=None):
         os.makedirs(f"{home}/custom_worlds", exist_ok=True)
         os.makedirs(f"{home}/logs", exist_ok=True)
         os.makedirs(f"{home}/output", exist_ok=True)
-        for hook in ("mend", "crosswords", "create", "open", "client"):  # as the launcher does
+        for hook in ("mend", "crosswords", "advancements", "create", "open", "client"):  # as the launcher does
             shutil.copy(f"{HERE}/../hooks/{hook}.py", f"{home}/frapelago_{hook}.py")
         if addon:
             # Archipelago only loads an add-on whose file is named after the folder inside it.

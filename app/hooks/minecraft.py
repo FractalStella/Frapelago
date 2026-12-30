@@ -1,6 +1,7 @@
 """Gets a Minecraft game ready: the player's own Minecraft with the mods it needs, or a world of theirs that runs here.
 
 `fabric`: the mods are in `mods` in the game's folder, and Minecraft's own launcher gets an entry that uses them.
+`neoforge_mods`: the same, for another kind of mods.
 `neoforge` and `forge`: the add-on's mod runs in a server on this computer, which the player joins with Minecraft as it is."""
 import base64
 import io
@@ -79,7 +80,7 @@ def open_launcher():
     sys.exit("Install Minecraft's own launcher first, then press Play again.")
 
 
-def world(folder, name, parts, resources, replace):
+def bring_world(folder, name, parts, resources, replace):
     """A map to play on. These are gigabytes, so they go to disk piece by piece. `replace` is what its Archipelago version changes in it."""
     to = folder / "saves" / name
     if to.is_dir():
@@ -147,9 +148,36 @@ def fabric():
     entry.parent.mkdir(parents=True, exist_ok=True)
     entry.write_text(json.dumps(profile), encoding="utf-8")
     if (own / "world.json").is_file():
-        world(folder, **json.loads((own / "world.json").read_text(encoding="utf-8")))
+        bring_world(folder, **json.loads((own / "world.json").read_text(encoding="utf-8")))
     add_entry(home(), folder, profile["id"])
     print("ready", version, loader, sorted(p.name for p in to.iterdir()), flush=True)
+    open_launcher()
+
+
+NEOFORGE = "https://maven.neoforged.net/releases/net/neoforged/neoforge/{0}/neoforge-{0}-installer.jar"
+
+
+def newest_neoforge(minecraft):
+    start = minecraft.removeprefix("1.") + ("" if minecraft.count(".") > 1 or not minecraft.startswith("1.") else ".0")
+    listed = re.findall(r"<version>([^<]+)</version>", fetch("https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml").decode())
+    mine = [v for v in listed if v.startswith(start + ".")]
+    return max([v for v in mine if "-" not in v] or mine, key=number), listed
+
+
+def neoforge_mods():
+    """Like `fabric`, for mods made for NeoForge. Its own installer puts it in the player's Minecraft."""
+    folder, mods = home() / "frapelago" / code, own / "mods"
+    with zipfile.ZipFile(next(mods.glob("*.jar"))) as inside:
+        version = re.search(r'modId\s*=\s*"minecraft"[^\[]*?versionRange\s*=\s*"\[([\d.]+)', inside.read("META-INF/neoforge.mods.toml").decode())[1]
+    loader, _ = newest_neoforge(version)
+    if not (home() / "versions" / f"neoforge-{loader}").is_dir():
+        shared.mkdir(parents=True, exist_ok=True)
+        (shared / "installer.jar").write_bytes(fetch(NEOFORGE.format(loader)))
+        subprocess.run([java("21"), "-jar", "installer.jar", "--install-client", str(home().absolute())], cwd=shared, check=True, stdin=subprocess.DEVNULL)
+    if not (folder / "mods").is_dir():  # a shared game stays with the mods it was started with
+        shutil.copytree(mods, folder / "mods")
+    add_entry(home(), folder, f"neoforge-{loader}")
+    print("ready", version, loader, sorted(p.name for p in (folder / "mods").iterdir()), flush=True)
     open_launcher()
 
 
@@ -223,25 +251,49 @@ def known_versions():
 
 
 def serve():
+    """The newest that goes with this shared game, unless that one doesn't start: then what its author made it with, or the one before."""
     versions = known_versions()
+    old = isinstance(versions, dict)
     if CHECK and not patch:
-        about = {"client_version": versions["release"][0]["version"] if isinstance(versions, dict) else next(v["data"] for v in versions if v["channel"] == "release")}
+        about = {"client_version": versions["release"][0]["version"] if old else next(v["data"] for v in versions if v["channel"] == "release")}
     else:
         about = world()
-    if isinstance(versions, dict):
-        found = next(v for v in versions["release"] if v["version"] == about["client_version"])
+    fits = [v for v in versions["release"] if v["version"] == about["client_version"]] if old else [v for v in versions if v["data"] == about["client_version"] and v["channel"] == "release"]
+    chosen = own / "minecraft.json"  # a world stays with what made it, and in its folder
+    if chosen.is_file():
+        ways = [json.loads(chosen.read_text())]
+    else:
+        ways = [(found, how) for found in fits for how in ("newest", *(() if old else ("author's",)))]
+    for n, (found, how) in enumerate(ways, 1):
+        failed = serve_with(found, how, about, old, chosen)
+        if not failed:
+            return
+        print(failed, flush=True)
+        if n == len(ways):
+            sys.exit(failed)
+
+
+def serve_with(found, how, about, old, chosen):
+    """Opens the world. Answers with what went wrong if it doesn't start."""
+    mod = fetch(found["url"])
+    if old:
         minecraft, loader = found["forge"].split("-")[0], found["forge"]
         folder, args = shared / f"forge-{loader}", f"libraries/net/minecraftforge/forge/{loader}"
         installer, how = f"https://maven.minecraftforge.net/net/minecraftforge/forge/{loader}/forge-{loader}-installer.jar", "--installServer"
     else:
-        found = next(v for v in versions if v["data"] == about["client_version"] and v["channel"] == "release")
         minecraft = found["minecraft"]
-        start = minecraft.removeprefix("1.") + ("" if minecraft.count(".") > 1 or not minecraft.startswith("1.") else ".0")
-        listed = re.findall(r"<version>([^<]+)</version>", fetch("https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml").decode())
-        mine = [v for v in listed if v.startswith(start + ".")]
-        loader = max([v for v in mine if "-" not in v] or mine, key=number)
+        loader, listed = newest_neoforge(minecraft)
+        if how == "author's":
+            with zipfile.ZipFile(io.BytesIO(mod)) as inside:
+                wanted = re.search(r'modId\s*=\s*"neoforge"[^\[]*?versionRange\s*=\s*"\[([^",)\]]+)', inside.read("META-INF/neoforge.mods.toml").decode())
+            if not wanted or wanted[1] not in listed or wanted[1] == loader:
+                return "Minecraft's world didn't start. Its mod may have to be updated first."
+            loader = wanted[1]
+        elif how != "newest":
+            loader = how
         folder, args = shared / f"neoforge-{loader}", f"libraries/net/neoforged/neoforge/{loader}"
-        installer, how = f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{loader}/neoforge-{loader}-installer.jar", "--install-server"
+        installer, how = NEOFORGE.format(loader), "--install-server"
+    print("trying", minecraft, loader, found["url"], flush=True)
     run = java(found["java"])
     args = f"{args}/{'win' if WINDOWS else 'unix'}_args.txt"
     if not (folder / args).is_file():
@@ -249,11 +301,9 @@ def serve():
         (folder / "installer.jar").write_bytes(fetch(installer))
         subprocess.run([run, "-jar", "installer.jar", how, "."], cwd=folder, check=True, stdin=subprocess.DEVNULL)
     mods, data = folder / "mods", folder / "APData"
-    mod = mods / os.path.basename(urllib.parse.unquote(found["url"]))
-    if not mod.is_file():
-        shutil.rmtree(mods, ignore_errors=True)
-        mods.mkdir()
-        mod.write_bytes(fetch(found["url"]))
+    shutil.rmtree(mods, ignore_errors=True)
+    mods.mkdir()
+    (mods / os.path.basename(urllib.parse.unquote(found["url"]))).write_bytes(mod)
     shutil.rmtree(data, ignore_errors=True)
     data.mkdir()
     (data / "save.apmc").write_bytes(base64.b64encode(json.dumps(about).encode()))
@@ -283,7 +333,9 @@ def serve():
             if re.search(r": Done \(", line):
                 break
         else:
-            sys.exit("Minecraft's world didn't start. Press Play again." + why())
+            if not chosen.is_file():
+                shutil.rmtree(folder / f"world-{code}", ignore_errors=True)  # it never was a world
+            return "Minecraft's world didn't start. Press Play again." + why()
         import threading
         threading.Thread(target=lambda: [None for _ in saying()], daemon=True).start()
         minecraft_home = home()
@@ -291,11 +343,13 @@ def serve():
         own_folder.mkdir(parents=True, exist_ok=True)
         (own_folder / "servers.dat").write_bytes(server_list())
         add_entry(minecraft_home, own_folder, minecraft)
+        own.mkdir(parents=True, exist_ok=True)
+        chosen.write_text(json.dumps([found, loader]))
         print("ready", minecraft, loader, flush=True)
         if CHECK:
             time.sleep(10)
             if server.poll() is not None:
-                sys.exit("Minecraft's world closed right after it started." + why())
+                return "Minecraft's world closed right after it started." + why()
         else:
             open_launcher()
             wait_for_player(server, str(own_folder))
@@ -326,4 +380,4 @@ def wait_for_player(server, folder):
 
 
 if __name__ == "__main__":
-    fabric() if kind == "fabric" else serve()
+    {"fabric": fabric, "neoforge_mods": neoforge_mods}.get(kind, serve)()

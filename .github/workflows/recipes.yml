@@ -1,7 +1,7 @@
 name: Recipes
 on:
   pull_request:
-    paths: [app/games/list.json, app/core/**, app/hooks/recipe.py, app/hooks/minecraft.py, app/survey/steam_ids.py, .github/workflows/recipes.yml]
+    paths: [app/games/list.json, app/core/**, app/hooks/recipe.py, app/hooks/minecraft.py, app/survey/steam_ids.py, app/survey/tried.json, .github/workflows/recipes.yml]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -22,7 +22,7 @@ jobs:
         os: [ubuntu-22.04, windows-latest]
         part: [0/8, 1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run: { shell: bash }
     steps:
@@ -39,12 +39,14 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev xvfb
       - name: Bundle Python and Archipelago
         run: app/tools/bundle.sh
-      - name: Set up every game in a pretend copy of it
+      - name: Set up every game that changed since it was last tried, in a pretend copy of it
         working-directory: app
         env: { FRAPELAGO_TEST_RECIPES: "${{ matrix.part }}", GH_TOKEN: "${{ github.token }}", FRAPELAGO_GITHUB: "http://127.0.0.1:8789" }
         run: |
           python tools/github.py &
           export FRAPELAGO_RUNTIME="$(cygpath -m "$PWD/runtime" 2>/dev/null || echo "$PWD/runtime")"
+          export FRAPELAGO_TRIED="$PWD/runtime/tried.txt"
+          PYTHONUTF8=1 python survey/tried.py left "$([ "$RUNNER_OS" = Linux ] && echo linux || echo windows)" | tr -d '\r' > runtime/tried.txt
           run=(cargo test -p frapelago-core --lib recipes_work -- --nocapture)
           [ "$RUNNER_OS" = Linux ] && run=(xvfb-run -a "${run[@]}")
           "${run[@]}"
