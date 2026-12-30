@@ -15,7 +15,7 @@ use crate::lobby::{Connection, Patch};
 use crate::{emulators, steam, Error, OrSay, Result};
 
 /// Windows libraries that mods stand in for, so that the game opens them too.
-const STAND_INS: &[&str] = &["dwmapi", "winmm", "dinput8", "dinput", "version", "winhttp", "xinput1_3", "xinput1_4", "xinput9_1_0", "d3d8", "d3d9", "d3d11", "dxgi", "dsound", "hid", "opengl32", "ddraw", "wsock32", "ws2_32", "bink2w64", "binkw32", "lua51", "steam_api", "steam_api64"];
+const STAND_INS: &[&str] = &["dwmapi", "winmm", "dinput8", "dinput", "version", "winhttp", "xinput1_3", "xinput1_4", "xinput9_1_0", "d3d8", "d3d9", "d3d11", "dxgi", "dsound", "dwrite", "xapofx1_5", "hid", "opengl32", "ddraw", "wsock32", "ws2_32", "bink2w64", "binkw32", "lua51", "steam_api", "steam_api64"];
 
 /// A file we put somewhere of the player's, and what was there before.
 #[derive(Debug, Serialize, Deserialize)]
@@ -193,9 +193,9 @@ fn write(path: &Path, bytes: &[u8]) -> Result<()> {
 }
 
 /// Change one file into the player's own version, with the changes an author published.
-fn change(file: &Path, name: &str, changes: &[u8]) -> Result<Vec<u8>> {
+fn change(file: &Path, changes: &[u8]) -> Result<Vec<u8>> {
     const WRONG: &str = "The mod doesn't fit this version of the game. Update the game in Steam, or wait for its author to update the mod.";
-    if name.to_lowercase().ends_with(".bsdiff") {
+    if changes.starts_with(b"BSDIFF40") {
         let before = std::fs::read(file).or_say(WRONG)?;
         let mut after = vec![];
         qbsdiff::Bspatch::new(changes).or_say(WRONG)?.apply(&before, &mut after).or_say(WRONG)?;
@@ -237,9 +237,8 @@ fn put(get: &Get, name: &str, bytes: &[u8], values: &BTreeMap<&str, String>, bef
         return Err(Error("This game's mod has changed, and Frapelago needs an update to use it.".into()));
     }
     if get.changes {
-        let (patch, data) = &files[0];
         let file = as_it_is_spelled(&folder.join(renamed.or_say(BROKEN)?));
-        let after = change(&file, &patch.to_string_lossy(), data)?;
+        let after = change(&file, &files[0].1)?;
         before(&file)?;
         return write(&file, &after);
     }
@@ -329,8 +328,16 @@ impl Archipelago {
         recipe.workshop.iter().copied().filter(|id| !place.join(id.to_string()).is_dir()).collect()
     }
 
-    /// Get the .NET a program was made for. Answers with what to tell the program about it.
-    async fn dotnet(&self, version: &str) -> Result<BTreeMap<String, String>> {
+    /// Get the .NET a program was made for, or several. Answers with what to tell the program about it.
+    async fn dotnet(&self, versions: &str) -> Result<BTreeMap<String, String>> {
+        let mut told = BTreeMap::new();
+        for version in versions.split(' ') {
+            told.extend(self.one_dotnet(version).await?);
+        }
+        Ok(told)
+    }
+
+    async fn one_dotnet(&self, version: &str) -> Result<BTreeMap<String, String>> {
         let (version, bits) = version.split_once('-').unwrap_or((version, "x64"));
         let folder = self.data.join("dotnet").join(format!("{version}-{bits}"));
         if !folder.join("ready").exists() {
@@ -350,7 +357,13 @@ impl Archipelago {
         }
         let place = folder.display().to_string();
         let place = if cfg!(windows) { place } else { format!("Z:{}", place.replace('/', "\\")) };
-        Ok(["DOTNET_ROOT".into(), format!("DOTNET_ROOT_{}", bits.to_uppercase())].map(|name| (name, place.clone())).into())
+        let mut told = BTreeMap::from([(format!("DOTNET_ROOT_{}", bits.to_uppercase()), place.clone())]);
+        if bits == "x64" {
+            told.insert("DOTNET_ROOT".into(), place);
+        } else {
+            told.insert("DOTNET_ROOT(x86)".into(), place);
+        }
+        Ok(told)
     }
 
     pub(crate) async fn play_recipe(&self, game: &Game, recipe: &Recipe, connection: &Connection, patch: Option<Patch>, code: &str) -> Result<tokio::process::Child> {
@@ -408,6 +421,7 @@ impl Archipelago {
         Journal::open(&self.data, &game.id).undo()?;
 
         values.insert("ap", self.home.display().to_string());
+        values.insert("python", self.python.display().to_string());
         for path in &recipe.keep {
             Journal::open(&self.data, &game.id).keep(&as_it_is_spelled(Path::new(&fill(path, &values))))?;
         }
@@ -421,9 +435,23 @@ impl Archipelago {
             }
             if get.repo.is_empty() {
                 let file = as_it_is_spelled(Path::new(&fill(&get.file, &values)));
-                let bytes = std::fs::read(&file).or_say("Part of this game is missing. Check its files in Steam, then press Play again.")?;
+                const MISSING: &str = "Part of this game is missing. Check its files in Steam, then press Play again.";
                 values.insert("own", own_part.display().to_string());
-                put(get, &file.file_name().unwrap_or_default().to_string_lossy(), &bytes, &values, &mut |path| if ours { Ok(()) } else { Journal::open(&self.data, &game.id).about_to_write(path) })?;
+                let mut before = |path: &Path| if ours { Ok(()) } else { Journal::open(&self.data, &game.id).about_to_write(path) };
+                if file.is_dir() {
+                    let to = fill(&get.to, &values);
+                    let to = match to.rsplit_once('=') {
+                        Some((folder, name)) => Path::new(folder).join(name),
+                        None => Path::new(&to).join(file.file_name().or_say(BROKEN)?),
+                    };
+                    walk(&file, &mut |path| {
+                        let target = to.join(path.strip_prefix(&file).or_say(DISK)?);
+                        before(&target)?;
+                        write(&target, &std::fs::read(path).or_say(MISSING)?)
+                    })?;
+                    continue;
+                }
+                put(get, &file.file_name().unwrap_or_default().to_string_lossy(), &std::fs::read(&file).or_say(MISSING)?, &values, &mut before)?;
                 continue;
             }
             let release = Release { repo: get.repo.clone(), file: get.linux.as_ref().filter(|_| !cfg!(windows)).unwrap_or(&get.file).clone(), inside: None };
@@ -522,11 +550,12 @@ impl Archipelago {
             Ok(json!({ "command": words, "env": env, "folder": folder, "wait_for": wait_for }))
         };
         let open: Vec<Value> = steps.iter().map(ready).collect::<Result<_>>()?;
+        let first: Vec<Value> = recipe.first.iter().map(ready).collect::<Result<_>>()?;
         let then: Vec<Value> = recipe.then.iter().map(ready).collect::<Result<_>>()?;
         let settings: BTreeMap<_, _> = recipe.settings.iter().map(|(k, v)| (k.clone(), fill(v, &values)))
             .chain(recipe.files.iter().filter_map(|f| Some((f.setting.clone(), shown.get(&f.setting)?.display().to_string()))).filter(|(k, _)| !k.starts_with("frapelago."))).collect();
         Ok(json!({
-            "settings": settings, "client": recipe.client, "say": recipe.say.iter().map(|s| fill(s, &values)).collect::<Vec<_>>(), "open": open, "then": then,
+            "settings": settings, "client": recipe.client, "say": recipe.say.iter().map(|s| fill(s, &values)).collect::<Vec<_>>(), "first": first, "open": open, "then": then,
             "address": login(connection), "patch": patch.unwrap_or_default(), "emulator": emulator,
             // Steam's own program ends right after it told Steam, and so does a browser.
             "close_with_game": recipe.then.last().or(steps.last()).is_some_and(|s| s[0] == "emulator" || s[0].starts_with("{own}") || s[0].starts_with("{ap}")),
@@ -558,7 +587,7 @@ impl Archipelago {
                         let _ = std::fs::remove_dir_all(&part);
                         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
                         if name.ends_with(".AppImage") {
-                            // Unpacked, it also starts on computers that can't open an AppImage.
+                            // Unpacked, it also starts on computers that can't open an AppImage. Some only leave a link by this name.
                             std::fs::create_dir_all(&part).or_say(DISK)?;
                             #[cfg(unix)]
                             std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o755)).or_say(DISK)?;
@@ -566,7 +595,7 @@ impl Archipelago {
                             done.success().then_some(()).or_say(DISK)?;
                             let inner = part.with_extension("inner");
                             let _ = std::fs::remove_dir_all(&inner);
-                            std::fs::rename(part.join("squashfs-root"), &inner).or_say(DISK)?;
+                            std::fs::rename(part.join("squashfs-root").canonicalize().or_say(DISK)?, &inner).or_say(DISK)?;
                             std::fs::remove_dir_all(&part).or_say(DISK)?;
                             std::fs::rename(inner, &part).or_say(DISK)?;
                         } else {

@@ -146,6 +146,10 @@ if __name__ == "__main__":
             if line.startswith("call:"):
                 getattr(importlib.import_module(f"worlds.{line[5:].rsplit('.', 1)[0]}"), line.rsplit(".", 1)[1])
         sys.exit("; ".join(wrong) or 0)
+    for step in plan["first"]:
+        print("first", step["command"], flush=True)
+        done = subprocess.run(step["command"], cwd=step["folder"], env={**os.environ, **step["env"]}, stdin=subprocess.DEVNULL, timeout=900)
+        print("ended with", done.returncode, flush=True)
     for step in plan["open"]:
         opened.append(run(step))
     if plan["client"]:

@@ -126,12 +126,15 @@ pub struct Recipe {
     /// Mods from Steam's Workshop. The player presses Subscribe, and Steam does the rest.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub workshop: Vec<u64>,
-    /// Which .NET its program was made for, such as `9.0` or `10.0-x86`. We bring it, so nothing gets installed.
+    /// Which .NET its program was made for, such as `9.0`, `10.0-x86` or `9.0 9.0-x86`. We bring it, so nothing gets installed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dotnet: Option<String>,
     /// What the Archipelago program changes in the player's game, so we can put it back.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub keep: Vec<String>,
+    /// What to run and wait for before anything opens, such as an author's own installer.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub first: Vec<Vec<String>>,
     /// What to open, each with its arguments: a file, a web page, `steam` or `emulator`. The last one is the game.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub open: Vec<Vec<String>>,
@@ -155,7 +158,7 @@ pub struct Recipe {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Get {
-    /// As in a release. Without one, `file` is a file of the player's to copy.
+    /// As in a release. Without one, `file` is a file or folder of the player's to copy.
     #[serde(default)]
     pub repo: String,
     /// Pattern the file's whole name has to match.
@@ -275,6 +278,8 @@ pub const GITLAB: &str = "https://gitlab.com/";
 pub const GAMEBANANA: &str = "https://gamebanana.com/mods/";
 /// BepInEx 6 is only published here for now.
 pub const DOLPHIN: &str = "https://dl.dolphin-emu.org/releases";
+/// Followed by the name of a mod for Hollow Knight, or by nothing for what wakes them up.
+pub const HOLLOW_KNIGHT: &str = "modlinks:";
 pub const BEPINEX_BUILDS: &str = "https://builds.bepinex.dev/projects/bepinex_be";
 /// Followed by a mod's author and name.
 pub const THUNDERSTORE: &str = "https://thunderstore.io/api/experimental/package/";
@@ -377,11 +382,12 @@ mod tests {
                 super::Play::Component(_) | super::Play::Guided(_) => {}
                 super::Play::Recipe(recipe) => {
                     recipe.get.iter().filter(|g| !g.repo.is_empty()).for_each(|g| drop(regex::Regex::new(&g.file).unwrap()));
+                    recipe.get.iter().filter_map(|g| g.only.as_ref()).for_each(|o| drop(regex::Regex::new(o).unwrap()));
                     recipe.change.iter().for_each(|c| drop(regex::Regex::new(&c.find).unwrap()));
                     assert!(!recipe.open.is_empty() || recipe.client.is_some(), "{} opens nothing", game.id);
                     let text = serde_json::to_string(recipe).unwrap();
                     assert!(!text.contains("{game}") || recipe.steam.is_some() || recipe.program.is_some(), "{} needs a folder", game.id);
-                    let known = ["game", "own", "documents", "roaming", "local", "user", "file", "host", "port", "address", "name", "emulator", "program", "ap"];
+                    let known = ["game", "own", "documents", "roaming", "local", "user", "file", "host", "port", "address", "name", "emulator", "program", "ap", "python"];
                     names.captures_iter(&text).for_each(|n| assert!(known.contains(&&n[1]), "{} asks for {}", game.id, &n[1]));
                 }
                 super::Play::Hook(name) => assert!(super::hook(name).is_some(), "{name}"),

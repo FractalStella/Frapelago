@@ -1,19 +1,26 @@
 name: Recipes
 on:
   pull_request:
-    paths: [app/games/list.json, app/core/**, app/hooks/recipe.py, .github/workflows/recipes.yml]
+    paths: [app/games/list.json, app/core/**, app/hooks/recipe.py, app/survey/steam_ids.py, .github/workflows/recipes.yml]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
+  names:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: See if every number in Steam is the right game's
+        run: python3 app/survey/steam_ids.py app/games/list.json
   try:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, windows-latest]
-        part: [0/5, 1/5, 2/5, 3/5, 4/5]
+        part: [0/8, 1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:

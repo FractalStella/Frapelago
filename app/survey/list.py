@@ -208,11 +208,14 @@ def describe(game, addon, report, world):
         client = CLIENTS[name]
     if game["game"] in RECIPES:
         USED.add(game["game"])
+        if "loader" in RECIPES[game["game"]]:
+            told["play"] = {"steam": {**RECIPES[game["game"]], **({"guide": g} if (g := https(game.get("guide"))) else {})}}
+            return told
         told["play"] = {"recipe": recipe(game, told, client)}
         for setting in [*told["play"]["recipe"].get("settings", {}), *(f["setting"] for f in told["play"]["recipe"].get("files", []))]:
             if setting.rpartition(".")[0] not in (world["settings_key"], "frapelago"):
                 notes.append(("WRONG SETTING", game["game"], f"{setting} but it has {world['settings_key']}"))
-        if not told["play"]["recipe"].keys() & {"client", "type_in", "write"}:
+        if not told["play"]["recipe"].keys() & {"client", "type_in", "write"} and "{address}" not in str(told["play"]):
             notes.append(("NOT CONNECTED", game["game"], "no program, no file and nothing to type in"))
         return told
     if client and name in DOLPHIN:

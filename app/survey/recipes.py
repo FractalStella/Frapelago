@@ -3,6 +3,8 @@
 A recipe starts from what the survey found (the game's number in Steam, its Archipelago program, its guide) and adds the
 rest. `core/src/games.rs` explains the parts."""
 
+import re
+
 RECIPES = {}
 ONLY_WINDOWS = dict(windows_only=True)
 
@@ -170,3 +172,306 @@ steam("Red Dead Redemption", get=[get("DoctorSpechemen/RDR-AP", r"RDR-AP[\w.-]*\
 steam("You Have to Win the Game", get=[get("blitzashspear/ap-yhtwtg", r"game[_-]mods\.zip", "{documents}/My Games/You Have to Win the Game", only="game mods/")], once="In the game, choose the Archipelago campaign and start a new game.", **ONLY_WINDOWS)
 add("Sternly Worded Adventures", get=[get("ChaoskillerSR/Sternly-Worded-Peninsula", r"Archipelago\.zip", "{roaming}/SternlyWordedAdventures/mods")], open=[["steam"]],
     change=[], once="In the game, open the Almanac, press Mods, and turn on Archipelago.")
+
+
+def mod(name, *gets, **more):
+    """A mod that goes in the game and connects by itself. The player types in where to."""
+    add(name, **{"open": [["steam"]], "get": list(gets), "client": None, "type_in": "write" not in more, **more})
+
+
+def alone(name, *gets, program, **more):
+    """A changed version of the game that lives in a folder of ours."""
+    add(name, **{"open": [["{own}/" + program]], "get": list(gets), "client": None, "type_in": "write" not in more, **more})
+
+
+def godot(name, program, loader, *gets, **more):
+    """Godot's mod loader changes the game the first time it opens with it, and then asks to start again."""
+    stem = program.removesuffix(".exe")
+    mod(name, loader, *gets, open=[["{game}/" + program, "--script", "addons/mod_loader/mod_loader_setup.gd"]],
+        keep=[f"{{game}}/{stem}{end}" for end in (".exe", ".pck", "-vanilla.exe", "-vanilla.pck")] + ["{game}/" + program.rpartition("/")[0] + "/override.cfg"],
+        once="If the game says that it was set up and has to start again, press OK.", **more)
+
+
+GML = get("GodotModding/godot-mod-loader", r"ModLoader-Self-Setup_[\w.-]*WIN\.zip", "{game}")
+
+# Steam games with a mod that comes as a download
+mod("Lunacid", get("Witchybun/LunacidAPClient", r"(?i)Lunacid[\d.]*\.zip", "{game}"))
+mod("Yellow Taxi Goes Vroom", get("soopercool101/YellowTaxiAP", r"YTGVAP[\w.-]*\.zip", "{game}"))
+mod("Our Ascent", BEPINEX5["x64"], get("AzuriCaelum/OurAscentAPWorld", r"OurAscentRandomizer\.rar", "{game}/BepInEx/plugins/OurAscentRandomizer"))
+mod("Phoenotopia: Awakening", BEPINEX5["x86"], get("Amphyros/Phoenotopia-Awakening-AP-client", r"PhoA-AP-client\.zip", "{game}/BepInEx/plugins/PhoA-AP-client"))
+mod("Pseudoregalia", get("pseudoregalia-modding/pseudoregalia-archipelago", r"pseudoregalia-archipelago\.zip", "{game}"))
+mod("Monster Hunter Rise", get("praydog/REFramework", r"MHRISE\.zip", "{game}"), get("LittleLudroth/MHRise-APWorld", r"mhrise-client\.zip", "{game}"))
+mod("Crash Bandicoot N. Sane Trilogy", get("randomcodegen/CrashNST-AP", r"CrashNST-AP-Client-x64\.zip", "{game}"), once="In the game, press F1. Type /server and the address, then /slot and your name, then /connect.")
+mod("Ender Magnolia: Bloom In The Mist", get("Trexounay/EnderMagnolia.Randomizer", r"EnderMagnolia\.Randomizer\.zip", "{game}/EnderMagnolia/Binaries/Win64"))
+mod("Luftrausers", get("Lindenk/luftrapelago", r"version\.dll", "{game}/bin"))
+mod("Ys Origin", get("4rtefakt/ys-origin-archipelago", r"dinput8\.dll", "{game}"))
+mod("Halo The Master Chief Collection", get("spencer2585/MCC-AP", r"HaloAP\.zip", "{game}/MCC/Binaries/Win64"), open=[["{game}/MCC/Binaries/Win64/HaloAP_launcher.exe"]], **ONLY_WINDOWS)
+mod("Dragon Quest III HD-2D Remake", get("ZigzagAwaka/DQ3AP", r"dq3ap_v[\w.-]*\.zip", "{game}", only="[^/]*/"))
+mod("MIO: Memories in Orbit", get("MIO-Modding/mod-loader", r"MioModLoader-v[\w.-]*\.zip", "{game}"), get("MIO-Modding/mio-modding-api", r"MioModdingApi\.zip", "{game}/mods/MioModdingApi"),
+    get("ShackledMars261/mio-archipelago", r"MioAP-v[\w.-]*\.zip", "{game}/mods"), once="In the game, press F1 to connect, then make a new save.")
+mod("Cyberpunk 2077", get("wopss/RED4ext", r"red4ext-\d[\w.-]*\.zip", "{game}"), get("jac3km4/redscript", r"(?i)redscript-(mod-)?v?\d[\w.-]*\.zip", "{game}"), get("psiberx/cp2077-tweak-xl", r"(?i)TweakXL-\d[\w.-]*\.zip", "{game}"),
+    get("psiberx/cp2077-archive-xl", r"(?i)ArchiveXL-\d[\w.-]*\.zip", "{game}"), get("psiberx/cp2077-codeware", r"(?i)Codeware-\d[\w.-]*\.zip", "{game}"), get("maximegmd/CyberEngineTweaks", r"(?i)cet_\d[\w.-]*\.zip", "{game}"),
+    get("247Tossing/cyberpunk_archipelago", r"CyberpunkArchipelagoMod_[\w.-]*\.zip", "{game}"), once="The first time, Cyber Engine Tweaks asks which key should open its window. That's where you connect.")
+mod("Kerbal Space Program", get("nickdavies/KSP1-Archipelago-client", r"KSPArchipelago\.zip", "{game}/GameData"))
+mod("Pronoun Palace", get("AWildWooloo/ArchipelagoPalace", r"ArchipelagoPalace\.zip", "{game}/mods"), once="In the game, press Play, then Archipelago.")
+mod("Stacklands", get("JammyGeeza/Stacklands-Randomizer", r"StacklandsRandomizer_v[\w.-]*\.zip", "{user}/AppData/LocalLow/sokpop/Stacklands/Mods"))
+mod("Portal 2", get("GlassToadstool/Portal2ArchipelagoMod", r"Portal2Archipelago\.zip", "{game}/../../sourcemods"), open=[["{game}/portal2.exe", "-game", "{game}/../../sourcemods/Portal2Archipelago", "-steam"]], client="Portal 2 Client", type_in=False)
+mod("Gravity Circuit (MuratDev's Implementation)", get("MuratDev41/gravity-circuit-ap", r"GravityCircuit-Archipelago-[\w.-]*\.zip", "{roaming}/Gravity Circuit", only="[^/]*/mod/"), once="In the game, press F9 to connect, then start a new game.")
+mod("Balatro", get("ethangreen-dev/lovely-injector", r"lovely-x86_64-pc-windows-msvc\.zip", "{game}", only=r"(?:.*/)?version\.dll$"), get("=https://github.com/Steamodded/smods/archive/refs/heads/main.zip", ".*", "{roaming}/Balatro/Mods/smods", only="[^/]*/"),
+    get("BurndiL/BalatroAP", r"BalatroAP\.zip", "{roaming}/Balatro/Mods/BalatroAP", only="[^/]*/"), once="In the game, choose the profile called Archipelago, at the bottom left.")
+mod("La-Mulana", *[get(f"=https://github.com/jcbantuelle/la-mulana-multiworld/raw/main/bin/{n}", ".*", "{game}") for n in ("LaMulanaMW.dll", "la-mulana-multiworld-launch.exe")], open=[["{game}/la-mulana-multiworld-launch.exe"]], **ONLY_WINDOWS)
+mod("Axiom Verge", get("mail-liam/Archipelago", r"AxiomVergeAP\.zip", "{game}", only=r".*\.dll$"), get("mail-liam/Archipelago", r"AxiomVergeAP\.zip", "{game}=AxiomVerge.exe", only=r"APVerge\.patch", changes=True),
+    get("mail-liam/Archipelago", r"AxiomVergeAP\.zip", "{game}=Newtonsoft.Json.dll", only=r"Newtonsoft\.patch", changes=True), open=[["{game}/AxiomVerge.exe"]])
+ARZETTE = ("nicolasberube/Arzette_Randomizer", r"Arzette\.AP\.Client\.Patch[\w.-]*\.zip")
+mod("Arzette: The Jewel of Faramore", get("", "{game}/audiogroup1.dat", "{game}=audiogroup_sfx.dat"), get("", "{game}/audiogroup2.dat", "{game}=audiogroup_vo.dat"),
+    *[get(*ARZETTE, f"{{game}}={to}", only=f"[^/]*/{patch}\\.xdelta", changes=True) for patch, to in
+      [("arzette_exe", "Arzette.exe"), ("data_win", "data.win"), ("audiogroup_1", "audiogroup_sfx.dat"), ("audiogroup_2", "audiogroup_vo.dat")] +
+      [(f"texture_{n}", f"textures/txg_{n}_0.yytex") for n in "anju badonc boanjale chillinax cogwyn creece daimur denny durridin faramore findula lichen norin prologue ryha sprigum".split()] +
+      [(f"texture_preload_{n}", f"textures/txg_preload_{n}.yytex") for n in range(3)]])
+mod("Void Stranger", get("CriminalPancake/void-stranger-ap", r"gm-apclientpp\.dll", "{game}"), get("CriminalPancake/void-stranger-ap", r"ap_room_names\.csv", "{game}"),
+    get("CriminalPancake/void-stranger-ap", r"vsap\.xdelta", "{game}=data.win", changes=True), once="In Steam, right-click the game, press Properties, then Betas, and choose old_version_1.1.1.")
+mod("Equilinox", get("AAces17/EquilinoxAPClient", r"EquilinoxAP\.zip", "{game}"), open=[["{game}/EquilinoxAP/Run Equilinox AP.bat"]], **ONLY_WINDOWS)
+mod("Vertical Drop Heroes HD", get("zane31415/APVerticalDropHeroesHD", r"vdh-ap-patcher\.zip", "{game}"), keep=["{game}/data.win"], first=[["{python}", "{game}/build/build.py"]], **ONLY_WINDOWS)
+godot("Bat to the Heavens", "battoheaven.exe", GML, get("NathanW001/BTTHArchipelago", r"Wonton-BTTHArchipelago-[\w.-]*\.zip", "{game}/mods", packed=True))
+godot("Nodebuster", "Nodebuster.exe", GML, get("josephwhite/Emerlads-Nodebuster_AP_Mod", r"NodebusterAP\.zip", "{game}/mods", packed=True))
+godot("Buckshot Roulette", "Buckshot Roulette_windows/Buckshot Roulette.exe", get("asdfwyay/APBuckshot-Client", r"gml-[\w.-]*custom\.zip", "{game}/Buckshot Roulette_windows"),
+      get("asdfwyay/APBuckshot", r"asdfwyay-APBuckshot-[\w.-]*\.zip", "{game}/Buckshot Roulette_windows/mods", packed=True))
+mod("Horse Magnifier: The Full Horse", get("GDPatch/GDPatch", r"gdpatch_loader\.dll", "{game}=winmm.dll"), get("DannySchultzDev/Archipelago-Horse-Magnifier-Client", r"\w*Archipelago_Horse_Magnifier_Client\.zip", "{game}/GDPatch/mods"))
+mod("CrossCode", get("CCDirectLink/CCLoader", r"(?i)ccloader-.*\.zip", "{game}"), get("CodeTriangle/CCMultiworldRandomizer", r"CCMultiworldRandomizer-[\w.-]*\.ccmod", "{game}/assets/mods"),
+    get("CCDirectLink/CCItemRandomizer", r"item-randomizer\.ccmod", "{game}/assets/mods"))
+mod("Alabaster Dawn", get("Satisha10/AlabasterDawnAPClient", r"client\+modloader\.zip", "{game}"))
+mod("Parkitect", workshop=[3628076737], once="In the game, turn on the Archipelago mod in the list of mods.")
+mod("Spelunky 2", get("spelunky-fyi/Playlunky", r"(?i)playlunky[\w.-]*\.zip", "{game}"), get("DDR-Khat/Spelunky2-Archipelago", r"Spelunky2-Archipelago\.zip", "{game}/Mods/Packs/Spelunky2-Archipelago"),
+    write=[{"to": "{game}/Mods/Packs/load_order.txt", "text": "Spelunky2-Archipelago\n"}], type_in=True, open=[["{game}/playlunky_launcher.exe"]], once="In the game's main menu, open the mod's window and turn on Spelunky 2 Archipelago. It asks to run in unsafe mode, which it needs to connect.", **ONLY_WINDOWS)
+mod("Dark Souls Remastered", get("tathxo/DSAP", r"dsr-Windows-x64\.zip", "{own}", only="[^/]*/"), open=[["steam"], ["{own}/DSAP.Desktop.exe"]], **ONLY_WINDOWS)
+mod("Refunct", get("spinerak/refunct-tas-archipelago", r"archipelago-windows\.zip", "{own}", only="[^/]*/"), open=[["steam"], ["{own}/refunct-archipelago.exe"]], once="If nothing changes in the game, wait until you see its menu and press Play here once more.", **ONLY_WINDOWS)
+mod("Super Meat Boy", get("PixelShake92/Super-Meat-Boy-AP", r"SMB_Archipelago_Client\.exe", "{own}"), keep=["{game}/UserData/savegame.dat"], open=[["steam"], ["{own}/SMB_Archipelago_Client.exe"]], **ONLY_WINDOWS)
+mod("Starship Titanic", get("rescheer/Starship-Titanic-AP", r"starship_titanic_client\.zip", "{own}"), dotnet="8.0", open=[["steam"], ["{own}/StarshipTitanicAp.exe"]], once="In the window next to the game, press Attach if you can, then Connect to AP.", **ONLY_WINDOWS)
+mod("YS VIII: Lacrimosa of Dana", get("junglechief87/Ys-8-Rando-Client", r"Ys8\.Seiren\.Shuffle\.AP\.Client\.exe", "{own}=Client.exe"), open=[["steam"], ["{own}/Client.exe"]], patch=get("", "", "{own}"), **ONLY_WINDOWS)
+mod("Elden Ring", get("thefifthmatt/SoulsRandomizers", r"EldenRingArchipelagoRandomizer_v[\w.-]*\.zip", "{own}", only="[^/]*/"), open=[["{own}/EldenRingArchipelagoRandomizer.exe"]],
+    once="In the window that opens, connect, press Randomize, and then start the game from there.", **ONLY_WINDOWS)
+AC6 = [{"to": "{own}/config_armoredcore6.toml", "find": r"external_dlls = \[\s*\]", "with": 'external_dlls = [ "mod/ac6ap.dll" ]'}]
+mod("Armored Core VI: Fires of Rubicon", get("soulsmods/ModEngine2", r"ModEngine-[\w.-]*win64\.zip", "{own}", only="[^/]*/"), get("DeltaSilver/Armored-Core-6-Archipelago", r"AC6AP\.zip", "{own}/mod"), change=AC6,
+    write=[{"to": "{own}/mod/ac6ap.cfg", "text": "host={host}\r\nport={port}\r\nslot={name}\r\npassword=\r\n"}], open=[["{own}/modengine2_launcher.exe", "-t", "ac6", "-c", "{own}/config_armoredcore6.toml"]], **ONLY_WINDOWS)
+mod("Outer Wilds", get("ow-mods/owml", r"OWML[\w.-]*\.zip", "{own}"), get("Ixrec/OuterWildsArchipelagoRandomizer", r"Ixrec\.ArchipelagoRandomizer\.zip", "{own}/Mods"), keep=["{game}/OuterWilds_Data/Managed"],
+    write=[{"to": "{own}/OWML.Config.json", "text": '{"gamePath": "{game}", "debugMode": false, "forceExe": true, "incrementalGC": true, "owmlPath": "{own}/", "socketPort": 0}'}], type_in=True, open=[["{own}/OWML.Launcher.exe"]], **ONLY_WINDOWS)
+mod("Cobalt Core", get("Shockah/Nickel", r"(?i)Nickel-\d[\w.-]*\.zip", "{own}"), get("Isaac-SOL/CobaltCoreArchipelagoMod", r"CobaltCoreArchipelago-[\w.-]*\.zip", "{own}/ModLibrary"),
+    get("TheJazMaster/MoreDifficulties", r"MoreDifficulties-[\w.-]*\.zip", "{own}/ModLibrary"), open=[["{own}/NickelLauncher.exe"]], **ONLY_WINDOWS)
+
+# Changed versions of a game that take the player's own files
+alone("Sonic Mania", get("GraymonDgt/SonicManiaAP", r"Release\.zip", "{own}", only="Release/"), get("", "{game}/Data.rsdk", "{own}"), program="RSDKv5U.exe", write=[{"to": "{own}/connectioninfo.txt", "text": "{address}\r\n{name}\r\n"}])
+alone("Quake", get("randomcodegen/ironwail_ap", r"ironwail_ap\.zip", "{own}", only="[^/]*/"), get("", "{game}/Id1/PAK0.PAK", "{own}/id1=pak0.pak"), get("", "{game}/Id1/PAK1.PAK", "{own}/id1=pak1.pak"), program="ironwail.exe",
+      write=[{"to": "{own}/ap_connect_info.json", "text": '{"ip": "{host}", "port": {port}, "player": "{name}", "password": ""}'}])
+alone("Insaniquarium Deluxe", get("benyoung32/Archipelago", r"winfish-source-v[\w.-]*\.zip", "{own}", only="WinFish/"), *[get("", f"{{game}}/{n}", "{own}") for n in ("data", "fishsongs", "images", "music", "properties", "sounds", "bass.dll")],
+      program="AP Insaniquarium.exe", once="In the game, open the list of players and press New Connection.")
+alone("Cut the Rope", get("soopercool101/Archipelago", r"(?i).*(ctr|cut.?the.?rope).*win.*\.zip", "{own}", linux=r"(?i).*(ctr|cut.?the.?rope).*linux.*\.zip"), get("", "{game}/content", "{own}"), program="CutTheRopeArchipelago.exe", open_on_linux=[["{own}/CutTheRope.sh"]])
+alone("DOOM Eternal", get("snowzzrra/DoomEternal-AP-Mod", r"DoomEternalArchipelago-v[\w.-]*-windows-x86_64\.zip", "{own}", only="[^/]*/"), program="DoomEternalArchipelagoLauncher.exe", steam=782330, **ONLY_WINDOWS)
+# These bring the whole game.
+alone("High Roller", get("ElireFeltores/High-Roller", r"High\.Roller\.zip", "{own}", only="[^/]*/"), program="High Roller.exe")
+alone("HyperRogue", get("RealMelwei/hyperrogue_archipelago", r"hyperrogue_archipelago_windows\.zip", "{own}", only="[^/]*/"), program="hyperrogue.exe",
+      write=[{"to": "{own}/apsettings.json", "text": '{"ip": "{address}", "slotname": "{name}", "password": ""}'}])
+alone("Loonyland: Halloween Hill", get("AutomaticFrenzy/HamSandwich", r"loonyland_ap[\w.-]*\.zip", "{own}"), program="loonyland.exe")
+alone("Duck Game", get("Marsavue/DuckGameArchipelago", r"DuckGameArchipelago\.zip", "{own}"), program="DuckGame.exe", once="In the game, open Pause, Options, Archipelago, then walk into the Arcade.")
+add("Sentinels of the Multiverse", open=[["https://totox00.github.io/ap-sotm-client/index.html"]], client=None, type_in=True)
+alone("YARG (Guitar Hero/Rockband)", get("energymaster22/YARGAPClient", r"YARGAPClient_[\w.-]*_Windows\.zip", "{own}", linux=r"YARGAPClient_[\w.-]*_Linux\.zip", only="[^/]*/"), program="YARG.exe",
+      open_on_linux=[["{own}/YARGAPClient_Linux.x86_64"]], once="YARG needs songs of your own. In its settings, show it the folder they are in.")
+
+# Unreal games. UE4SS wakes up their mods.
+mod("Lies of P", get("Xtruh/LiesOfAP", r"SteamVersion\.zip", "{game}", only="[^/]*/"), once="In the game's console, type /connect, the address and your name.")
+mod("Librarian: Tidy Up the Arcane Library", get("Str8UpWHITE64/Librarian-AP", r"Librarian-AP_v[\w.-]*\.zip", "{game}"), once="If you don't see where to connect, press F4.")
+mod("Clair Obscur Expedition 33", get("Demorck/ClairObscurArchipelagoRandomizer", r"COE33_Client_Steam\.zip", "{game}"))
+mod("Hi-Fi Rush", get("TRPG0/HbkArchipelago", r"HbkArchipelago_Steam_EGS[\w.-]*\.zip", "{game}/Hibiki/Binaries/Win64"))
+UE4SS = r"UE4SS_v[\d.]+\.zip"
+mod("The Talos Principle Reawakened", get("UE4SS-RE/RE-UE4SS", UE4SS, "{game}/Talos1/Binaries/Win64"), get("johnso48/TalosPrincipleArchipelagoClient", r"ArchipelagoMod\.zip", "{game}/Talos1/Binaries/Win64/ue4ss/Mods"),
+    change=[{"to": "{game}/Talos1/Binaries/Win64/ue4ss/UE4SS-settings.ini", "find": rf"(?m)^{n}\s*=\s*1", "with": f"{n} = 0"} for n in
+            ("HookProcessInternal", "HookProcessLocalScriptFunction", "HookInitGameState", "HookLoadMap", "HookBeginPlay", "HookEndPlay")])
+mod("Crab Champions", get("Str8UpWHITE64/CrabChampionsAP", r"CrabChampionsAP_v[\w.-]*\.zip", "{game}", only="CrabChampions/"))
+RECIPES["Crab Champions"]["get"][0]["to"] = "{game}/CrabChampions"
+mod("Three Goblin Wobblin'", get("melenehh/Three-Goblin-Archipelago", r"WobblinGame\.zip", "{game}"), once="It needs a save where every level is open. If you don't have one, the guide has a finished one to use.")
+mod("Cash Cleaner Simulator", get("UE4SS-RE/RE-UE4SS", UE4SS, "{game}/CashCleanerSimulator/Binaries/Win64"), get("aymeric-duchein/Archipelago-ccs", r"Randomizer\.zip", "{game}/CashCleanerSimulator/Binaries/Win64/ue4ss/Mods"))
+steam("The Elder Scrolls IV: Oblivion Remastered", get=[get("POD-io/Oblivion-ArchipelagoMod", r"Automated-Installer\.zip", "{game}", only="[^/]*/Oblivion Remastered/")],
+      open=[["{game}/OblivionRemastered/Binaries/Win64/obse64_loader.exe"]], **ONLY_WINDOWS)
+steam("Final Fantasy Resonance", get=[get("UE4SS-RE/RE-UE4SS", UE4SS, "{game}/FFRS/Binaries/Win64"), get("wrjones104/ffresonance-archipelago", r"FFRArchipelago\.zip", "{game}/FFRS/Binaries/Win64/ue4ss/Mods")],
+      settings={"ff_resonance_options.mod_folder": "{game}/FFRS/Binaries/Win64/ue4ss/Mods/FFRArchipelago"})
+steam("Kingdom Hearts III", steam=2552450, say=["/launch"], open=[], once="The first time, the window next to the game downloads what it needs. Wait until it's done, then start a new game.", **ONLY_WINDOWS)
+
+
+def reloaded(name, exe, mod_id, *gets, loader=(), **more):
+    """Reloaded-II wakes up mods in games made without a known engine. It lives in a folder of ours."""
+    more.setdefault("write", []).extend([
+        {"to": "{own}/portable.txt", "text": ""},
+        {"to": "{roaming}/Reloaded-Mod-Loader-II/ReloadedII.json", "text": '{"LoaderPath32": "{own}/Loader/X86/Reloaded.Mod.Loader.dll", "LoaderPath64": "{own}/Loader/X64/Reloaded.Mod.Loader.dll", "LauncherPath": "{own}/Reloaded-II.exe", '
+         '"Bootstrapper32Path": "{own}/Loader/X86/Bootstrapper/Reloaded.Mod.Loader.Bootstrapper.dll", "Bootstrapper64Path": "{own}/Loader/X64/Bootstrapper/Reloaded.Mod.Loader.Bootstrapper.dll", '
+         '"ApplicationConfigDirectory": "{own}/Apps", "ModConfigDirectory": "{own}/Mods", "ModUserConfigDirectory": "{own}/User/Mods", "FirstLaunch": false, "SkipWineLaunchWarning": true}'},
+        {"to": "{own}/Apps/" + exe.lower() + "/AppConfig.json", "text": '{"AppId": "' + exe.lower() + '", "AppName": "' + name + '", "AppLocation": "{game}/' + exe + '", "EnabledMods": ' +
+         '["reloaded.sharedlib.hooks", ' + "".join(f'"{n}", ' for n in loader) + f'"{mod_id}"]' + ', "WorkingDirectory": "{game}"}'}])
+    mod(name, get("Reloaded-Project/Reloaded-II", r"Release\.zip", "{own}"), get("Sewer56/Reloaded.SharedLib.Hooks.ReloadedII", r"reloaded\.sharedlib\.hooks[\w.-]*\.(zip|7z)", "{own}/Mods/reloaded.sharedlib.hooks"), *gets,
+        open=[["{own}/Reloaded-II.exe", "--launch", "{game}/" + exe]], type_in=True, dotnet="9.0 9.0-x86", **ONLY_WINDOWS, **more)
+
+
+reloaded("Rabbit and Steel", "RabbitSteel.exe", "RnSArchipelago", get("tjwombo/RNSReloaded", r"(?i)RNSReloaded[\d.]*\.(7z|zip)", "{own}/Mods/RNSReloaded"), get("tjwombo/RNSArchipelago", r"RnSArchipelago[\d.]*\.7z", "{own}/Mods/RnSArchipelago"), loader=["RNSReloaded"],
+         once="In the game, make your lobby under the tab called Archipelago.")
+reloaded("LEGO Batman: The Video Game", "LEGOBatman.exe", "LB1_AP_Mod", get("jradcode23/LB1_AP_Mod", r"LB1_AP_Mod[\d.]*\.7z", "{own}/Mods/LB1_AP_Mod"), steam=21000)
+reloaded("LEGO Harry Potter 5-7", "harry2.exe", "legoharrypotter2.archipelago.mod", get("jradcode23/LHP2-Mod", r"LHP2\.Archi\.Mod[\d.]*\.7z", "{own}/Mods/legoharrypotter2.archipelago.mod"), steam=204120)
+reloaded("Hyperdimension Neptunia Re;Birth3 V Generation", "NeptuniaReBirth3.exe", "NepArchipelagoClient", get("BlackSoulKnight/Neptunia_ReBirth_3_Archipelago_Client", r"NepArchipelagoClient[\d.]*\.7z", "{own}/Mods/NepArchipelagoClient"))
+steam("Half-Life Trilogy", steam=70, settings={"half_life_settings.game_folder": "{game}"}, say=["/install"], open=[], then=[["{game}/hl.exe", "-game", "hlap"]])
+mod("TUNIC", get("=https://github.com/BepInEx/BepInEx/releases/download/v6.0.0-pre.1/BepInEx_UnityIL2CPP_x64_6.0.0-pre.1.zip", ".*", "{game}"), get("silent-destroyer/tunic-randomizer", r"TunicRandomizer\.zip", "{game}/BepInEx/plugins"),
+    once="The first time, the game takes a few minutes to open.")
+
+# Mods in Steam's Workshop. The player presses Subscribe once.
+SWITCH_ON = "In the game's list of mods, turn on Archipelago."
+steam("Don't Starve Together", workshop=[3218471273], once="Host a game, make a new world, and turn on the Archipelago mod for it.")
+mod("Rain World", workshop=[3323349183], once="In the game, open Remix, turn on the Randomizer mod, and connect in its settings.")
+mod("Rimworld", get("PhantomOfAres/RimworldArchipelagoClient", r"(?i)RimworldArchipelagoClient[\w.-]*\.zip", "{game}/Mods"), workshop=[2009463077], once="In the game's list of mods, turn on Harmony and then Archipelago.")
+steam("Shovel Knight Pocket Dungeon", workshop=[3619001702], settings={"pocket_dungeon_options.save_directory": "{roaming}/Yacht Club Games/Shovel Knight Pocket Dungeon", "pocket_dungeon_options.game_directory": "{game}",
+      "pocket_dungeon_options.workshop_directory": "{game}/../../workshop/content/1184760/3619001702"}, say=["/setup_mod", "/launch_game"], open=[], once="In Steam, right-click the game, press Properties, then Betas, and choose the early preview.", **ONLY_WINDOWS)
+alone("Mindustry", get("JohnMahglass/Mindustry-Archipelago-Randomizer", r"Windows_Mindustry_[\w.-]*\.zip", "{own}", linux=r"Linux_Mindustry_[\w.-]*\.zip"), program="Mindustry.exe", open_on_linux=[["java", "-jar", "{own}/Mindustry.jar"]], **ONLY_WINDOWS)
+mod("Slay the Spire", workshop=[1605060445, 1605833019, 3488453081], open=[["{game}/jre/bin/java.exe", "-jar", "{game}/../../workshop/content/646570/1605060445/ModTheSpire.jar", "--mods", "basemod,ArchipelagoMW"]], open_on_linux=[["{game}/jre/bin/java", "-jar", "{game}/../../workshop/content/646570/1605060445/ModTheSpire.jar", "--mods", "basemod,ArchipelagoMW"]])
+mod("Plateup!", workshop=[3484431423])
+mod("HASTE: Broken Worlds", steam=1796470, workshop=[3462307025], once="In the game's settings, choose a new save and connect under AP.")
+mod("Shape of Dreams", workshop=[3809735647], once=SWITCH_ON)
+steam("Divinity: Original Sin 2", steam=435150, workshop=[3741893354], get=[get("Norbyte/ositools", r"ScriptExtender-Updater-v[\w.-]*\.zip", "{game}/DefEd/bin")], settings={"dos2.world_options.root_directory": "{documents}/Larian Studios/Divinity Original Sin 2 Definitive Edition/Osiris Data"}, once=SWITCH_ON)
+steam("Forager", get=[get("olixx12/Foragipelago", r"Foragipelago[\w.-]*\.zip", "{local}/Forager/mods")], once="In the game, press Modding, turn on Foragipelago, press Compile and then Play. Make a new classic world.")
+mod("Slay the Spire 2", workshop=[3748826296, 3747602295], once=SWITCH_ON)
+mod("Library of Ruina", workshop=[3430626765, 2603522001], once="In the game's list of mods, turn on BaseMod and Archipelago.")
+steam("Total War: Warhammer III", get=[get("jordansds/Archipelago_TWW3_Alt", r"Archipelago\.pack", "{game}/data")], settings={"tww3.world_options.tww3_path": "{game}"}, once="In the game's launcher, turn on the mod called Archipelago, then press Play.", **ONLY_WINDOWS)
+steam("The Binding of Isaac: Repentance", steam=250900, workshop=[3640861678], settings={"tboir_options.game_folder": "{game}"}, once="In the game's menu, open Mods and turn on Archipelago. The window next to the game asks which of your saves you play on.", **ONLY_WINDOWS)
+steam("XCOM 2: War of the Chosen", steam=268500, workshop=[3281191663, 667104300], settings={"x2wotc_options.game_path": "{game}", "x2wotc_options.workshop_path": "{game}/../../workshop/content/268500"}, once="In the launcher that opens, choose War of the Chosen and turn on the Archipelago mod.", **ONLY_WINDOWS)
+mod("Oxygen Not Included", get("ShadowKitty42/ONI-Archipelago", r"ArchipelagoNotIncluded[\w.-]*\.7z", "{documents}/Klei/OxygenNotIncluded/mods/Local"), once="In the game, open Mods, turn on ArchipelagoNotIncluded, and let the game restart.")
+mod("Keep Talking and Nobody Explodes", get("GreenPower713/KTaNE-Archipelago-Expert-Manuals", r"KTANEExpertManualsClient_win\.exe", "{own}"), workshop=[801400247, 3247225189, 2037350348], open=[["steam"], ["{own}/KTANEExpertManualsClient_win.exe"]], once="Play the mission called The First Bomb first. After that the game can use mods.")
+mod("Dead Cells", workshop=[3799334420], once="Steam asks to subscribe to Dead Cells Core Modding too. Say yes. When you start the game, choose to play it with mods.")
+mod("Planet Zoo", get("tinkieZo/Planet-Zoo-AP", r"pz-ap-client-v[\w.-]*win64\.zip", "{own}", only="[^/]*/"), open=[["steam"], ["{own}/pz-ap-client.exe"]], once="Your zoo has to be open and paused before you connect in the window next to the game.", **ONLY_WINDOWS)
+# Brotato only takes mods from the Workshop, so ours goes in the empty one its makers put there for that.
+mod("Brotato", get("SpenserHaddad/Brotato-ArchipelagoClient", r"RampagingHippy-Archipelago\.zip", "{game}/../../workshop/content/1942280/3369699033", packed=True), workshop=[3369699033])
+
+# Unity games. The launcher brings what wakes up their mods, and switches it off again afterwards.
+THUNDER = "https://thunderstore.io/api/experimental/package/"
+
+
+def unity(name, app, loader, *mods):
+    """Each mod is a project and its file, or an author and name from Thunderstore, which says what else a mod needs."""
+    add(name, app=app, loader=loader, mods=[{"repo": THUNDER + m + "/", "file": r"mod\.zip"} if isinstance(m, str) else {"repo": m[0], "file": m[1]} for m in mods])
+
+
+def melon(version, bits="x64"):
+    return get(f"=https://github.com/LavaGang/MelonLoader/releases/download/v{version}/MelonLoader.{bits}.zip", ".*", "{game}")
+
+
+BEPINEX6 = {bits: get("https://builds.bepinex.dev/projects/bepinex_be", rf"BepInEx-Unity\.IL2CPP-win-{bits}-.*\.zip", "{game}") for bits in ("x64", "x86")}
+BEPINEX6_OLD = get("=https://github.com/BepInEx/BepInEx/releases/download/v6.0.0-pre.1/BepInEx_UnityIL2CPP_x64_6.0.0-pre.1.zip", ".*", "{game}")
+PLUGINS = "{game}/BepInEx/plugins"
+
+unity("Risk of Rain 2", 632360, "bepinex5", "Sneaki/Archipelago")
+unity("Hylics 2", 1286710, "bepinex5", ("TRPG0/ArchipelagoHylics2", r"(?i)ArchipelagoHylics2.*\.zip"))
+unity("Bomb Rush Cyberfunk", 1353230, "bepinex5", "TRPG/BRC_Archipelago")
+unity("Hot Lava", 382560, "bepinex5", "Bongo9911/HotLavaArchipelago")
+unity("Moonlighter", 606150, "bepinex5", "FeluciaPS/MoonlighterAPMod")
+unity("GTFO", 493520, "bepinex6il2cpp", "RoboRyGuy/BetaArchipelago")
+unity("Muse Dash", 774171, "melonloader", ("DeamonHunter/ArchipelagoMuseDash", r"(?i)ArchipelagoMuseDash.*\.zip"))
+unity("Nine Sols", 1809540, "bepinex5", "Ixrec/ArchipelagoRandomizer")
+unity("ULTRAKILL", 1229490, "bepinex5", "TRPG/Archipelago")
+unity("Content Warning", 2881650, "bepinex5", "Faust/ContentWarningArchipelago")
+unity("Rift of the Necrodancer", 2073250, "bepinex5", ("studkid/RiftArchipelago", r"Riftipelago-[\w.-]*\.zip"))
+unity("Laika: Aged Through Blood", 1796220, "bepinex5", *[("ItsSeras/Laika-Aged-Through-Blood-Archipelago", re.escape(n)) for n in ("LaikaMod.dll", "Archipelago.MultiClient.Net.dll", "Newtonsoft.Json.dll")])
+mod("Subnautica", get("Berserker66/ArchipelagoSubnauticaModSrc", r"(?i).*\.zip", "{game}"))
+mod("Yooka-Laylee", get("SunnyBat/YLRandomizer", r"Windows\.zip", "{game}"))
+mod("Dungeon Clawler", get("agilbert1412/Clawrchipelago", r"Clawrchipelago[ .]Full.*\.zip", "{game}/Windows"),
+    write=[{"to": "{game}/Windows/ArchipelagoConnectionInfo.json", "text": '{"HostUrl": "{host}", "Port": {port}, "SlotName": "{name}", "DeathLink": false, "Password": ""}'}])
+mod("Hollow Knight: Silksong (Batsong)", BEPINEX5["x64"], get("Batatvideogames/silksong-archipelago-randomizer", r"Silksong\.Randomizer\.[\w.-]*\.rar", "{game}", only=".*PUT IN SILKSONG FOLDER/"))
+mod("Astalon: Tears of the Earth", BEPINEX6["x86"], get("drtchops/Archipelago-Astalon", r"(?i).*Astalon.*\.zip", "{game}"))
+mod("I Was A Teenage Exocolonist", get("Pandemonium14/ExoLoader", r"ExoLoader[\d.]*\.zip", "{game}"), get("pamymaf/Exocolonist-AP", r"Exopelago\.zip", PLUGINS, only=r"[^/]*\.dll$"),
+    get("pamymaf/Exocolonist-AP", r"Exopelago\.zip", "{game}/CustomContent", only="CustomContent/"), keep=["{documents}/Exocolonist"])
+steam("Muck", get=[BEPINEX5["x64"], get("PGMProductions/Muck-for-Archipelago", r"MUCK-Archipelago\.dll", PLUGINS)])
+mod("Raccoin", get("SoaringWyvern/RaccoinArchipeligo", r"BepInEx-Unity\.IL2CPP-win-x64-.*\.zip", "{game}"), get("SoaringWyvern/RaccoinArchipeligo", r"RaccoinArchipelago[\w.-]*\.zip", PLUGINS, only="[^/]*/"), steam=3784030, once="In the game, press F3 to connect.")
+steam("Time Rifters", get=[get("johnny1754/TimeRifters-Archipelago", r"TimeRifters_Archipelago_v[\w.-]*_complete_setup\.zip", "{game}", only=".*/game_files/")], once="Start a Campaign Episode, not an Experiment Arena, and press F8 on the title screen.")
+steam("Witchspring R", get=[BEPINEX6["x64"], get("LeiAfkpuz/WitchSpring-R-Archipelago", r"WitchSpringRArchipelago\.dll", PLUGINS)])
+mod("Momodora: Moonlit Farewell", melon("0.5.7"), get("alditoOt/Momodora-Moonlit-Farewell-Randomizer", r"APMomodoraMoonlitFarewell\.dll", "{game}/Mods"),
+    get("alditoOt/Momodora-Moonlit-Farewell-Randomizer", r"extra-files\.zip", "{game}/Mods"), once="Play on a new save.")
+mod("PowerWash Simulator", BEPINEX6_OLD, get("SWCreeperKing/PowerwashSimAP", r"SW_CreeperKing\.ArchipelagoMod\.zip", PLUGINS))
+mod("Vacation Simulator", BEPINEX6_OLD, get("ret724/APVacationSimFixed", r"APVacationSim\.zip", PLUGINS + "/APVacationSim"),
+    write=[{"to": PLUGINS + "/APVacationSim/APLogin.json", "text": '{"address:port": "{address}", "slot_name": "{name}", "password": ""}'}])
+mod("Signalis", melon("0.5.7"), get("devoidlazarus/SIGNALISArchipelagoRandomizer", r"ArchipelagoSignalis\.zip", "{game}/Mods"), once="You connect in the game's settings. Then press Continue and Begin Anew.")
+mod("Final Fantasy 1: Pixel Remaster", get("=https://github.com/BepInEx/BepInEx/releases/download/v6.0.0-pre.2/BepInEx-Unity.IL2CPP-win-x64-6.0.0-pre.2.zip", ".*", "{game}"),
+    get("wildham0/FF1PRAP", r"FF1PRAP-[\w.-]*\.zip", PLUGINS), steam=1173770)
+mod("Neon White", melon("0.6.1"), get("Faustas156/NeonLite", r"NeonLite\.dll", "{game}/Mods"), get("stxticOVFL/NWArchipelagoMod", r"NWArchipelago\.dll", "{game}/Mods"),
+    get("stxticOVFL/NWArchipelagoMod", r"Archipelago\.MultiClient\.Net\.dll", "{game}/UserLibs"), get("=https://github.com/Bluscream/MelonPreferencesManager/releases/download/1.3.1/MelonPrefManager.Mono.dll", ".*", "{game}/Mods"),
+    get("=https://github.com/sinai-dev/UniverseLib/releases/download/1.5.1/UniverseLib.Mono.zip", ".*", "{game}/Mods", only=r"(?:.*/)?UniverseLib\.Mono\.dll$"), once="In the game, press F5, then turn on the mod under Archipelago. That's where you connect.")
+mod("WEBFISHING", get("NotNite/GDWeave", r"GDWeave\.zip", "{game}"), get("mwoiii/webfishing-ap", r"mwmw\.Archipelago\.zip", "{game}/GDWeave/mods"), once="Make a new save. Once you're in the game, press Escape, then Archipelago.")
+mod("Reventure", BEPINEX5["x86"], get("Droppel/ReventureEndingRando", r"ReventureEndingRando\.dll", PLUGINS), get("Droppel/ReventureEndingRando", r"Archipelago\.MultiClient\.Net\.dll", "{game}/BepInEx/core"))
+steam("Oh So Hero", get=[get("L-technology-mods/Archipelago-Oh-So-Heroe", r"OhSoHeroArchipelago-Client\.zip", "{game}")])
+mod("GLYPHS", melon("0.7.0"), get("BuffYoda21/ap-glyphs", r"ApGlyphs\.dll", "{game}/Mods"), steam=3616230,
+    write=[{"to": "{game}/UserData/ConnectionConfig.json", "text": '{"WebHostUrl": "{host}", "WebHostPort": {port}, "SlotName": "{name}", "password": ""}'}])
+mod("Hacknet", get("Arkhist/Hacknet-Pathfinder", r"Pathfinder\.Release\.zip", "{game}"), get("AutumnRivers/HacknetAP", r"HacknetAPClient\.dll", PLUGINS), get("LDTchara/KernelFix", r"KernelFix\.dll", PLUGINS),
+    first=[["{game}/PathfinderPatcher.exe"]], open=[["{game}/HacknetPathfinder.exe"]])
+mod("We Love Katamari Reroll", BEPINEX6["x64"], get("sapphisylph/We-Love-Archipelago-Reroll", r"WeLoveArchipelago\.v[\w.-]*\.zip", PLUGINS), steam=1730700,
+    write=[{"to": "{game}/BepInEx/config/com.Zachamari.WeLoveArchipelago.cfg", "text": "[Archipelago]\nport = {address}\nslotName = {name}\npassword = \n"}])
+mod("The Forest's End", get("MarioManTAW/APTFE", r"APTFE-[\w.-]*\.zip", "{game}"), program="The Forest's End.exe", open=[["{game}/The Forest's End.exe"]])
+mod("Marble It Up! Ultra", get("https://codeberg.org/api/v1/repos/thearst3rd/miuu-mod-loader", r"(?i).*\.zip", "{game}"), get("https://codeberg.org/api/v1/repos/thearst3rd/miuu-console-unlocker", r"(?i).*\.zip", "{game}/Mods"),
+    get("KitLemonfoot/ArchipelagoMIUU", r"ArchipelagoMIUU_v[\w.-]*\.zip", "{game}/Mods"), once="In the game, press the key left of the 1 to connect.")
+add("The Legend of Zelda: Majora's Mask", files=[{"setting": "frapelago.", "title": "The Legend of Zelda: Majora's Mask (USA, as a .z64)", "md5s": ["2a0a8acb61538235bc1094d297fb6556"]}],
+    get=[get("Zelda64Recomp/Zelda64Recomp", r"Zelda64Recompiled-v[\w.-]*-Windows\.zip", "{own}"), get("RecompRando/MMRecompRando", r"MMRecompRando\.zip", "{own}/mods"), get("", "{file}", "{own}=mm.n64.us.1.0.z64")],
+    write=[{"to": "{own}/portable.txt", "text": ""}], open=[["{own}/Zelda64Recompiled.exe"]], type_in=True, once="In the menu, open Mods and turn on the randomizer. Then press Start Game and Multiworld.")
+
+# More Steam games, each with a mod that comes as a download
+ALL_ZIPS = r"(?i).*\.zip"
+mod("Mega Man 11", get("Silvris/MegaMan11Archipelago", r"MegaMan11Archipelago[\w.-]*\.zip", "{game}"))
+mod("Timespinner", get("Jarno458/TsRandomizer", r"(?i).*win.*\.zip", "{game}", linux=r"(?i).*(linux|lin).*\.zip"), open=[["{game}/TsRandomizer.exe"]], open_on_linux=[["{game}/TsRandomizer.bin.x86_64"]],
+    once="In the game, press New Game, then left on Select Seed until it says Archipelago.")
+mod("Noita", get("DaftBrit/NoitaArchipelago", ALL_ZIPS, "{game}/mods/archipelago"), once="In the game, open Mods and turn on Archipelago. Allow unsafe mods there if it asks.")
+mod("Commander Keen in Goodbye, Galaxy", get("kodbyte/omnispeak-ap", r"OmnispeakAP\.v[\w.-]*\.zip", "{own}"), *[get("", f"{{game}}/base{n}/{f}.CK{n}", "{own}") for n in (4, 5) for f in ("AUDIO", "EGAGRAPH", "GAMEMAPS")],
+    steam=9180, write=[{"to": "{own}/connection.txt", "text": "server: {host}\nport: {port}\nslotname: {name}\npassword: \n"}], open=[["{own}/AP Keen Launcher.exe"]])
+mod("Yoku's Island Express", get("https://git.makuluni.com/api/v1/repos/Archipelago/YokuArchipelagoMod", r"yam-[\w.-]*\.tgz", "{game}"), open=[["{game}/yam-launcher.exe"]])
+SMAPI = "internal/windows/SMAPI.Installer.exe"
+mod("Stardew Valley", get("Pathoschild/SMAPI", r"SMAPI-[\d.]*-installer\.zip", "{own}/smapi", only="[^/]*/"), get("agilbert1412/StardewArchipelago", r"StardewArchipelago\.[\w.-]*\.zip", "{game}/Mods"),
+    first=[["{own}/smapi/" + SMAPI, "--install", "--game-path", "{game}", "--no-prompt"]], open=[["{game}/StardewModdingAPI.exe"]], once="Make a new farm and choose Archipelago there.")
+mod("Silver Daze", get("udime123/Silver-Daze-APWorld", r"ArchipelagoSilverDaze\.json", "{game}/www"), once="In the game, press New Game, then Archipelago.")
+mod("Lingo", workshop=[3092505110], once="In the game, press Level, then pick Archipelago Randomizer.")
+mod("Aquaria", get("", "{game}", "{own}=Aquaria"), get("tioui/Aquaria_Randomizer", r"Aquaria_Randomizer-[\w.-]*-Windows\.zip", "{own}/Aquaria"), type_in=False, open=[["{own}/Aquaria/aquaria_randomizer.exe", "--name", "{name}", "--server", "{address}"]])
+BLASPHEMOUS = ["ModdingAPI", "CheatConsole", "Framework.Levels", "Framework.Menus", "Framework.UI", "Randomizer", "Randomizer.Multiworld", "DoubleJump"]
+mod("Blasphemous", get("=https://github.com/BrandenEK/Blasphemous.ModdingTools/raw/main/modding-tools-windows.zip", ".*", "{game}"), *[get(f"BrandenEK/Blasphemous.{n}", ALL_ZIPS, "{game}/Modding") for n in BLASPHEMOUS],
+    get("BrandenEK/Blasphemous.BootsOfPleading", ALL_ZIPS, "{game}/Modding"), steam=774361)
+mod("A Short Hike", get("=https://github.com/BrandenEK/AShortHike.ModdingTools/raw/main/modding-tools-windows.zip", ".*", "{game}"), *[get(f"BrandenEK/AShortHike.{n}", ALL_ZIPS, "{game}/Modding") for n in ("ModdingAPI", "Randomizer")])
+mod("Mina the Hollower", get("Axertin/mth-apclient", r"(?i).*win.*\.zip", "{roaming}/Yacht Club Games/Mina the Hollower/mods"), once="In Steam, right-click the game, press Properties, then Betas, and choose experimental-modding.")
+steam("DOTA 2", client="Dota 2 Client", once="In the window next to the game, type /set_player_id and your number from Dota 2's profile. After every match, type /parse_recent_match.")
+mod("Terraria", steam=1281930, workshop=[2922217554], once="You need tModLoader, which is free in Steam once you have Terraria. In it, open Workshop, then Manage Mods, turn on Archipelago, and open its settings to connect.")
+mod("Okami HD", get("Axertin/wolf", r"wolf-runtime\.zip", "{game}"), get("Axertin/okami-apclient", ALL_ZIPS, "{game}/mods"), open=[["{game}/wolf-loader.exe"]], once="Connect before you start or load a save.")
+mod("Anodyne", get("PixieCatSupreme/AnodyneArchipelago", ALL_ZIPS, "{game}/Mods"), program="AnodyneSharp.exe", open=[["{game}/AnodyneSharp.exe"]], once="This needs the version of the game from itch.io, called Anodyne Sharp.")
+mod("Funi Raccoon Game", get("Jeffdev-Archipelago-Implementations/FuniRaccoonAP", ALL_ZIPS, "{game}"), once="Choose a new raccoon on a new save.")
+HK = [("ItemChanger", "ItemChanger"), ("MenuChanger", "MenuChanger"), ("Benchwarp", "Benchwarp"), ("QoL", "QoL"), ("Vasi", "Vasi"), ("Archipelago", "Archipelago")]
+mod("Hollow Knight", get("modlinks:", "Windows", "{game}/hollow_knight_Data/Managed", linux="Linux"), *[get(f"modlinks:{n}", ".*", f"{{game}}/hollow_knight_Data/Managed/Mods/{to}") for n, to in HK])
+mod("Void Sols", once="In Steam, right-click the game, press Properties, then Betas, and choose archipelago-stable.")
+mod("The Witness", get("NewSoupVi/The-Witness-Randomizer-for-Archipelago", r"(?i).*\.exe", "{own}=Randomizer.exe"), open=[["steam"], ["{own}/Randomizer.exe"]], once="Start a new game in The Witness before you connect in the window next to it.", **ONLY_WINDOWS)
+mod("DREDGE", get("DREDGE-Mods/Winch", r"(?i)Winch.*\.zip", "{game}"), get("alextric234/ArchipelagoDredge", ALL_ZIPS, "{game}/Mods"), once="Once your save is loaded, press F7 to connect.")
+mod("Choo Choo Charles", get("lgbarrere/CCCharles-Random", r"CCCharles_Random\.zip", "{game}/Obscure", only="Obscure/"), once="In the game, press F10. Type /connect, the address and your name.")
+steam("Rusted Moss", get=[get("Harlem512/rm-mod-manager", r"rmml_[\w.]*\.zip", "{game}/mods"), get("dgrossmann144/RustedMossArchipelagoClient", ALL_ZIPS, "{local}/Rusted_Moss/mods/rmml")], client=None, type_in=True,
+      once="In the game, press the gear and turn on the Archipelago Client.")
+OC2 = ("toasterparty/oc2-modding", r"(?i)oc2-modding.*\.zip")
+mod("Overcooked! 2", get(*OC2, "{game}", only="(?:.*/)?BepInEx_x86_5[^/]*/"), get(*OC2, "{game}=doorstop_config.ini", only=r"(?:.*/)?steam_doorstop_config\.ini$"), get(*OC2, "{game}/curl", only="(?:[^/]*/)?curl/curl/"),
+    get(*OC2, "{game}=leaderboard_scores.csv", only=r"(?:[^/]*/)?leaderboard_scores\.csv$"), get(*OC2, "{game}/BepInEx/plugins", only="(?:.*/)?c-wspp-websocket-[^/]*/win32/"),
+    *[get(*OC2, f"{{game}}/BepInEx/plugins={n}.dll", only=rf"(?:[^/]*/)?{re.escape(n)}\.dll$") for n in ("com.github.toasterparty.oc2modding.steam", "Archipelago.MultiClient.Net", "Newtonsoft.Json")])
+# These change a lot of the game, so they get a copy of it.
+mod("Celeste (Open World)", get("", "{game}", "{own}=Celeste"), get("EverestAPI/Everest", r"main\.zip", "{own}/Celeste", only="main/"), get("PoryGoneDev/Celeste-Archipelago-Open-World", ALL_ZIPS, "{own}/Celeste/Mods", packed=True),
+    first=[["{own}/Celeste/MiniInstaller-win64.exe", "headless"]], open=[["{own}/Celeste/Celeste.exe"]], **ONLY_WINDOWS)
+DLCQ = ("agilbert1412/DLCQuestipelago", r"DLCQuestipelago\.v[\w.-]*Installer\.zip")
+mod("DLCQuest", get("", "{game}", "{own}=DLC"), get(*DLCQ, "{own}/DLC", only="[^/]*/BepInEx ModLoader/"), get(*DLCQ, "{own}/DLC/BepInEx/plugins/DLCQuestipelago", only="[^/]*/DLCQuestipelago Plugin/"),
+    open=[["{own}/DLC/BepInEx.NET.Framework.Launcher.exe"]], write=[{"to": "{own}/DLC/ArchipelagoConnectionInfo.json", "text": '{"HostUrl": "{host}", "Port": {port}, "SlotName": "{name}", "DeathLink": false, "Password": ""}'}], **ONLY_WINDOWS)
+mod("Dark Souls III", get("nex3/Dark-Souls-III-Archipelago-client", r"DS3\.Archipelago\.[\w.-]*\.zip", "{own}", only="[^/]*/"), first=[["{own}/randomizer/DS3Randomizer.exe"]], open=[["{own}/launchmod_darksouls3.bat"]], dotnet="6.0",
+    once="The first window makes your version of the game. Connect there, press Load, and close it when it's done. Next time, just close it.", **ONLY_WINDOWS)
+alone("VVVVVV", get("N00byKing/VVVVVV", r"(?i).*win.*\.zip", "{own}"), get("", "{game}/data.zip", "{own}"), program="VVVVVV.exe", steam=70300)
+RECIPES["VVVVVV"].update(open=[["{own}/VVVVVV.exe", "-v6ap_name", "{name}", "-v6ap_ip", "{address}"]], type_in=False, write=[{"to": "{own}/frapelago.txt", "text": "{address}"}])
+YARIMONO = "=https://raw.githubusercontent.com/msent0/Yarimono-Archipelago/main/yarimono/data/"
+PLUGINS_JS = {"find": r"(?s),?(\s*\]\s*;\s*)$"}
+mod("Yarimono", get(YARIMONO + "YarimonoAP.js", ".*", "{game}/data/www/js/plugins"), get(YARIMONO + "archipelago.rpgmvp", ".*", "{game}/data/www/img/pictures/H_Scene/_DataBase/DouguIcon"),
+    change=[{"to": "{game}/data/www/js/plugins.js", **PLUGINS_JS, "with": ',\n{"name":"YarimonoAP","status":true,"description":"Archipelago randomizer","parameters":{}}$1'}])
+mod("Hatsune Miku: Project Diva Megamix+", get("blueskythlikesclouds/DivaModLoader", ALL_ZIPS, "{game}"), get("Cynichill/Diva-Archipelago-Mod", ALL_ZIPS, "{game}/mods"), steam=1761390)
+mod("Geometry Dash", get("geode-sdk/geode", r"geode-v[\w.-]*-win\.zip", "{game}"), get("matorblal-byte/ArchipelagoGD2", r"1257plays\.archipelagogd\.geode", "{game}/geode/mods", packed=True))
+SATISFACTORY = '{"profiles": {"Archipelago": {"mods": {"Archipelago": {"version": ">=0.0.0", "enabled": true}}, "name": "Archipelago", "required_targets": null}}, "selected_profile": "Archipelago", "version": 0}'
+mod("Satisfactory", get("satisfactorymodding/ficsit-cli", r"ficsit_windows_amd64\.exe", "{own}=ficsit.exe"), keep=["{game}/FactoryGame/Mods"], first=[["{own}/ficsit.exe", "apply", "--local-dir", "{own}/local", "--cache-dir", "{own}/cache"]],
+    write=[{"to": "{own}/local/profiles.json", "text": SATISFACTORY}, {"to": "{own}/local/installations.json", "text": '{"installations": [{"path": "{game}", "profile": "Archipelago", "vanilla": false}], "selected_installation": "{game}", "version": 0}'}],
+    once="In the game, make a new game with Archipelago's settings under Advanced. That's where you connect.")
+RECIPES["Satisfactory"]["type_in"] = True
+
+# Games that are a web page
+for name, page in {"Yacht Dice": "https://yacht-dice-ap.netlify.app/", "Autopelago": "https://autopelago.app/", "Paint": "https://mariomantaw.github.io/jspaint", "Layer8Problem": "https://ap-layer8problem.netlify.app",
+                   "Arkham Horror The Card Game": "https://totox00.github.io/ap-ahlcg/index.html"}.items():
+    add(name, open=[[page]], type_in=True)

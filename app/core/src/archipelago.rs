@@ -23,7 +23,7 @@ pub struct Archipelago {
     /// the thousands of files inside.
     shipped: PathBuf,
     pub(crate) data: PathBuf,
-    python: PathBuf,
+    pub(crate) python: PathBuf,
     /// Unpacked somewhere writable: Archipelago keeps its settings and add-ons next to its code.
     pub(crate) home: PathBuf,
     github: String,
@@ -190,6 +190,13 @@ impl Archipelago {
             let name = format!("{}.zip", release.repo.trim_end_matches('/').rsplit('/').next().unwrap_or("mod"));
             return Ok(Asset { name, ..whole(url.into()) });
         }
+        if let Some(name) = release.repo.strip_prefix(games::HOLLOW_KNIGHT) {
+            // Its players keep one list of every mod, and another with the part that wakes mods up.
+            let list = download(&format!("https://raw.githubusercontent.com/hk-modding/modlinks/main/{}Links.xml", if name.is_empty() { "Api" } else { "Mod" })).await?;
+            let after = if name.is_empty() { format!("<{} ", release.file) } else { format!(r"<Name>{}</Name>", regex::escape(name)) };
+            let link = regex::Regex::new(&format!(r"(?s){after}.*?(https://[^\]\s]+)")).or_say(BROKEN)?;
+            return link.captures(&String::from_utf8_lossy(&list)).map(|c| whole(c[1].into())).or_say(DOWNLOAD);
+        }
         if let Some(file) = release.repo.strip_prefix('=') {
             return Ok(whole(file.into()));
         }
@@ -202,7 +209,7 @@ impl Archipelago {
             files.sort_by_key(|f| f.0);
             return files.pop().map(|f| f.1).or_say(DOWNLOAD);
         }
-        if let Some(project) = release.repo.strip_prefix(games::GITLAB) {
+        if let Some(project) = release.repo.strip_prefix(games::GITLAB).map(|p| p.split("/-/").next().unwrap_or(p)) {
             let list: Value = serde_json::from_slice(&download(&format!("https://gitlab.com/api/v4/projects/{}/releases?per_page=30", project.replace('/', "%2F"))).await?).or_say(DOWNLOAD)?;
             return list.as_array().or_say(DOWNLOAD)?.iter().flat_map(|r| r["assets"]["links"].as_array().into_iter().flatten())
                 .find_map(|l| {
@@ -216,10 +223,14 @@ impl Archipelago {
             false => format!("{}/repos/{}/releases?per_page=50", self.github, release.repo),
         };
         let mut preview = None;
+        let mut others = vec![];
         for page in 1..=8 {
             let found: Vec<Published> = serde_json::from_slice(&download(&format!("{url}&page={page}")).await?).or_say(DOWNLOAD)?;
             let last = found.len() < 50;
             for published in found {
+                if others.len() < 20 {
+                    others.extend(published.assets.iter().map(|a| a.name.clone()));
+                }
                 let Some(asset) = published.assets.into_iter().find(|a| pattern.is_match(&a.name) && !a.name.contains(['/', '\\'])) else { continue };
                 if !published.prerelease {
                     return Ok(asset);
@@ -230,7 +241,7 @@ impl Archipelago {
                 break;
             }
         }
-        preview.ok_or_else(|| format!("no {} in {}", release.file, release.repo)).or_say(DOWNLOAD)
+        preview.ok_or_else(|| format!("no {} in {}, but {others:?}", release.file, release.repo)).or_say(DOWNLOAD)
     }
 
     /// The settings a game has, for the wizard to ask about.
