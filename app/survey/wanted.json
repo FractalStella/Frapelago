@@ -1,0 +1,4662 @@
+[
+{
+"game": "Alabaster Dawn",
+"urls": [
+"https://github.com/Satisha10/AlabasterDawnAPClient",
+"https://github.com/Satisha10/Archipelago_wotw"
+]
+},
+{
+"game": "Archipeladoku (Sudoku)",
+"urls": [
+"https://github.com/galdiuz/archipeladoku"
+]
+},
+{
+"game": "Chrono Trigger: Jets of Time",
+"urls": [
+"https://github.com/Anguirel86/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Crystalis",
+"urls": [
+"https://github.com/Ars-Ignis/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Faxanadu",
+"urls": [
+"https://github.com/Ehseezed/Faxanadu-Tracker"
+]
+},
+{
+"game": "Flipwitch",
+"urls": [
+"https://github.com/Witchybun/FlipwitchAPClient",
+"https://github.com/Witchybun/Archipelago"
+]
+},
+{
+"game": "Isles of Trials",
+"urls": [
+"https://github.com/NyanMC/ap-islesoftrials"
+]
+},
+{
+"game": "Kingdom Hearts: Chain of Memories (GBA)",
+"urls": [
+"https://github.com/gaithernOrg/ArchipelagoKHCOM",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "The Legend of Zelda: A Link Between Worlds",
+"urls": [
+"https://github.com/randomsalience/albw-archipelago",
+"https://github.com/rickfay/z17-randomizer",
+"https://github.com/LittleCube-hax/albw-ap-plugin"
+]
+},
+{
+"game": "LEGO Rock Raiders/Manic Miners",
+"urls": [
+"https://github.com/fogmike/Archipelago_ManicMiners",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Minecraft Dig",
+"urls": [
+"https://github.com/jacobmix/Minecraft_AP_Randomizer",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/qixils/NeoForgeAP",
+"https://github.com/Cyb3RGER/minecraft_rando_tracker",
+"https://github.com/gjgfuj/AP-SlowRelease",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/corretto/corretto-17",
+"https://github.com/user-attachments/assets"
+]
+},
+{
+"game": "Parkitect",
+"urls": [
+"https://github.com/CrusherRL/AP_Parkitect_World",
+"https://github.com/CrusherRL/AP_Parkitect"
+]
+},
+{
+"game": "PokéPark Wii: Pikachu's Adventure",
+"urls": [
+"https://github.com/Mekurushi/Archipelago_Pokepark",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Mekurushi/pokeparkrando",
+"https://github.com/Mekurushi/pokepark_ap_poptracker"
+]
+},
+{
+"game": "Refunct",
+"urls": [
+"https://github.com/spinerak/refunct-tas-archipelago",
+"https://github.com/user-attachments/assets",
+"https://github.com/oberien/refunct-tas",
+"https://github.com/oberien/refunct-tas."
+]
+},
+{
+"game": "Satisfactory",
+"urls": [
+"https://github.com/Jarno458/SatisfactoryArchipelagoMod",
+"https://github.com/Jarno458/Archipelago",
+"https://github.com/Nogg-aholic/ContentLib",
+"https://github.com/Nogg-aholic/MAMTips",
+"https://github.com/budak7273/FreeSamples",
+"https://github.com/budak7273/FixClientResourceSinkPoints",
+"https://github.com/budak7273/HoverpackFuseReminder",
+"https://github.com/Jarno458/APCpp"
+]
+},
+{
+"game": "Simon Tatham's Portable Puzzle Collection",
+"urls": [
+"https://github.com/ishanpm/Archipelago-sgtpuzzles",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Sonic Mania",
+"urls": [
+"https://github.com/GraymonDgt/SonicManiaAP"
+]
+},
+{
+"game": "Spyro: A Hero's Tail",
+"urls": [
+"https://github.com/PhoenixAki/PhoenixAP",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Touhou Youyoumu ~ Perfect Cherry Blossom",
+"urls": [
+"https://github.com/Nepley/pcb-apworld",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "YOHANE THE PARHELION -BLAZE in the DEEPBLUE-",
+"urls": [
+"https://github.com/SilicDev/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/SilicDev/HanamaruModManager",
+"https://github.com/SilicDev/YohaneAPMod"
+]
+},
+{
+"game": "Age of Empires IV",
+"urls": [
+"https://github.com/skilliard/AOE4-Archipelago"
+]
+},
+{
+"game": "Armored Core VI: Fires of Rubicon",
+"urls": [
+"https://github.com/DeltaSilver/Armored-Core-6-Archipelago",
+"https://github.com/soulsmods/ModEngine2"
+]
+},
+{
+"game": "Blender",
+"urls": [
+"https://github.com/GBFound/BlenderArchipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Chests 'n' Keys",
+"urls": [
+"https://github.com/not-aoyama/ChestsNKeys-Web"
+]
+},
+{
+"game": "Control (Ultimate Edition)",
+"urls": [
+"https://github.com/Alias-Cynestal/Archipelago",
+"https://github.com/Alias-Cynestal/ArchipelagoControlClient"
+]
+},
+{
+"game": "Derail Valley",
+"urls": [
+"https://github.com/Bacucysone/DvMod-Randomizer"
+]
+},
+{
+"game": "Dragon Ball Z: Budokai 3",
+"urls": [
+"https://github.com/z3xox/Budokai3AP"
+]
+},
+{
+"game": "Evolve Incremental",
+"urls": [
+"https://github.com/The1stBurb/EvolveAPWorld",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Final Fantasy XIII-2",
+"urls": [
+"https://github.com/MLSTRM/ArchipelagoFF132",
+"https://github.com/Bartz24/FFModdingWPF"
+]
+},
+{
+"game": "Half-Life Trilogy",
+"urls": [
+"https://github.com/barretg/hl1-anniversary-ap"
+]
+},
+{
+"game": "Into the Breach",
+"urls": [
+"https://github.com/Ishigh1/ITB-randomizer-for-AP",
+"https://github.com/Ishigh1/Archipelago",
+"https://github.com/itb-community/ITB-ModLoader",
+"https://github.com/itb-community/memedit"
+]
+},
+{
+"game": "Kingdom Two Crowns",
+"urls": [
+"https://github.com/Catalyss/Archipelago-Kingdom2Crown"
+]
+},
+{
+"game": "Mario & Luigi: Dream Team",
+"urls": [
+"https://github.com/MnL-Modding/Piillomizer"
+]
+},
+{
+"game": "Mega Man 11",
+"urls": [
+"https://github.com/Silvris/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Silvris/MegaMan11Archipelago"
+]
+},
+{
+"game": "Minecraft [AEM]",
+"urls": [
+"https://github.com/KuroLynx/AEM-Archipelago-Minecraft",
+"https://github.com/FabricMC/fabric-api",
+"https://github.com/KuroLynx/ArchipelagoMinecraft"
+]
+},
+{
+"game": "Mount & Blade II: Bannerlord",
+"urls": [
+"https://github.com/dghalfor/Bannerlord-APWorld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Nova Lands",
+"urls": [
+"https://github.com/Foxolotl713/NovaLandsMods"
+]
+},
+{
+"game": "Pinball FX",
+"urls": [
+"https://github.com/SerpentAI/Archipelago"
+]
+},
+{
+"game": "Rabbit and Steel",
+"urls": [
+"https://github.com/tjwombo/RNSArchipelago",
+"https://github.com/Reloaded-Project/Reloaded-II"
+]
+},
+{
+"game": "Sonic Colors (Wii)",
+"urls": [
+"https://github.com/mariokirby1703/Lumas-Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Spyro the Dragon",
+"urls": [
+"https://github.com/gamefreq0/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Suikapelago",
+"urls": [
+"https://github.com/Starwort/suikapelago"
+]
+},
+{
+"game": "Super Metroid Map Rando",
+"urls": [
+"https://github.com/lordlou/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/alttpo/sni",
+"https://github.com/Skarsnik/snes9x-emunwa",
+"https://github.com/gocha/snes9x-rr",
+"https://github.com/black-sliver/bsnes-plus",
+"https://github.com/RedGuyyyy/sd2snes"
+]
+},
+{
+"game": "Touhou Fuujinroku ~ Mountain of Faith",
+"urls": [
+"https://github.com/Nepley/mof-apworld",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Vacation Simulator",
+"urls": [
+"https://github.com/energymaster22/Archipelago",
+"https://github.com/BepInEx/BepInEx",
+"https://github.com/ret724/APVacationSimFixed"
+]
+},
+{
+"game": "Ys I Chronicles",
+"urls": [
+"https://github.com/Glomels/ys-archipelago"
+]
+},
+{
+"game": "Password Game",
+"urls": [
+"https://github.com/ThePhar/ThePasswordGameArchipelago"
+]
+},
+{
+"game": "Against the Storm",
+"urls": [
+"https://github.com/Ryguy-9999/ArchipelagoATS",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/RyanCirincione/ArchipelagoATS"
+]
+},
+{
+"game": "Ape Escape 3",
+"urls": [
+"https://github.com/aidanii24/ae3-archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "BK Simulator",
+"urls": [
+"http://github.com/BK-Simulator/BK-Simulator/releases/latest",
+"https://github.com/BK-Simulator/BK-Simulator",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Celeste 64",
+"urls": [
+"https://github.com/PoryGoneDev/Celeste64"
+]
+},
+{
+"game": "Cowtastic Cafe",
+"urls": [
+"https://github.com/zane31415/APCowtasticCafe",
+"https://github.com/Noa3/Cowtastic-Open-Cafe"
+]
+},
+{
+"game": "Dead Rising Deluxe Remastered",
+"urls": [
+"https://github.com/Str8UpWHITE64/DRAP",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/RazgrizEast/dead-rising-poptracker-razgriz",
+"https://github.com/praydog/REFramework",
+"https://github.com/black-sliver/lua-apclientpp"
+]
+},
+{
+"game": "Don't Starve Together",
+"urls": [
+"https://github.com/DragonWolfLeo/Archipelago-DST",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Elementipelago",
+"urls": [
+"https://github.com/peppidesu/elementipelago",
+"https://github.com/user-attachments/assets",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Gauntlet Legends",
+"urls": [
+"https://github.com/jamesbrq/GauntletLegendsAP",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Hades 2 (Rogue)",
+"urls": [
+"https://github.com/BrittisH39/Hades2Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Hylics 2",
+"urls": [
+"https://github.com/superfid2006/Hylics2-poptracker",
+"https://github.com/StripesOO7/poptracker-pack-builder"
+]
+},
+{
+"game": "League of Legends",
+"urls": [
+"https://github.com/kbab13reel/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Lunacid",
+"urls": [
+"https://github.com/Witchybun/LunacidAPClient",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Nine Sols",
+"urls": [
+"https://github.com/Ixrec/NineSolsArchipelagoRandomizer",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Pinball FX3",
+"urls": [
+"https://github.com/SerpentAI/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Rain World",
+"urls": [
+"https://github.com/alphappy/ArchipelagoRW",
+"https://github.com/SaltiestSyrup/RWRandomizer"
+]
+},
+{
+"game": "Risk of Rain 2",
+"urls": [
+"https://github.com/Swiftmane/Ror2-AP-tracker",
+"https://github.com/black-sliver/PopTracker"
+]
+},
+{
+"game": "Sly 2: Band of Thieves",
+"urls": [
+"https://github.com/NikolajDanger/APSly2",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/zzamizz/weed-sheet",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/lastingParadox/Sly2-Poptracker",
+"https://github.com/evilwb/APRac2"
+]
+},
+{
+"game": "Spinball",
+"urls": [
+"https://github.com/spineraks-org/ArchipelagoSpinball",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/spinerak/ArchipelagoYachtDice"
+]
+},
+{
+"game": "Super Hexagon",
+"urls": [
+"https://github.com/Jeffdev-Archipelago-Implementations/Archipelago-Hexagon"
+]
+},
+{
+"game": "UFO 50",
+"urls": [
+"https://github.com/UFO-50-Archipelago/Archipelago"
+]
+},
+{
+"game": "Warcraft 3",
+"urls": [
+"https://github.com/MatthewMarinets/war3-ap-maps"
+]
+},
+{
+"game": "Zork: Grand Inquisitor",
+"urls": [
+"https://github.com/SerpentAI/Archipelago"
+]
+},
+{
+"game": "Ark: Survival Evolved",
+"urls": [
+"https://github.com/Jbaker16163/Ark-Survival-Archipelago",
+"https://github.com/aSoberAvocado/ARK-Ipelago-Evolved-Launcher",
+"https://github.com/ArkServerApi/AseApi",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/black-sliver/PopTracker"
+]
+},
+{
+"game": "Bendy and the Ink Machine",
+"urls": [
+"https://github.com/Lorecrafter703/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Call of Duty: Black Ops 3 - Zombies",
+"urls": [
+"https://github.com/colin969/bo3_archipelago"
+]
+},
+{
+"game": "Celeste Classic",
+"urls": [
+"https://github.com/NyanMC/ap-celesteclassic",
+"https://github.com/benwiley4000/pico8-gpio-listener",
+"https://github.com/qwint/ap-air-delivery",
+"https://github.com/ap-metrocubevania/ap-metrocubevania"
+]
+},
+{
+"game": "Command & Conquer: Mental Omega",
+"urls": [
+"https://github.com/Heinki/Mental-Omega-Randomizer"
+]
+},
+{
+"game": "DOOM Eternal",
+"urls": [
+"https://github.com/snowzzrra/DoomEternal-AP-Mod"
+]
+},
+{
+"game": "Dungeon Clawler",
+"urls": [
+"https://github.com/agilbert1412/Clawrchipelago",
+"https://github.com/BepInEx/BepInEx"
+]
+},
+{
+"game": "Equilinox",
+"urls": [
+"https://github.com/AAces17/EquilinoxAPClient",
+"https://github.com/user-attachments/assets",
+"https://github.com/AAces17/AAcesArchipelago"
+]
+},
+{
+"game": "Feeding Frenzy 2",
+"urls": [
+"https://github.com/barretg/feeding-frenzy-2-archipelago",
+"https://github.com/Open-Wine-Components/umu-launcher"
+]
+},
+{
+"game": "Freddy Fazbear's Pizzeria Simulator",
+"urls": [
+"https://github.com/EviVirus/Archipelago-FFPS"
+]
+},
+{
+"game": "Gravity Circuit (MuratDev's Implementation)",
+"urls": [
+"https://github.com/MuratDev41/gravity-circuit-ap",
+"https://github.com/agilbert1412/ArchipelagoUtilities"
+]
+},
+{
+"game": "Hollow Knight: Silksong (Batsong)",
+"urls": [
+"https://github.com/Batatvideogames/silksong-archipelago-randomizer",
+"https://github.com/Nix-main/Cogfly",
+"https://github.com/BepInEx/BepInEx",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/zerounit-dev/silksong-rando-ap-logic",
+"https://github.com/TheMathGeek314/AlphabetRando",
+"https://github.com/Nix-main/SilksongArchiDisplay",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Left 4 Dead 2",
+"urls": [
+"https://github.com/yufiievershade/Left-4-Dead-2-Archipelago"
+]
+},
+{
+"game": "Made in Abyss BSFD",
+"urls": [
+"https://github.com/OctoberWolf/MadeInAbyssBSFD-AP"
+]
+},
+{
+"game": "MediEvil 2",
+"urls": [
+"https://github.com/riezahughes/Medievil2APWorld",
+"https://github.com/riezahughes/Medievil2APClient"
+]
+},
+{
+"game": "Metroid: Samus Returns",
+"urls": [
+"https://github.com/lilDavid/AP-SamusReturns",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/LumaTeam/Luma3DS"
+]
+},
+{
+"game": "Monster Hunter World",
+"urls": [
+"https://github.com/QPL22/MHW_Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Nicktoons: Battle for Volcano Island",
+"urls": [
+"https://github.com/dylpill999/Nicktoons-BFVI-GBA-AP"
+]
+},
+{
+"game": "PGA TOUR 2K23",
+"urls": [
+"https://github.com/baileyfcross/Archipelago"
+]
+},
+{
+"game": "Puyo Puyo Tetris",
+"urls": [
+"https://github.com/dragonchem/Puyo-Puyo-Tetris-Archipelago",
+"https://github.com/FugEbinMeme/PPT-Sandbox"
+]
+},
+{
+"game": "Saints Row 2",
+"urls": [
+"https://github.com/hoXyy/SaintsRow2Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/mstorsjo/msvc-wine",
+"https://github.com/ninja-build/ninja"
+]
+},
+{
+"game": "Shadow Generations",
+"urls": [
+"https://github.com/OnakuTV/ShadGensAP"
+]
+},
+{
+"game": "Sonic 3 & Knuckles",
+"urls": [
+"https://github.com/murshies/S3K_Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Stella",
+"urls": [
+"https://github.com/giovannialayan/oigArchipelago"
+]
+},
+{
+"game": "Team Fortress 2 (Mann vs Machine)",
+"urls": [
+"https://github.com/m-this/tf2-archipelago"
+]
+},
+{
+"game": "Tombola",
+"urls": [
+"https://github.com/Arenes214/APWorld-Tombola"
+]
+},
+{
+"game": "Ultimate Custom Night",
+"urls": [
+"https://github.com/fewffwa/UCN-AP"
+]
+},
+{
+"game": "Vision Soft Reset",
+"urls": [
+"https://github.com/kumquat-ir/Archipelago",
+"https://github.com/kumquat-ir/vsrap"
+]
+},
+{
+"game": "Yet Another Rhythm Game (YARG)",
+"urls": [
+"https://github.com/energymaster22/YARGArchipelago",
+"https://github.com/energymaster22/YARGAPClient",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Dark Cloud 2",
+"urls": [
+"https://github.com/ArsonAssassin/DC2AP",
+"https://github.com/ArsonAssassin/Archipelago.Core"
+]
+},
+{
+"game": "Animal Crossing (GameCube)",
+"urls": [
+"https://github.com/randomouscrap98/AP_ACGC_PC",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Astalon: Tears of the Earth",
+"urls": [
+"https://github.com/drtchops/Archipelago-Astalon",
+"https://github.com/drtchops/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Civilization V",
+"urls": [
+"https://github.com/1313e/Civ-V-AP-World",
+"https://github.com/Sparky5000/Civ5APpoptracker"
+]
+},
+{
+"game": "Crystal Project",
+"urls": [
+"https://github.com/Emerassi/CrystalProjectAPWorld",
+"https://github.com/Emerassi/Crystal-Project-Archipelago-Mod-Installer",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "DLCQuest",
+"urls": [
+"https://github.com/agilbert1412/DLCQuestipelago"
+]
+},
+{
+"game": "Dracomino",
+"urls": [
+"https://github.com/DragonWolfLeo/DracominoAPWorld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/DragonWolfLeo/Dracomino"
+]
+},
+{
+"game": "Final Fantasy",
+"urls": [
+"https://github.com/haate/FFR_AP_autotracking",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/black-sliver/PopTracker"
+]
+},
+{
+"game": "FNAF World",
+"urls": [
+"https://github.com/EviVirus/Archipelago-FNaFW-FFPS",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Grandia HD Remaster",
+"urls": [
+"https://github.com/Wakamu/Grandiarchipelago",
+"https://github.com/JBDCE/grandiaRemasteredRedux"
+]
+},
+{
+"game": "Kingdom Hearts: RE Chain of Memories",
+"urls": [
+"https://github.com/gaithernOrg/ArchipelagoKHRECOM",
+"https://github.com/OpenKH/OpenKh"
+]
+},
+{
+"game": "Lego Star Wars: The Complete Saga",
+"urls": [
+"https://github.com/Mysteryem/Archipelago-TCS",
+"https://github.com/Mysteryem/TCS_AP_PopTracker",
+"https://github.com/black-sliver/PopTracker"
+]
+},
+{
+"game": "Mario Super Sluggers",
+"urls": [
+"https://github.com/MarioManTAW/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/MarioManTAW/mss-ap-patcher",
+"https://github.com/MarioManTAW/MarioSuperSluggersAPTracker",
+"https://github.com/black-sliver/PopTracker"
+]
+},
+{
+"game": "Meritous",
+"urls": [
+"https://github.com/FelicitusNeko/meritous-ap"
+]
+},
+{
+"game": "OpenRCT2",
+"urls": [
+"https://github.com/Crazycolbster/rollercoaster-tycoon-randomizer",
+"https://github.com/Crazycolbster/Archipelago"
+]
+},
+{
+"game": "Path of Exile",
+"urls": [
+"https://github.com/stubobis1/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/black-sliver/PopTracker",
+"https://github.com/stubobis1/PathOfExilePoptracker"
+]
+},
+{
+"game": "Portal 2",
+"urls": [
+"https://github.com/GlassToadstool/Portal2ArchipelagoMod"
+]
+},
+{
+"game": "Resident Evil 2 Remake",
+"urls": [
+"https://github.com/FuzzyGamesOn/RE2R_AP_World"
+]
+},
+{
+"game": "The Simpsons: Hit & Run",
+"urls": [
+"https://github.com/nmize1/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/nmize1/AP-SHARRandomizer"
+]
+},
+{
+"game": "Stacklands",
+"urls": [
+"https://github.com/JammyGeeza/Stacklands-Randomizer",
+"https://github.com/chandler05/Stacklands-Randomizer",
+"https://github.com/user-attachments/assets"
+]
+},
+{
+"game": "An Untitled Story",
+"urls": [
+"https://github.com/ThatOneGuy27/Archipelago-aus",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Yooka-Laylee",
+"urls": [
+"https://github.com/Awareqwx/Archipelago",
+"https://github.com/SunnyBat/YLRandomizer"
+]
+},
+{
+"game": "Alundra",
+"urls": [
+"https://github.com/Lunesar/alundra-apworld",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Arzette: The Jewel of Faramore",
+"urls": [
+"https://github.com/nicolasberube/Arzette_Randomizer",
+"https://github.com/jmacd/xdelta",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Blockupelago",
+"urls": [
+"https://github.com/StefanDucharme/blockupelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/ThePhar/archipelago.js"
+]
+},
+{
+"game": "Chibi Robo! Plug into Adventure",
+"urls": [
+"https://github.com/EverydaySimpleDev/Archipelago",
+"https://github.com/EverydaySimpleDev/Chibi-Robo-Randomizer",
+"https://github.com/EverydaySimpleDev/EmoTrackerPacks"
+]
+},
+{
+"game": "Cookie Clicker",
+"urls": [
+"https://github.com/Charlignon/AP_CookieClicker"
+]
+},
+{
+"game": "Devil May Cry 3",
+"urls": [
+"https://github.com/AshIndigo/Archipelago",
+"https://github.com/ashindigo/DMCHDLoader",
+"https://github.com/AshIndigo/DMC3ArchipelagoClient"
+]
+},
+{
+"game": "Dragon Ball Z: Budokai Tenkaichi 2",
+"urls": [
+"https://github.com/z3xox/Tenkaichi2AP"
+]
+},
+{
+"game": "Factorio w/ Bob's Mods",
+"urls": [
+"https://github.com/Osiris32-and-a-half/BobFactorioAP"
+]
+},
+{
+"game": "Final Fantasy XIII - Lightning Returns",
+"urls": [
+"https://github.com/Bartz24/ArchipelagoLR",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Gemcraft: Frostborn Wrath",
+"urls": [
+"https://github.com/Levisaxos/Archipelago_GemcraftFrostbornWrath",
+"https://github.com/gemforce-team/BezelModLoader",
+"https://github.com/jindrapetrik/jpexs-decompiler"
+]
+},
+{
+"game": "Halo The Master Chief Collection",
+"urls": [
+"https://github.com/spencer2585/MCC-AP"
+]
+},
+{
+"game": "Hot Lava",
+"urls": [
+"https://github.com/Bongo9911/HotLavaAPWorld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "I Was A Teenage Exocolonist",
+"urls": [
+"https://github.com/pamymaf/Exocolonist-AP",
+"https://github.com/Pandemonium14/ExoLoader"
+]
+},
+{
+"game": "Kirby Air Ride",
+"urls": [
+"https://github.com/DeDeDeK/KARchipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/DeDeDeK/karchipelago-mod",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "The Legend Zelda: Ocarina of Time (Updated, not Ship)",
+"urls": [
+"https://github.com/TreZc0/OoTR-APWorld",
+"https://github.com/Rosalie241/RMG",
+"https://github.com/gopher64/gopher64",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Lies of P",
+"urls": [
+"https://github.com/Xtruh/LiesOfAP"
+]
+},
+{
+"game": "Mario Golf: Toadstool Tour",
+"urls": [
+"https://github.com/JackalopeSJ/MGTT-Archipelago"
+]
+},
+{
+"game": "Mega Man Legends",
+"urls": [
+"https://github.com/functorial/MMLAP"
+]
+},
+{
+"game": "Minecraft: Vault Hunters (Modpack)",
+"urls": [
+"https://github.com/Studmuffin2227/VHAPMod"
+]
+},
+{
+"game": "Muck",
+"urls": [
+"https://github.com/PGMProductions/Muck-for-Archipelago"
+]
+},
+{
+"game": "Nubby's Number Factory",
+"urls": [
+"https://github.com/SsL2727/nubbys-number-factory-apworld",
+"https://github.com/black-sliver/PopTracker",
+"https://github.com/UnderminersTeam/UndertaleModTool"
+]
+},
+{
+"game": "Our Ascent",
+"urls": [
+"https://github.com/AzuriCaelum/OurAscentAPWorld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Raccoin",
+"urls": [
+"https://github.com/SoaringWyvern/RaccoinArchipeligo"
+]
+},
+{
+"game": "Rimworld",
+"urls": [
+"https://github.com/PhantomOfAres/ArchipelagoRimworld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/PhantomOfAres/RimworldArchipelagoClient"
+]
+},
+{
+"game": "Scrokkpelago",
+"urls": [
+"https://github.com/monkeymanboy/Scrokkpelago.apworld"
+]
+},
+{
+"game": "Shovel Knight Pocket Dungeon",
+"urls": [
+"https://github.com/Mitchell1711/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/user-attachments/assets"
+]
+},
+{
+"game": "Sonic Dreams Collection",
+"urls": [
+"https://github.com/KitLemonfoot/ArchipelagoSDC",
+"https://github.com/BepInEx/BepInEx"
+]
+},
+{
+"game": "The Legend of Spyro: Dawn of The Dragons",
+"urls": [
+"https://github.com/IcyPenguin28/DotDAP",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Super Smash Bros. Brawl - The Subspace Emissary",
+"urls": [
+"https://github.com/kenniky/ArchipelagoSSE",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/aldelaro5/dolphin-memory-engine"
+]
+},
+{
+"game": "Time Rifters",
+"urls": [
+"https://github.com/johnny1754/TimeRifters-Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Touhou Eiyashou ~ Imperishable Night",
+"urls": [
+"https://github.com/Nepley/in-apworld",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Valheim",
+"urls": [
+"https://github.com/xyzzy44/ValheimArchipelagoRandomizer",
+"https://github.com/Valheim-Modding/Jotunn"
+]
+},
+{
+"game": "VRChat",
+"urls": [
+"https://github.com/Nichologeam/VRChat-AP",
+"https://github.com/Nichologeam/Udon-MIDI-Web-Helper"
+]
+},
+{
+"game": "Witchspring R",
+"urls": [
+"https://github.com/LeiAfkpuz/WitchSpring-R-Archipelago"
+]
+},
+{
+"game": "Ys Origin",
+"urls": [
+"https://github.com/4rtefakt/ys-origin-archipelago",
+"https://github.com/4rtefakt/CleriaOre",
+"https://github.com/4rtefakt/ys-origin-cleriacore-ap",
+"https://github.com/4rtefakt/YsOrigin-CleriaCore"
+]
+},
+{
+"game": "A Robot Named Fight!",
+"urls": [
+"https://github.com/BetaSprite/ARNFArchipelago"
+]
+},
+{
+"game": "Age of Empires II: Definitive Edition",
+"urls": [
+"https://github.com/dmwever/Ageipelago"
+]
+},
+{
+"game": "Black Market of Bulletphilia ~ 100th Black Market (Touhou 18.5)",
+"urls": [
+"https://github.com/furret78/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/thpatch/thcrap"
+]
+},
+{
+"game": "ChecksFinder",
+"urls": [
+"https://github.com/jonloveslegos/ChecksFinder"
+]
+},
+{
+"game": "Deep Rock Galactic",
+"urls": [
+"https://github.com/Cousinit117/Deep-Rock-Galactic-AP",
+"https://github.com/Wasserkleber/mintfixed",
+"https://github.com/trumank/mint"
+]
+},
+{
+"game": "Ender Lilies: Quietus of the Knights",
+"urls": [
+"https://github.com/Trexounay/EnderLilies.Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Trexounay/EnderLilies.Randomizer",
+"https://github.com/black-sliver/PopTracker",
+"https://github.com/lurch9229/ender-lilies-poptracker"
+]
+},
+{
+"game": "Hammerwatch",
+"urls": [
+"https://github.com/Parcosmic/Hammerwatch-Archipelago",
+"https://github.com/Parcosmic/HammerwatchAPMod",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Iji",
+"urls": [
+"https://github.com/Minish-Link/Iji-Archipelago"
+]
+},
+{
+"game": "The Legend of Zelda: Twilight Princess",
+"urls": [
+"https://github.com/WritingHusky/Twilight_Princess_apworld",
+"https://github.com/WritingHusky/twilight_princess",
+"https://github.com/pyenv-win/pyenv-win",
+"https://github.com/pyenv/pyenv"
+]
+},
+{
+"game": "Noita",
+"urls": [
+"https://github.com/ScipioWright/Noita-poptracker",
+"https://github.com/black-sliver/PopTracker"
+]
+},
+{
+"game": "PixelDraw",
+"urls": [
+"https://github.com/TheOmnipresence/PixelDrawAPWorld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/TheOmnipresence/PixelDraw"
+]
+},
+{
+"game": "Ratchet & Clank 2: Going Commando",
+"urls": [
+"https://github.com/evilwb/APRac2",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Rogue Legacy",
+"urls": [
+"https://github.com/ThePhar/RogueLegacyRandomizer",
+"https://github.com/ThePhar/RogueLegacyRandomizerRedux"
+]
+},
+{
+"game": "Shellipelago",
+"urls": [
+"https://github.com/ethentianknight/shellipelago"
+]
+},
+{
+"game": "Sonic Adventure DX",
+"urls": [
+"https://github.com/ClassicSpeed/sadx-classic-randomizer",
+"https://github.com/ClassicSpeed/Archipelago"
+]
+},
+{
+"game": "Super Junkoid",
+"urls": [
+"https://github.com/Ninjakakes/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "ULTRAKILL",
+"urls": [
+"https://github.com/TRPG0/ArchipelagoULTRAKILL",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/ebkr/r2modmanPlus",
+"https://github.com/Kesomannen/gale",
+"https://github.com/eternalUnion/UKPluginConfigurator",
+"https://github.com/TRPG0/UK-NoTutorial"
+]
+},
+{
+"game": "Yacht Dice Bliss",
+"urls": [
+"https://github.com/spinerak/ArchipelagoYachtDice"
+]
+},
+{
+"game": "2048.0",
+"urls": [
+"https://github.com/Ishigh1/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Arkham Horror The Card Game",
+"urls": [
+"https://github.com/Totox00/ap-ahlcg",
+"https://github.com/ryanisaacg/archipelago_rs"
+]
+},
+{
+"game": "Borderlands 2",
+"urls": [
+"https://github.com/EdricY/Bouncy-Loot-God",
+"https://github.com/bl-sdk/willow2-mod-manager",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/juso40/bl2sdk-mods",
+"https://github.com/DDogeOneeSama/Borderlands-2-PopTracker",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Celeste: Strawberry Jam",
+"urls": [
+"https://github.com/rubys37/StrawberryJamArchipelago"
+]
+},
+{
+"game": "Commander Keen in Goodbye, Galaxy",
+"urls": [
+"https://github.com/Joxtacy/Archipelago-Keen",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/kodbyte/omnispeak-ap",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/Joxtacy/commander-keen-goodbye-galaxy-ap-tracker"
+]
+},
+{
+"game": "Crash Team Racing",
+"urls": [
+"https://github.com/dowlle/ctr-native-ap",
+"https://github.com/CTR-tools/ctr-native",
+"https://github.com/dowlle/ctr-archipelago-apworld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/CTR-tools/CTR-ModSDK",
+"https://github.com/OpenDriver2/PsyCross",
+"https://github.com/thecodingbob/ctr-native",
+"https://github.com/libsdl-org/SDL"
+]
+},
+{
+"game": "Death Road to Canada",
+"urls": [
+"https://github.com/PixelShake92/DR2C-AP"
+]
+},
+{
+"game": "DOOM: The Dark Ages",
+"urls": [
+"https://github.com/snowzzrra/TheDarkArchipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FlavorfulGecko5/EntityAtlan"
+]
+},
+{
+"game": "Dungeon Defenders",
+"urls": [
+"https://github.com/Haywire32/DD1-AP"
+]
+},
+{
+"game": "Fez",
+"urls": [
+"https://github.com/nhyldmar/fez-ap",
+"https://github.com/FEZModding/HAT",
+"https://github.com/FEZModding/FEZUG"
+]
+},
+{
+"game": "Freedom Planet 2",
+"urls": [
+"https://github.com/Knuxfan24/Freedom-Planet-2-Archipelago",
+"https://github.com/Knuxfan24/Archipelago"
+]
+},
+{
+"game": "Idle Loops",
+"urls": [
+"https://github.com/IHaveNoFunnyName/Archipelago",
+"https://github.com/MakroCZ/IdleLoops-Predictor"
+]
+},
+{
+"game": "Kingdom Hearts III",
+"urls": [
+"https://github.com/ashandarei/KH3APWorld",
+"https://github.com/ashandarei/KH3Runtime",
+"https://github.com/ashandarei/ue4ss-goa",
+"https://github.com/ashandarei/02-GoA",
+"https://github.com/ashandarei/MoM-GoA-AP",
+"https://github.com/ashandarei/AP-GOA-KH3",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer"
+]
+},
+{
+"game": "The Legend of Dragoon",
+"urls": [
+"https://github.com/pkolb-dev/Archipelago",
+"https://github.com/pkolb-dev/Archipelagoon"
+]
+},
+{
+"game": "Lethal Crisis",
+"urls": [
+"https://github.com/HyperGeek7/LethalCrisis-AP",
+"https://github.com/rxi/json.lua",
+"https://github.com/theKeithD/thmj3g-tools",
+"https://github.com/viruscamp/luadec",
+"https://github.com/x3zvawq/unluac-rs"
+]
+},
+{
+"game": "Mindustry",
+"urls": [
+"https://github.com/JohnMahglass/Archipelago-Mindustry",
+"https://github.com/JohnMahglass/Mindustry-Archipelago-Randomizer"
+]
+},
+{
+"game": "Moonlighter",
+"urls": [
+"https://github.com/FeluciaPS/MoonlighterAP"
+]
+},
+{
+"game": "Nodebuster",
+"urls": [
+"https://github.com/AzuriCaelum2/Archipelago-Nodebuster",
+"https://github.com/josephwhite/Emerlads-Nodebuster_AP_Mod"
+]
+},
+{
+"game": "One Step From Eden",
+"urls": [
+"https://github.com/Surreptitious1/OSFE-APWorld",
+"https://github.com/Surreptitious1/OSFE-Archipelago-Client-Mod"
+]
+},
+{
+"game": "Puzzle Bobble 4",
+"urls": [
+"https://github.com/HishLeo/PuzzleBobble4forArchipelago",
+"https://github.com/user-attachments/assets",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/stenzek/duckstation",
+"https://github.com/black-sliver/PopTracker",
+"https://github.com/ArchipelagoMW/Archipelago.MultiClient.Net"
+]
+},
+{
+"game": "Resident Evil 4 Remake",
+"urls": [
+"https://github.com/LiterallyMetaphorical/RE4R-AP-Wizard"
+]
+},
+{
+"game": "Shadow Man Remastered",
+"urls": [
+"https://github.com/bropacman/shadow-man-remastered-ap-world",
+"https://github.com/FarisTheAce/UniversalTracker",
+"https://github.com/bropacman/shadow-man-remastered-randomizer"
+]
+},
+{
+"game": "Sonic Advance 2",
+"urls": [
+"https://github.com/NiwatoriCode/sadv2_ap_releases",
+"https://github.com/NiwatoriCode/Archipelago"
+]
+},
+{
+"game": "Sternly Worded Adventures",
+"urls": [
+"https://github.com/ChaoskillerSR/Sternly-Worded-Peninsula"
+]
+},
+{
+"game": "Super Mario Sunshine Arcade 2",
+"urls": [
+"https://github.com/Jorbori/SMSA2AP",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Teardown",
+"urls": [
+"https://github.com/Evereliquest/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Tony Hawk's American Wasteland",
+"urls": [
+"https://github.com/TheLivingShadow97/THAWAP",
+"https://github.com/TheLivingShadow97/THAWAPClient",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Viva Piñata: Trouble in Paradise",
+"urls": [
+"https://github.com/dlueben1/Viva-Pinata-TiP-Archipelago",
+"https://github.com/SolarCookies/TiP-Recomp",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago.MultiClient.Net"
+]
+},
+{
+"game": "Yoku's Island Express",
+"urls": [
+"https://git.makuluni.com/Archipelago/YokuAPWorld/releases"
+]
+},
+{
+"game": "Donkey Kong Country 3",
+"urls": [
+"https://github.com/PoryGone/DKC3_AP_Tracker"
+]
+},
+{
+"game": "Anno 1800",
+"urls": [
+"https://github.com/Dark-Listener/ArchipelagoA1800"
+]
+},
+{
+"game": "Axiom Verge",
+"urls": [
+"https://github.com/mail-liam/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Brotato",
+"urls": [
+"https://github.com/SpenserHaddad/Brotato-ArchipelagoClient",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/GDRETools/gdsdecomp"
+]
+},
+{
+"game": "Clique",
+"urls": [
+"https://pharware.com/git/Phar/Clique/releases/latest"
+]
+},
+{
+"game": "Donkey Kong 64",
+"urls": [
+"https://github.com/2dos/DK64-Randomizer-Dev",
+"https://github.com/2dos/DK64-Randomizer"
+]
+},
+{
+"game": "FTL: Faster Than Light",
+"urls": [
+"https://github.com/TheLiloji/FTLArchipelago",
+"https://github.com/afishhh/ftlman",
+"https://github.com/FTL-Hyperspace/FTL-Hyperspace"
+]
+},
+{
+"game": "Grim Dawn",
+"urls": [
+"https://github.com/routhken/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/routhken/Grim_Dawn_tracker",
+"https://github.com/heinermann/GrimDawnLuaUnlocker",
+"https://github.com/black-sliver/lua-apclientpp"
+]
+},
+{
+"game": "Jak II",
+"urls": [
+"https://github.com/narramoment/Archipelago"
+]
+},
+{
+"game": "The Legend of Zelda: Ocarina of Time - Ship of Harkinian",
+"urls": [
+"https://github.com/HarbourMasters/Archipelago-SoH"
+]
+},
+{
+"game": "Momodora: Moonlit Farewell",
+"urls": [
+"https://github.com/alditoOt/Momodora-Moonlit-Farewell-Randomizer"
+]
+},
+{
+"game": "Ori and the Will of the Wisps",
+"urls": [
+"https://github.com/Satisha10/APwotw_release",
+"https://github.com/Satisha10/Archipelago_wotw",
+"https://github.com/ori-community/wotw-rando-client"
+]
+},
+{
+"game": "Return of the Obra Dinn",
+"urls": [
+"https://gitlab.com/obra-dinn-archipelago/world/-/releases",
+"https://gitlab.com/obra-dinn-archipelago/world/-/blob/main/docs/setup_en.md?ref_type=heads"
+]
+},
+{
+"game": "Scorpion Swamp",
+"urls": [
+"https://github.com/LegendofFantasy/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/LegendofFantasy/Scorpion-Swamp-Companion",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Slay the Spire",
+"urls": [
+"https://github.com/cjmang/StS-AP-World"
+]
+},
+{
+"game": "Stardew Valley",
+"urls": [
+"https://github.com/agilbert1412/StardewArchipelago"
+]
+},
+{
+"game": "System Shock 2",
+"urls": [
+"https://codeberg.org/Partatio/SS2-Apworld/releases/latest"
+]
+},
+{
+"game": "TUNIC",
+"urls": [
+"https://github.com/silent-destroyer/tunic-randomizer",
+"https://github.com/BepInEx/BepInEx",
+"https://github.com/radicoon/tunic-rando-tracker",
+"https://github.com/SapphireSapphic/TunicTracker",
+"https://github.com/dplochcoder/HollowKnight.BugPrince"
+]
+},
+{
+"game": "vardrain--",
+"urls": [
+"https://github.com/flingoXD/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "YS VIII: Lacrimosa of Dana",
+"urls": [
+"https://github.com/junglechief87/Ys-8-AP-World",
+"https://github.com/junglechief87/Ys-8-Rando-Client"
+]
+},
+{
+"game": "Baba Is You",
+"urls": [
+"https://github.com/EmilyEmmi/Babapelago"
+]
+},
+{
+"game": "Blue Fire",
+"urls": [
+"https://github.com/Nebulea-dev/Archipelago-BlueFire",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Bugsnax",
+"urls": [
+"https://github.com/robofett28/bugsnax_ap_world",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Castlevania: Symphony of the Night (SymphonyRecomp)",
+"urls": [
+"https://github.com/Arcadia64/sotn-recomp-archipelago",
+"https://github.com/BlackLabelHQ/SymphonyRecomp",
+"https://github.com/Michpem/SOTN-AP-MapTracker"
+]
+},
+{
+"game": "corru.observer",
+"urls": [
+"https://github.com/Adrthegamedev/ArchipelagoCorruObserver"
+]
+},
+{
+"game": "Cut the Rope",
+"urls": [
+"https://github.com/soopercool101/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Elden Ring",
+"urls": [
+"https://github.com/thefifthmatt/SoulsRandomizers",
+"https://github.com/fswap/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Factorio: Space Age",
+"urls": [
+"https://github.com/thejoshwolfe/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Final Fantasy Resonance",
+"urls": [
+"https://github.com/wrjones104/ffresonance-archipelago",
+"https://github.com/UE4SS-RE/RE-UE4SS"
+]
+},
+{
+"game": "Geometry Dash",
+"urls": [
+"https://github.com/matorblal-byte/ArchipelagoGD2",
+"https://github.com/matorblal-byte/APWorldForGDArch"
+]
+},
+{
+"game": "Jet Set Radio Future",
+"urls": [
+"https://github.com/rvanmatre50/JSRF-Archipelago-Randomizer",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "The Legend of Zelda: Spirit Tracks",
+"urls": [
+"https://github.com/DayKat/spirit-tracks",
+"https://github.com/TASEmulators/BizHawk",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/carrotinator/spirit-tracks-poptracker-ap",
+"https://github.com/black-sliver/PopTracker",
+"https://github.com/zoeyjodon/moonlight-N3DS",
+"https://github.com/GaryOderNichts/moonlight-wiiu",
+"https://github.com/StraDaMa/Legend-of-Zelda-Spirit-Tracks-D-Pad-Patch"
+]
+},
+{
+"game": "Mario Kart Wii",
+"urls": [
+"https://github.com/toent/Archipelago-MKWii",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "MIO: Memories in Orbit",
+"urls": [
+"https://github.com/ShackledMars261/mio-archipelago",
+"https://github.com/MIO-Modding/mod-loader",
+"https://github.com/MIO-Modding/mio-modding-api"
+]
+},
+{
+"game": "Ocarina of Time but it's just Master Quest Water Temple",
+"urls": [
+"https://github.com/Alchav/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Planet Zoo",
+"urls": [
+"https://github.com/tinkieZo/ArchipelagoPZ",
+"https://github.com/tinkieZo/Planet-Zoo-AP"
+]
+},
+{
+"game": "Ratchet & Clank: Size Matters",
+"urls": [
+"https://github.com/Panguu/Archipelago-RaCSM"
+]
+},
+{
+"game": "Riven",
+"urls": [
+"https://github.com/SerpentAI/Archipelago"
+]
+},
+{
+"game": "The Settlers: Heritage of Kings",
+"urls": [
+"https://github.com/ZorkManu/SettlersHeritageOfKingsAPWorld",
+"https://github.com/ZorkManu/ArchipelagoS5Mappack",
+"https://github.com/ZorkManu/ArchipelagoSettlersHeritageOfKingsLauncherInstallation",
+"https://github.com/mcb5637/S5Updater"
+]
+},
+{
+"game": "Silver Daze",
+"urls": [
+"https://github.com/udime123/Silver-Daze-APWorld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Sonic Generations",
+"urls": [
+"https://github.com/absoluteSpacehead/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Star Fox Adventures",
+"urls": [
+"https://github.com/MichelFenouil/SFA-Archipelago",
+"https://github.com/OmegaZeron/Star-Fox-Adventures-AP-PopTracker-Pack",
+"https://github.com/RenaKunisaki/StarFoxAdventures"
+]
+},
+{
+"game": "Sven Co-op",
+"urls": [
+"https://github.com/barretg/hl1-sven-ap"
+]
+},
+{
+"game": "Transformers (2004)",
+"urls": [
+"https://github.com/walle515/Transformers-2004-APWorld",
+"https://github.com/user-attachments/assets"
+]
+},
+{
+"game": "Vertical Drop Heroes HD",
+"urls": [
+"https://github.com/zane31415/APVerticalDropHeroesHD",
+"https://github.com/black-sliver/gm-apclientpp",
+"https://github.com/black-sliver/apclientpp",
+"https://github.com/UnderminersTeam/UndertaleModTool"
+]
+},
+{
+"game": "Word Search",
+"urls": [
+"https://github.com/ProfDeCube/Archipelago"
+]
+},
+{
+"game": "Yu-Gi-Oh! Legacy of the Duelist: Link Evolution",
+"urls": [
+"https://github.com/HillbillyDroid/YGO-LotD-LE-APWorld",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Seedling",
+"urls": [
+"https://github.com/madisonsilver/SeedlingArchipelagoWorld"
+]
+},
+{
+"game": "ANIMAL WELL",
+"urls": [
+"https://github.com/ScipioWright/Archipelago-SW",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Autopelago",
+"urls": [
+"https://github.com/airbreather/Archipelago",
+"https://github.com/airbreather/Autopelago"
+]
+},
+{
+"game": "Civilization VI",
+"urls": [
+"https://github.com/Gearwcu/CivVI-poptracker-pack",
+"https://github.com/black-sliver/PopTracker"
+]
+},
+{
+"game": "Dome Keeper",
+"urls": [
+"https://github.com/Arrcival/ArchipelagoDK"
+]
+},
+{
+"game": "Dragon Quest III HD-2D Remake",
+"urls": [
+"https://github.com/ZigzagAwaka/DQ3AP",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/N00byKing/APCpp"
+]
+},
+{
+"game": "Frogmonster",
+"urls": [
+"https://github.com/Rooby-Roo/FrogmonsterAPWorld",
+"https://github.com/Rooby-Roo/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Grand Theft Auto: San Andreas",
+"urls": [
+"https://github.com/awakenbad/SanAndreasAP",
+"https://github.com/user-attachments/assets",
+"https://github.com/awakenbad/Archipelago",
+"https://github.com/GTAmodding/ASI-Loader",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/ThirteenAG/III.VC.SA.WindowedMode",
+"https://github.com/gta-chaos-mod/Trilogy-ASI-Script",
+"https://github.com/DK22Pac/plugin-sdk"
+]
+},
+{
+"game": "Heroes of the Storm",
+"urls": [
+"https://github.com/POD-io/HotS-ArchipelagoWorld"
+]
+},
+{
+"game": "Jak and Daxter: The Precursor Legacy",
+"urls": [
+"https://github.com/ArchipelaGOAL/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "The Messenger",
+"urls": [
+"https://github.com/Jouramie/TheMessengerRandomizerModAP",
+"https://github.com/minous27/TheMessengerRandomizerMod"
+]
+},
+{
+"game": "Minit",
+"urls": [
+"https://github.com/qwint/APMinit",
+"https://github.com/qwint/UFO-50-MOD-LOADER",
+"https://github.com/qwint/archipelago_minit_mod"
+]
+},
+{
+"game": "Plateup!",
+"urls": [
+"https://github.com/CazIsABoi/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "PowerWash Simulator",
+"urls": [
+"https://github.com/SWCreeperKing/PowerwashSimAP",
+"https://github.com/BepInEx/BepInEx"
+]
+},
+{
+"game": "Resident Evil 3 Remake",
+"urls": [
+"https://github.com/TheRealSolidusSnake/RE3R_AP_World",
+"https://github.com/TheRealSolidusSnake/RE3R_AP_Client",
+"https://github.com/FuzzyGamesOn/REF_Inspect"
+]
+},
+{
+"game": "Scooby-Doo! Night of 100 Frights",
+"urls": [
+"https://github.com/vgm5/Night_Of_100_Frights_ap_world"
+]
+},
+{
+"game": "The Sims 4",
+"urls": [
+"https://github.com/Simsipelago/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Simsipelago/Sims4ArchipelagoMod",
+"https://github.com/DeviantGameMods/Sims4CommunityLibrary"
+]
+},
+{
+"game": "Super Smash Bros. Melee",
+"urls": [
+"https://github.com/PinkSwitch/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Trackmania",
+"urls": [
+"https://github.com/SerialBoxes/ArchipelagoTrackmania"
+]
+},
+{
+"game": "UZDoom",
+"urls": [
+"https://github.com/toxicfrog/doom-mods",
+"https://github.com/ToxicFrog/doom-mods"
+]
+},
+{
+"game": "Watery Words",
+"urls": [
+"https://github.com/spineraks-org/ArchipelagoWateryWords",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/spinerak/ArchipelagoYachtDice"
+]
+},
+{
+"game": "Angband",
+"urls": [
+"https://github.com/zane31415/APangband"
+]
+},
+{
+"game": "Bloodstained: Ritual of the Night",
+"urls": [
+"https://github.com/vgfreak95/BloodstainedAP",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "A Bug's Life",
+"urls": [
+"https://github.com/WalWalrus/ABLAP",
+"https://github.com/ArsonAssassin/Archipelago.Core"
+]
+},
+{
+"game": "Castlevania: Lords of Shadow",
+"urls": [
+"https://github.com/Haywire32/LoS-Archipelago"
+]
+},
+{
+"game": "Dicey Dungeons",
+"urls": [
+"https://github.com/Fylcoast/AP_diceydungeons",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Fylcoast/Dicey-Dungeons-AP-Tracker"
+]
+},
+{
+"game": "Echidna Wars DX",
+"urls": [
+"https://gitlab.com/0x40/ewdx-apworld/-/releases",
+"https://gitlab.com/0x40/ewdx-apworld/-/blob/ewdx-main/worlds/ewdx/docs/setup_en.md"
+]
+},
+{
+"game": "Factorio Platformer",
+"urls": [
+"https://github.com/lepideble/factorio-apworld"
+]
+},
+{
+"game": "Final Fantasy: Crystal Chronicles",
+"urls": [
+"https://github.com/EverydaySimpleDev/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Geoguessr",
+"urls": [
+"https://github.com/remigranotier/geoguessr-archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "HASTE: Broken Worlds",
+"urls": [
+"https://github.com/WritingHusky/haste_apworld"
+]
+},
+{
+"game": "Hungry Pumkin",
+"urls": [
+"https://github.com/NotFamilyJules/hungry_pumkin_ap"
+]
+},
+{
+"game": "Lobotomy Corporation",
+"urls": [
+"https://github.com/Kli333/LobCorp-AP"
+]
+},
+{
+"game": "Musipelago",
+"urls": [
+"https://github.com/tepiloxtl/musipelago"
+]
+},
+{
+"game": "Nuclear Throne",
+"urls": [
+"https://github.com/GraphiteGraphic/NuclearThroneArchipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Poképelago",
+"urls": [
+"https://github.com/dowlle/PokepelagoClient"
+]
+},
+{
+"game": "Ratchet & Clank",
+"urls": [
+"https://github.com/Panda291/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/bordplate/rac1-multiplayer",
+"https://github.com/bordplate/Lawrence",
+"https://github.com/SomeLazyGamer/RaC-AP-Poptracker"
+]
+},
+{
+"game": "Risk of Rain",
+"urls": [
+"https://github.com/studkid/RoR_Archipelago",
+"https://github.com/studkid/Archipelago"
+]
+},
+{
+"game": "Secret of Mana",
+"urls": [
+"https://github.com/black-sliver/som-apworld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/alttpo/sni",
+"https://github.com/Skarsnik/snes9x-emunwa",
+"https://github.com/gocha/snes9x-rr",
+"https://github.com/black-sliver/bsnes-plus",
+"https://github.com/RedGuyyyy/sd2snes"
+]
+},
+{
+"game": "Signalis",
+"urls": [
+"https://github.com/devoidlazarus/SIGNALISArchipelagoRandomizer",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/LavaGang/MelonLoader"
+]
+},
+{
+"game": "Sonic Frontiers",
+"urls": [
+"https://github.com/OnakuTV/SonicFrontiersAPWorld"
+]
+},
+{
+"game": "S.T.A.L.K.E.R 2 Heart of Chornobyl",
+"urls": [
+"https://github.com/Hitmanty/S.T.A.L.K.E.R-2-Archipelago"
+]
+},
+{
+"game": "Supraland",
+"urls": [
+"https://github.com/DrNjitram/ArchipelagoSupra",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "V Rising",
+"urls": [
+"https://github.com/dghalfor/V-Rising-APWorld",
+"https://github.com/dghalfor/Archipelago.VRising"
+]
+},
+{
+"game": "Santa Needs YOU!",
+"urls": [
+"https://github.com/Ishigh1/Santa_AP"
+]
+},
+{
+"game": "Age of Mythology: Retold",
+"urls": [
+"https://github.com/1-800-thewolf/AoM-Archipelago",
+"https://github.com/user-attachments/assets",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Aquaria",
+"urls": [
+"https://github.com/tioui/Aquaria_Randomizer",
+"https://github.com/AquariaOSE/Aquaria"
+]
+},
+{
+"game": "ChecksMate (Chess)",
+"urls": [
+"https://github.com/chesslogic/chessv",
+"https://github.com/checkerslogic/checksmate-poptracker",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "CrossCode",
+"urls": [
+"https://github.com/CodeTriangle/CCMultiworldRandomizer",
+"https://github.com/CCDirectLink/CCItemRandomizer"
+]
+},
+{
+"game": "DELTARUNE",
+"urls": [
+"https://github.com/theemeraldsword85/DELTARUNEAP",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Tenebrosful/DeltaruneAP-mod",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/SylvieSpark/Deltarune-AVT-Tracker",
+"https://github.com/user-attachments/assets"
+]
+},
+{
+"game": "Glover",
+"urls": [
+"https://github.com/Smg065/GloverArchipelago"
+]
+},
+{
+"game": "A Hat in Time",
+"urls": [
+"https://github.com/Mysteryem/ahit-poptracker"
+]
+},
+{
+"game": "Kingdom Hearts 2",
+"urls": [
+"https://github.com/palex00/kh2-ap-tracker",
+"https://github.com/black-sliver/PopTracker",
+"https://github.com/StripesOO7/poptracker-pack-builder"
+]
+},
+{
+"game": "The Legend of Zelda: Phantom Hourglass",
+"urls": [
+"https://github.com/carrotinator/Archipelago",
+"https://github.com/TASEmulators/BizHawk",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/ZobeePlays/PH-AP-Item-Tracker",
+"https://github.com/zoeyjodon/moonlight-N3DS",
+"https://github.com/GaryOderNichts/moonlight-wiiu"
+]
+},
+{
+"game": "Mina the Hollower",
+"urls": [
+"https://github.com/FyreDay/Archipelago-MinaTheHollower",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Axertin/mth-apclient"
+]
+},
+{
+"game": "Noita - Enemysanity",
+"urls": [
+"https://github.com/madolinn/NoitaArchipelago"
+]
+},
+{
+"game": "Paper Mario 64",
+"urls": [
+"https://github.com/icebound777/PMR_APWorld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Killklli/EmuLoader",
+"https://github.com/Luna-Project64/Luna-Project64",
+"https://github.com/DNVIC/archipelago-sm64hacks"
+]
+},
+{
+"game": "Pizza Tower",
+"urls": [
+"https://github.com/unsafetyskizzers/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/marco-calautti/DeltaPatcher"
+]
+},
+{
+"game": "Ratchet & Clank 3: Up Your Arsenal",
+"urls": [
+"https://github.com/Taoshix/Archipelago-RaC3",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Shivers",
+"urls": [
+"https://github.com/Shivers-Randomizer/Shivers-AP-Tracker"
+]
+},
+{
+"game": "Sonic Adventure 2 Battle",
+"urls": [
+"https://github.com/PoryGone/SA2B_Archipelago",
+"https://github.com/X-Hax/SA-Mod-Manager",
+"https://github.com/Matoking/protontricks"
+]
+},
+{
+"game": "Super Mario 64",
+"urls": [
+"https://github.com/ThePhar/APSM64TrackerPack",
+"https://github.com/black-sliver/PopTracker"
+]
+},
+{
+"game": "Tony Hawk's Pro Skater 1 + 2",
+"urls": [
+"https://github.com/SerpentAI/Archipelago"
+]
+},
+{
+"game": "Uncanny Cat Golf",
+"urls": [
+"https://github.com/Jeffdev-Archipelago-Implementations/Archipelago-UCG",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Jeffdev-Archipelago-Implementations/UncannyCatAP",
+"https://github.com/JustSomeJello/Cooler-Mods"
+]
+},
+{
+"game": "Wargroove 2",
+"urls": [
+"https://github.com/FlySniper/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Yakuza | Like a Dragon Gaiden: The Man Who Erased His Name",
+"urls": [
+"https://github.com/zorasknight/YakLaDGaiRando",
+"https://github.com/zorasknight/Archipelago",
+"https://github.com/zorasknight/gaiden_hook_fresh",
+"https://github.com/SRMM-Studio/ShinRyuModManager",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "7 Days to Die",
+"urls": [
+"https://github.com/OrcThrowman/7-Days-to-Die-AP"
+]
+},
+{
+"game": "Bitty Buddies",
+"urls": [
+"https://github.com/bmorledge-hampton19/bitty_buddies_apworld"
+]
+},
+{
+"game": "Borderlands The Pre-Sequel",
+"urls": [
+"https://github.com/EdricY/Bouncy-Loot-God",
+"https://github.com/Adaptor-Face/Bouncy-Loot-God",
+"https://github.com/bl-sdk/willow2-mod-manager",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/juso40/bl2sdk-mods",
+"https://github.com/DDogeOneeSama/Borderlands-2-PopTracker",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Cash Cleaner Simulator",
+"urls": [
+"https://github.com/aymeric-duchein/Archipelago-ccs"
+]
+},
+{
+"game": "Crazy Taxi 3",
+"urls": [
+"https://github.com/Hamsterface/ct3-archipelago",
+"https://github.com/ThirteenAG/Ultimate-ASI-Loader"
+]
+},
+{
+"game": "DOTA 2",
+"urls": [
+"https://github.com/CaptainBoscar/Archipelago-DOTA2",
+"https://github.com/Oscar-Lenkaitis/Archipelago-DOTA2"
+]
+},
+{
+"game": "Etrian Odyssey (DS)",
+"urls": [
+"https://github.com/TheMasterZelda/Etrian_Odyssey_1_Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/TASEmulators/BizHawk",
+"https://github.com/TheMasterZelda/etrian-odyssey-1-archipelago-patcher",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Final Fantasy 1: Pixel Remaster",
+"urls": [
+"https://github.com/wildham0/FF1PRAP",
+"https://github.com/BepInEx/BepInEx"
+]
+},
+{
+"game": "Friday Night Funkin'",
+"urls": [
+"https://github.com/Z11Coding/Mixtape-Engine-Rework"
+]
+},
+{
+"game": "GTFO",
+"urls": [
+"https://github.com/RoboRyGuy/Archipelago-GTFO",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "I Hate You, Please Suffer",
+"urls": [
+"https://github.com/chloebangbang/Archipelago",
+"https://github.com/Alcaro/Flips"
+]
+},
+{
+"game": "Kingdom Hearts 358/2 Days",
+"urls": [
+"https://github.com/LanaHIki/KHMelonMixAP",
+"https://github.com/melonDS-emu/melonDS"
+]
+},
+{
+"game": "The Legend of Heroes: Trails in the Sky the 3rd",
+"urls": [
+"https://github.com/Archipelago-Trails-in-the-Sky-the-3rd/Archipelago-Trails-in-the-Sky-the-3rd",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Aureole-Suite/LB-ARK",
+"https://github.com/Aureole-Suite/Factoria",
+"https://github.com/akatatsu27/FalcomToolsCollection",
+"https://github.com/tdkollins/FalcomToolsCollection"
+]
+},
+{
+"game": "Librarian: Tidy Up the Arcane Library",
+"urls": [
+"https://github.com/Str8UpWHITE64/Librarian-AP",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Megabyte Punch",
+"urls": [
+"https://github.com/padlockRadio/Megabyte-Punch-AP",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/BepInEx/BepInEx",
+"https://github.com/BepInEx/HarmonyX",
+"https://github.com/MonoMod/MonoMod",
+"https://github.com/jbevain/cecil",
+"https://github.com/NeighTools/UnityDoorstop"
+]
+},
+{
+"game": "Minecraft Fabric",
+"urls": [
+"https://github.com/threecrowsinatrenchcrowt/MinecraftFabricAPWorld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Mortal Kombat: Shaolin Monks",
+"urls": [
+"https://github.com/orizach01/Archipelago-MKSM",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Nonopelagram",
+"urls": [
+"https://github.com/StefanDucharme/nonogram-archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Serial-Developer/nonogram-archipelago",
+"https://github.com/ThePhar/archipelago.js"
+]
+},
+{
+"game": "OpenTTD",
+"urls": [
+"https://github.com/solida1987/openttd-archipelago",
+"https://github.com/solida1987/Multiworld-Launcher",
+"https://github.com/OpenTTD/OpenTTD"
+]
+},
+{
+"game": "Phoenotopia: Awakening",
+"urls": [
+"https://github.com/Amphyros/Phoenotopia-Awakening-AP-client"
+]
+},
+{
+"game": "Pokémon Snap",
+"urls": [
+"https://github.com/nielrenned/PokemonSnap_Archipelago",
+"https://github.com/TASEmulators/BizHawk"
+]
+},
+{
+"game": "Quake",
+"urls": [
+"https://github.com/randomcodegen/ironwail_ap",
+"https://github.com/andrei-drexler/ironwail",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Shpoike/Quakespasm",
+"https://github.com/Novum/vkQuake"
+]
+},
+{
+"game": "Resident Evil 7",
+"urls": [
+"https://github.com/ElGrenier/RE7_AP_World",
+"https://github.com/FuzzyGamesOn/REF_Inspect"
+]
+},
+{
+"game": "Shape of Dreams",
+"urls": [
+"https://github.com/FruityShuffles/SoDArchipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Undertale Yellow",
+"urls": [
+"https://github.com/Pugie38/Undertale-Yellow-AP",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "VIVIDLOPE",
+"urls": [
+"https://github.com/EmilyEmmi/VIVIDLOPE-AP-WORLD",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/EmilyEmmi/VIVIDLOPE-AP",
+"https://github.com/marco-calautti/DeltaPatcher"
+]
+},
+{
+"game": "Yooka-Replaylee",
+"urls": [
+"https://github.com/ninpalk/Archipelago",
+"https://github.com/ninpalk/ReplayleeAPMod"
+]
+},
+{
+"game": "Lil Gator Game",
+"urls": [
+"https://github.com/natronium/GatorArchipelago",
+"https://github.com/natronium/GatorRando",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Baldur's Gate 3",
+"urls": [
+"https://github.com/zane31415/ArchipelagoBG3",
+"https://github.com/Norbyte/bg3se",
+"https://github.com/jeditobe1/bg3-ap-tracker"
+]
+},
+{
+"game": "Bumper Stickers",
+"urls": [
+"https://github.com/FelicitusNeko/FlixelBumpStik"
+]
+},
+{
+"game": "ClusterTruck",
+"urls": [
+"https://github.com/Nullctipus/ArchipelagoClusterTruck",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/BepInEx/BepInEx",
+"https://github.com/JamesNK/Newtonsoft.Json",
+"https://github.com/BepInEx/BepInEx.ConfigurationManager"
+]
+},
+{
+"game": "Dark Souls Remastered",
+"urls": [
+"https://github.com/tathxo/DSAP",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/routhken/Dark_Souls_Remastered_tracker"
+]
+},
+{
+"game": "Duke Nukem 3D",
+"urls": [
+"https://github.com/randomcodegen/NBloodAP"
+]
+},
+{
+"game": "Final Fantasy XII: Open World",
+"urls": [
+"https://github.com/Bartz24/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "The Guardian Legend",
+"urls": [
+"https://github.com/CoreZer0/TheGuardianLegend-AP"
+]
+},
+{
+"game": "Horse Magnifier: The Full Horse",
+"urls": [
+"https://github.com/DannySchultzDev/Archipelago-Horse-Magnifier-Client",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/GDPatch/GDPatch",
+"https://github.com/EmilyV99/GodotAP",
+"https://github.com/DannySchultzDev/Horse-Magnifier-PopTracker"
+]
+},
+{
+"game": "Jigsaw Puzzle for Archipelago",
+"urls": [
+"https://github.com/spineraks-org/ArchipelagoJigsaw",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "K-On! After School Live!!",
+"urls": [
+"https://github.com/dannybonz/k-on_archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Loonyland: Halloween Hill",
+"urls": [
+"https://github.com/AutomaticFrenzy/Archipelago",
+"https://github.com/AutomaticFrenzy/HamSandwich",
+"https://github.com/AutomaticFrenzy/loonyland_archipelago_tracker"
+]
+},
+{
+"game": "Outer Wilds",
+"urls": [
+"https://github.com/Ixrec/OuterWildsArchipelagoRandomizer",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/magicdotexe/Outer-Wilds-PopTracker-Pack",
+"https://github.com/black-sliver/PopTracker"
+]
+},
+{
+"game": "Peggle Nights",
+"urls": [
+"https://github.com/SerpentAI/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Psychonauts",
+"urls": [
+"https://github.com/Akashortstack/Psychonauts-AP-Integration",
+"https://github.com/Mysteryem/Psychonauts_AP_PopTracker",
+"https://github.com/Akashortstack/PsychoRando"
+]
+},
+{
+"game": "Sekiro: Shadows Die Twice",
+"urls": [
+"https://github.com/yenix4/ArchipelagoSekiro",
+"https://github.com/antonovanton000/SekiroArchipelagoClient",
+"https://github.com/vonTungsten/Sekiro-Poptracker",
+"https://github.com/thefifthmatt/SoulsRandomizers"
+]
+},
+{
+"game": "Stick Ranger",
+"urls": [
+"https://github.com/Kryen112/AP_Stick_Ranger"
+]
+},
+{
+"game": "Twisty Cube",
+"urls": [
+"https://github.com/spineraks-org/ArchipelagoTwistyCube"
+]
+},
+{
+"game": "Void Stranger",
+"urls": [
+"https://github.com/CriminalPancake/void-stranger-ap",
+"https://github.com/Cavin856/void-stranger-ap"
+]
+},
+{
+"game": "Wordipelago",
+"urls": [
+"https://github.com/ProfDeCube/Archipelago"
+]
+},
+{
+"game": "AP Rummy",
+"urls": [
+"https://github.com/Miiroun/ap-rummy",
+"https://github.com/Miiroun/Archipelago-NewSuperMarioBrosWii",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Bat to the Heavens",
+"urls": [
+"https://github.com/NathanW001/BTTHArchipelago",
+"https://github.com/GodotModding/godot-mod-loader"
+]
+},
+{
+"game": "Burger Shop 2",
+"urls": [
+"https://github.com/zsiegel701/Burger-Shop-Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Clair Obscur Expedition 33",
+"urls": [
+"https://github.com/Demorck/ClairObscur_APWorld",
+"https://github.com/Demorck/ClairObscurArchipelagoRandomizer",
+"https://github.com/Demorck/ClairObscur-Archipelago-Poptracker"
+]
+},
+{
+"game": "Crash Bandicoot 2: Cortex Strikes Back",
+"urls": [
+"https://github.com/Sim10XXX/C2AP",
+"https://github.com/ArsonAssassin/Archipelago.Core"
+]
+},
+{
+"game": "Cyberpunk 2077",
+"urls": [
+"https://github.com/247Tossing/cyberpunk_archipelago",
+"https://github.com/jac3km4/redscript",
+"https://github.com/psiberx/cp2077-tweak-xl",
+"https://github.com/psiberx/cp2077-archive-xl",
+"https://github.com/maximegmd/CyberEngineTweaks",
+"https://github.com/psiberx/cp2077-codeware",
+"https://github.com/wopss/RED4ext",
+"https://github.com/alphanin9/CyberpunkNewGamePlus"
+]
+},
+{
+"game": "Divinity: Original Sin 2",
+"urls": [
+"https://github.com/Intaiachi/ArchipelagoDOS2",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Norbyte/ositools",
+"https://github.com/Intaiachi/DOS2-Archiplago-Mod"
+]
+},
+{
+"game": "Drehmal APOTHEOSIS (Minecraft Map)",
+"urls": [
+"https://github.com/threecrowsinatrenchcrowt/DrehmalAPWorld"
+]
+},
+{
+"game": "The Elder Scrolls Online",
+"urls": [
+"https://github.com/spencer2585/APESO",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Fall Guys",
+"urls": [
+"https://github.com/ninpalk/FallGuysAP"
+]
+},
+{
+"game": "Forager",
+"urls": [
+"https://github.com/olixx12/Foragipelago"
+]
+},
+{
+"game": "Hi-Fi Rush",
+"urls": [
+"https://github.com/TRPG0/HbkArchipelago",
+"https://github.com/akmubi/hibiki-bootstrap",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "HyperRogue",
+"urls": [
+"https://github.com/RealMelwei/hyperrogue_archipelago"
+]
+},
+{
+"game": "La-Mulana",
+"urls": [
+"https://github.com/jcbantuelle/la-mulana-multiworld",
+"https://github.com/jcbantuelle/Archipelago",
+"https://github.com/jokelbaf/proton-injector"
+]
+},
+{
+"game": "LEGO Batman: The Video Game",
+"urls": [
+"https://github.com/ZAPaDASH04/LEGO-Batman-APworld",
+"https://github.com/jradcode23/LB1_AP_Mod"
+]
+},
+{
+"game": "Mercenaries: Playground of Destruction",
+"urls": [
+"https://github.com/ToxicFrog/mercs-ap"
+]
+},
+{
+"game": "Momodora: Reverie Under the Moonlight",
+"urls": [
+"https://github.com/Ham5andw1ch/Momodora-RUtM-Archipelago"
+]
+},
+{
+"game": "Neon White",
+"urls": [
+"https://github.com/Badhamknibbs/ArchipelagoNeonWhite",
+"https://github.com/LavaGang/MelonLoader",
+"https://github.com/Faustas156/NeonLite",
+"https://github.com/stxticOVFL/NWArchipelagoMod",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Okami HD",
+"urls": [
+"https://github.com/Ragmoa/Archipelago",
+"https://github.com/Axertin/wolf",
+"https://github.com/Axertin/okami-apclient"
+]
+},
+{
+"game": "Perfect Dark",
+"urls": [
+"https://github.com/ajeloom/Perfect-Dark-PC-AP",
+"https://github.com/ajeloom/perfect_dark",
+"https://github.com/fgsfdsfgs/perfect_dark",
+"https://github.com/black-sliver/apclientpp"
+]
+},
+{
+"game": "Postal 2",
+"urls": [
+"https://github.com/SmashUniverse64/postal2-archipelago"
+]
+},
+{
+"game": "Red Dead Redemption",
+"urls": [
+"https://github.com/DoctorSpechemen/RDR-AP",
+"https://github.com/user-attachments/assets",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/black-sliver/PopTracker",
+"https://github.com/K3rhos/RedHookSDK",
+"https://github.com/K3rhos/RDR-PC-Natives-DB",
+"https://github.com/K3rhos/Magic-RDR",
+"https://github.com/Foxxyyy/Magic-RDR"
+]
+},
+{
+"game": "Rune Factory 4 Special",
+"urls": [
+"https://github.com/Happyhappyism/Rune-Factory-4-Archipelago",
+"https://github.com/user-attachments/assets",
+"https://github.com/arryndoestech/Rune-Factory-4-Linux-Archipelago",
+"https://github.com/rdpeake/rune4-poptracker"
+]
+},
+{
+"game": "Sly 3: Honor Among Thieves",
+"urls": [
+"https://github.com/NikolajDanger/ApSly3",
+"https://github.com/NikolajDanger/APSly3",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/evilwb/APRac2"
+]
+},
+{
+"game": "Star Trek: Armada",
+"urls": [
+"https://github.com/reedwhaley/star-trek-armada-apworld"
+]
+},
+{
+"game": "Super Mario Galaxy",
+"urls": [
+"https://github.com/Joethepic/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "The Talos Principle Reawakened",
+"urls": [
+"https://github.com/johnso48/TalosPrincipleArchipelago",
+"https://github.com/johnso48/TalosPrincipleArchipelagoClient",
+"https://github.com/UE4SS-RE/RE-UE4SS"
+]
+},
+{
+"game": "Twiddly Gems",
+"urls": [
+"https://github.com/mooinglemur/twiddlygems"
+]
+},
+{
+"game": "Vespadian",
+"urls": [
+"https://github.com/Quinn-Patrick/Archipelago-Vespadian",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "WEBFISHING",
+"urls": [
+"https://github.com/mwoiii/webfishing-ap",
+"https://github.com/NotNite/GDWeave"
+]
+},
+{
+"game": "YARG (Guitar Hero/Rockband)",
+"urls": [
+"https://github.com/GirlWithoutAFairy/YARGArchipelago-GH-and-RB-forks",
+"https://github.com/energymaster22/YARGAPClient",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/mtolly/onyx"
+]
+},
+{
+"game": "Anodyne",
+"urls": [
+"https://github.com/PixieCatSupreme/ArchipelagoAno",
+"https://github.com/SephDB/AnodyneArchipelagoClient"
+]
+},
+{
+"game": "Balatro",
+"urls": [
+"https://github.com/BurndiL/BalatroAP",
+"https://github.com/Steamodded/smods",
+"https://github.com/Matoking/protontricks",
+"https://github.com/user-attachments/assets"
+]
+},
+{
+"game": "Buckshot Roulette",
+"urls": [
+"https://github.com/asdfwyay/APBuckshot",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/asdfwyay/APBuckshot-Client"
+]
+},
+{
+"game": "Dark Cloud 1",
+"urls": [
+"https://github.com/Lizardman175/DC1AP"
+]
+},
+{
+"game": "Duck Game",
+"urls": [
+"https://github.com/Marsavue/Archipelago-DuckGame",
+"https://github.com/Marsavue/DuckGameArchipelago",
+"https://github.com/blakelmenakle/Duck-Game-Poptracker"
+]
+},
+{
+"game": "Final Fantasy X",
+"urls": [
+"https://github.com/FFX-AP/Archipelago",
+"https://github.com/FFX-AP/Archipelago-FFX-Client"
+]
+},
+{
+"game": "Funi Raccoon Game",
+"urls": [
+"https://github.com/Jeffdev-Archipelago-Implementations/Archipelago-Funi",
+"https://github.com/Jeffdev-Archipelago-Implementations/FuniRaccoonAP"
+]
+},
+{
+"game": "Hollow Knight",
+"urls": [
+"https://github.com/qwint/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Jak 3",
+"urls": [
+"https://github.com/Blake645/Archipelago"
+]
+},
+{
+"game": "The Legend of Zelda: Majora's Mask",
+"urls": [
+"https://github.com/RecompRando/MMRecompRando",
+"https://github.com/Zelda64Recomp/Zelda64Recomp",
+"https://github.com/black-sliver/PopTracker",
+"https://github.com/G4M3RL1F3/Majoras-Mask-AP-PopTracker-Pack",
+"https://github.com/N64Recomp/N64Recomp"
+]
+},
+{
+"game": "MetroCUBEvania",
+"urls": [
+"https://github.com/AmaziaTheAmazing/ap-metrocubevania",
+"https://github.com/benwiley4000/pico8-gpio-listener",
+"https://github.com/qwint/ap-air-delivery"
+]
+},
+{
+"game": "Monster Hunter Rise",
+"urls": [
+"https://github.com/LittleLudroth/MHRise-APWorld",
+"https://github.com/praydog/REFramework",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "osu!",
+"urls": [
+"https://github.com/lilymnky-F/Archipelago-Osu",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Peggle Deluxe",
+"urls": [
+"https://github.com/SerpentAI/Archipelago"
+]
+},
+{
+"game": "Pseudoregalia",
+"urls": [
+"https://github.com/pseudoregalia-modding/pseudoregalia-archipelago"
+]
+},
+{
+"game": "Reventure",
+"urls": [
+"https://github.com/Droppel/ReventureEndingRando",
+"https://github.com/Droppel/reventure-archipelago",
+"https://github.com/Droppel/reventurerust",
+"https://github.com/BepInEx/BepInEx"
+]
+},
+{
+"game": "Secret of Evermore",
+"urls": [
+"https://github.com/black-sliver/ap-soeclient",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/openssl/openssl",
+"https://github.com/chriskohlhoff/asio",
+"https://github.com/zaphoyd/websocketpp",
+"https://github.com/nlohmann/json",
+"https://github.com/tristanpenman/valijson"
+]
+},
+{
+"game": "Slay the Spire 2",
+"urls": [
+"https://github.com/dlueben1/Slay-the-Spire-2-Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago.MultiClient.Net",
+"https://github.com/alwaysintreble/ArchipelagoBepInExPluginTemplate",
+"https://github.com/users/dlueben1"
+]
+},
+{
+"game": "Star Fox 64",
+"urls": [
+"https://github.com/Auztin/AP-Star-Fox-64"
+]
+},
+{
+"game": "Void Sols",
+"urls": [
+"https://github.com/cookie966507/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "The Witness",
+"urls": [
+"https://github.com/NewSoupVi/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "ANTONBLAST",
+"urls": [
+"https://github.com/ishaeromax/AP-Antonblast-Client"
+]
+},
+{
+"game": "Baldur's Gate 3 - Trials of Tav",
+"urls": [
+"https://github.com/Zoltun456/Archipelago-BG3-ToT",
+"https://github.com/LaughingLeader/BG3ModManager",
+"https://github.com/zane31415/ArchipelagoBG3",
+"https://github.com/zane31415/BG3ArchipelagoMod",
+"https://github.com/Norbyte/lslib"
+]
+},
+{
+"game": "Burger Shop",
+"urls": [
+"https://github.com/zsiegel701/Burger-Shop-Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Civilization IV",
+"urls": [
+"https://github.com/VincentBorchardt/Civ4-Archipelago-Mod"
+]
+},
+{
+"game": "Crab Champions",
+"urls": [
+"https://github.com/Str8UpWHITE64/CrabChampionsAP",
+"https://github.com/UE4SS-RE/RE-UE4SS"
+]
+},
+{
+"game": "Digimon World 1",
+"urls": [
+"https://github.com/ArsonAssassin/DWAP",
+"https://github.com/ArsonAssassin/Archipelago.Core"
+]
+},
+{
+"game": "DREDGE",
+"urls": [
+"https://github.com/alextric234/ArchipelagoDredge"
+]
+},
+{
+"game": "Elden Ring Nightreign",
+"urls": [
+"https://github.com/jacksonstubblefield/nightreign-ap"
+]
+},
+{
+"game": "Fakutori",
+"urls": [
+"https://github.com/chickentuna/Archipelago-WeddingWitch",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Five Nights at Freddy's Pentalogy",
+"urls": [
+"https://github.com/EmpressMango/Archipelago-FNaFP",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Hero Core",
+"urls": [
+"https://github.com/Minish-Link/HeroCore-Archipelago"
+]
+},
+{
+"game": "Hyperdimension Neptunia Re;Birth3 V Generation",
+"urls": [
+"https://github.com/vegemiiBG/Archipelago-NepRb3",
+"https://github.com/BlackSoulKnight/Neptunia_ReBirth_3_Archipelago_Client",
+"https://github.com/Reloaded-Project/Reloaded-II"
+]
+},
+{
+"game": "Johnny Upgrade",
+"urls": [
+"https://github.com/barretg/johnny-upgrade-ap"
+]
+},
+{
+"game": "Laika: Aged Through Blood",
+"urls": [
+"https://github.com/ItsSeras/Laika-Aged-Through-Blood-Archipelago",
+"https://github.com/BepInEx/BepInEx",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Zelda's Adventure GDX",
+"urls": [
+"https://github.com/nebbii/za-gdx",
+"https://github.com/nebbii/Archipelago-za-gdx",
+"https://github.com/Phlosioneer/ZeldasAdventureExtractor",
+"https://github.com/potatonyan/ZA_AssetExtraction"
+]
+},
+{
+"game": "Look Outside",
+"urls": [
+"https://github.com/Turese/LOArchipelagoPlugins",
+"https://github.com/Turese/LOArchipelago",
+"https://github.com/Zorkats/RPGModder"
+]
+},
+{
+"game": "Mario Party Advance",
+"urls": [
+"https://github.com/etherware-novice/candypelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Mirror's Edge",
+"urls": [
+"https://github.com/SerpentAI/Archipelago"
+]
+},
+{
+"game": "Oh So Hero",
+"urls": [
+"https://github.com/L-technology-mods/Archipelago-Oh-So-Heroe"
+]
+},
+{
+"game": "PAYDAY 2: Criminal Dawn",
+"urls": [
+"https://github.com/CATEM1NAL/PD2-Criminal-Dawn",
+"https://github.com/CATEM1NAL/Archipelago"
+]
+},
+{
+"game": "POOLS",
+"urls": [
+"https://github.com/SerpentAI/Archipelago"
+]
+},
+{
+"game": "Recettear: An Item Shop's Tale",
+"urls": [
+"https://github.com/AurelicButter/Recettear-Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/ribeena/Recemoddar",
+"https://github.com/UnrealPowerz/recettear-repacker"
+]
+},
+{
+"game": "Road Trip Adventure",
+"urls": [
+"https://github.com/Phenra/RoadTripAdventure-AP",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Slay the Princess — The Pristine Cut",
+"urls": [
+"https://github.com/Overlord-Draconic-Fire/Archipelago",
+"https://github.com/Overlord-Draconic-Fire/SlayThePrincessArchipelago"
+]
+},
+{
+"game": "Sonic Unleashed",
+"urls": [
+"https://github.com/TwinklePillar/Unleashed-Archipelago",
+"https://github.com/hedge-dev/UnleashedRecomp",
+"https://github.com/hedge-dev/XenonRecomp",
+"https://github.com/hedge-dev/XenosRecomp",
+"https://github.com/N64Recomp/N64Recomp",
+"https://github.com/Zelda64Recomp/Zelda64Recomp",
+"https://github.com/ungive/discord-music-presence",
+"https://github.com/thesupersonic16/HedgeModManager"
+]
+},
+{
+"game": "Starship Titanic",
+"urls": [
+"https://github.com/rescheer/Starship-Titanic-AP"
+]
+},
+{
+"game": "Super Mario 64 - Spicy Mycena 64",
+"urls": [
+"https://github.com/Alchav/Archipelago",
+"https://github.com/Alchav/sm64ex",
+"https://github.com/N00byKing/SM64AP-Launcher",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/TheGag96/sm64-port",
+"https://github.com/sm64pc/sm64ex",
+"https://github.com/N00byKing/sm64ex",
+"https://github.com/Alchav/sm64ex."
+]
+},
+{
+"game": "Turok 2",
+"urls": [
+"https://github.com/chikakoo/Turok-2-AP-World",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/chikakoo/Turok-2-Randomizer"
+]
+},
+{
+"game": "Very Very Valet",
+"urls": [
+"https://github.com/xMcacutt-Archipelago/Archipelago-VeryVeryValet",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Xenoblade Chronicles X",
+"urls": [
+"https://github.com/MaragonMH/Archipelago",
+"https://github.com/cemu-project/Cemu",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Air Delivery",
+"urls": [
+"https://github.com/qwint/ap-air-delivery"
+]
+},
+{
+"game": "Bloons Tower Defense 6",
+"urls": [
+"https://github.com/Matt41321/Archipelago",
+"https://github.com/Matt41321/BloonsArchipelago",
+"https://github.com/gurrenm3/BTD-Mod-Helper",
+"https://github.com/GrahamKracker/BTD6EpicGamesModCompat"
+]
+},
+{
+"game": "Choo Choo Charles",
+"urls": [
+"https://github.com/Ayden123kitten/Choo-Choo-Charles-PopTracker-Remake"
+]
+},
+{
+"game": "Crypt of the NecroDancer",
+"urls": [
+"https://github.com/lastingParadox/Archipelago-CotND",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Diddy Kong Racing",
+"urls": [
+"https://github.com/zakwiz/DiddyKongRacingAP"
+]
+},
+{
+"game": "Door to Door Door Salesman",
+"urls": [
+"https://github.com/TheOmnipresence/DoorSalesman",
+"https://github.com/TheOmnipresence/DoorSalesmanAPWorld",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Factorio - Space Age Without Space",
+"urls": [
+"https://github.com/silasary/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "GLYPHS",
+"urls": [
+"https://github.com/BuffYoda21/ap-glyphs",
+"https://github.com/LavaGang/MelonLoader"
+]
+},
+{
+"game": "Hatsune Miku: Project Diva Megamix+",
+"urls": [
+"https://github.com/Cynichill/DivaAPworld",
+"https://github.com/Cynichill/Diva-Archipelago-Mod",
+"https://github.com/blueskythlikesclouds/DivaModLoader",
+"https://github.com/nastys/ExPatch",
+"https://github.com/nastys/IntroPatch"
+]
+},
+{
+"game": "Isles of Sea and Sky",
+"urls": [
+"https://github.com/cuberyl-catastrophe/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/agilbert1412/ArchipelagoUtilities"
+]
+},
+{
+"game": "Kingdom Hearts: Birth by Sleep Final Mix",
+"urls": [
+"https://github.com/gaithernOrg/ArchipelagoKHBBS",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "The Legend of Zelda: Skyward Sword",
+"urls": [
+"https://github.com/Battlecats59/SS_APWorld",
+"https://github.com/Battlecats59/SSArchipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Minecraft",
+"urls": [
+"https://github.com/qixils/NeoForgeAP",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Nonograhmm",
+"urls": [
+"https://github.com/spineraks-org/ArchipelagoNonogram"
+]
+},
+{
+"game": "Pokémon Ranger (Quest)",
+"urls": [
+"https://github.com/BlastSlimey/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Rayman 2: The Great Escape",
+"urls": [
+"https://github.com/Aeltumn/Rayman2AP",
+"https://github.com/spitfirex86/Twofold",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/N00byKing/APCpp",
+"https://github.com/spitfirex86/R2DbgScr",
+"https://github.com/spitfirex86/R2Console",
+"https://github.com/spitfirex86/Ray2Fix"
+]
+},
+{
+"game": "Rusted Moss",
+"urls": [
+"https://github.com/dgrossmann144/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Harlem512/rm-mod-manager",
+"https://github.com/dgrossmann144/RustedMossArchipelagoClient",
+"https://github.com/Harlem512/rm-mod-database"
+]
+},
+{
+"game": "A Short Hike",
+"urls": [
+"https://github.com/Oshroth/shorthike-archipelago-poptracker"
+]
+},
+{
+"game": "Sonic Heroes",
+"urls": [
+"https://github.com/Ethicallogic-Archipelago/SonicHeroesArchipelago",
+"https://github.com/EthicalLogic-Archipelago-Org/SonicHeroesArchipelago"
+]
+},
+{
+"game": "Spyro 3: Year of the Dragon",
+"urls": [
+"https://github.com/Uroogla/S3AP",
+"https://github.com/ArsonAssassin/Archipelago.Core"
+]
+},
+{
+"game": "Touhou Koumakyou ~ the Embodiment of Scarlet Devil",
+"urls": [
+"https://github.com/Nepley/eosd-apworld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Nepley/eosd-poptracker"
+]
+},
+{
+"game": "Undertale",
+"urls": [
+"https://github.com/jonloveslegos/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Yellow Taxi Goes Vroom",
+"urls": [
+"https://github.com/soopercool101/Archipelago",
+"https://github.com/soopercool101/YellowTaxiAP",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Armored Core 3",
+"urls": [
+"https://github.com/Aleksandylmao/Armored-Core-3-PCSX2-Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/VanLaser/analog-controls-for-armored-core-ps2"
+]
+},
+{
+"game": "Brutal Orchestra",
+"urls": [
+"https://github.com/DeadEyeDv/Brutal-Orchestra-Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/DeadEye_Dv/BrutalOrchestraArchipelago"
+]
+},
+{
+"game": "Cassette Beasts",
+"urls": [
+"https://github.com/sitskin/apCassetteBeasts"
+]
+},
+{
+"game": "Content Warning",
+"urls": [
+"https://github.com/Jakeodude/cw-apworld",
+"https://github.com/Jakeodude/cw-archipelago-mod"
+]
+},
+{
+"game": "Crosswords",
+"urls": [
+"https://github.com/jm771/apworld_crossword",
+"https://github.com/jm771/ap_crossword",
+"https://github.com/user-attachments/assets",
+"https://github.com/thisisparker/xword-dl",
+"https://github.com/1-800-thewolf/ap-crossword"
+]
+},
+{
+"game": "Delivering Hope",
+"urls": [
+"https://github.com/StellatedCUBE/Delivering-Hope-Archipelago"
+]
+},
+{
+"game": ".hack//INFECTION",
+"urls": [
+"https://github.com/isaiahfuller/Archipelago-Infection",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Dwarf Fortress",
+"urls": [
+"https://github.com/EthanTheBrave/Dwarfipelago"
+]
+},
+{
+"game": "Final Fantasy 1 (PSP)",
+"urls": [
+"https://github.com/1-800-thewolf/FF1PSP-Archipelago",
+"https://github.com/user-attachments/assets",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Garry's Mod (apAdventure)",
+"urls": [
+"https://github.com/ChrisCj8/ap_adventure",
+"https://github.com/FredyH/GWSockets",
+"https://github.com/ChrisCj8/gm_ap"
+]
+},
+{
+"game": "Hacknet",
+"urls": [
+"https://github.com/AutumnRivers/Archipelago-Hacknet",
+"https://github.com/AutumnRivers/HacknetAP",
+"https://github.com/Arkhist/Hacknet-Pathfinder",
+"https://github.com/user-attachments/assets",
+"https://github.com/LDTchara/KernelFix"
+]
+},
+{
+"game": "HoloCure - Save the Fans!",
+"urls": [
+"https://github.com/PippleCultist/HoloCureArchipelagoMod",
+"https://github.com/AurieFramework/Aurie",
+"https://github.com/PippleCultist/Aurie",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Insaniquarium Deluxe",
+"urls": [
+"https://github.com/benyoung32/Archipelago",
+"https://github.com/benyoung32/WinFish"
+]
+},
+{
+"game": "Kingdom Hearts Dream Drop Distance",
+"urls": [
+"https://github.com/LuxMake/Archipelago-KHDDD"
+]
+},
+{
+"game": "The Legend of Zelda: Four Swords Adventure",
+"urls": [
+"https://github.com/Drogebot/Archipelago-zfsa",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Drogebot/ZeldaFSA-APPatcher",
+"https://github.com/Drogebot/archipelago-zfsa",
+"https://github.com/Drogebot/zfsa-poptracker",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Library of Ruina",
+"urls": [
+"https://github.com/Az-LastPenguin/LORAP",
+"https://github.com/users/Az-LastPenguin"
+]
+},
+{
+"game": "Marble It Up! Ultra",
+"urls": [
+"https://github.com/KitLemonfoot/ArchipelagoMIUU",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Jarno458/TsRandomizer",
+"https://github.com/icsharpcode/ILSpy"
+]
+},
+{
+"game": "Minecraft Modded",
+"urls": [
+"https://github.com/Stuff691734/ModdedMCArchipelago",
+"https://github.com/Stuff691734/Archipelago"
+]
+},
+{
+"game": "OpenTTD Cargolock",
+"urls": [
+"https://github.com/kbab13reel/openttd-archipelago",
+"https://github.com/OpenTTD/OpenTTD"
+]
+},
+{
+"game": "Pikmin 1",
+"urls": [
+"https://github.com/TheLynk/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/user-attachments/assets",
+"https://github.com/projectPiki/pikmin"
+]
+},
+{
+"game": "Re-Volt (RVGL)",
+"urls": [
+"https://github.com/HansyRod/Archipelago-RVGL",
+"https://github.com/HansyRod/rvgl-randomizer"
+]
+},
+{
+"game": "Scooby-Doo! Unmasked",
+"urls": [
+"https://github.com/Its-Retro/Archipelago"
+]
+},
+{
+"game": "shapez 2",
+"urls": [
+"https://github.com/BlastSlimey/2hapezipelago",
+"https://github.com/BlastSlimey/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Super Meat Boy",
+"urls": [
+"https://github.com/PixelShake92/Super-Meat-Boy-AP"
+]
+},
+{
+"game": "Three Goblin Wobblin'",
+"urls": [
+"https://github.com/melenehh/Three-Goblin-Archipelago",
+"https://github.com/UE4SS-RE/RE-UE4SS",
+"https://github.com/black-sliver/lua-apclientpp"
+]
+},
+{
+"game": "Total War: Warhammer III",
+"urls": [
+"https://github.com/jordansds/Archipelago_TWW3_Alt",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Shazbot/WH3-Mod-Manager"
+]
+},
+{
+"game": "Voices of the Void",
+"urls": [
+"https://github.com/Nathan-R-Og/Archipelago",
+"https://github.com/UE4SS-RE/RE-UE4SS",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Wikipelago",
+"urls": [
+"https://github.com/Dreskn/Wikipelago-Continued",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "You Have to Win the Game",
+"urls": [
+"https://github.com/blitzashspear/ap-yhtwtg",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Momodora 4 - Reverie Under the Moonlight",
+"urls": [
+"https://github.com/ordinary-magic/MomodoraArchipelagoRandomizer",
+"https://github.com/user-attachments/assets",
+"https://github.com/axelkarlsson/MomodoraRandomizer"
+]
+},
+{
+"game": "Ape Escape 2",
+"urls": [
+"https://github.com/dannybonz/ae2_archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/terratoya/ae2-poptracker-pack"
+]
+},
+{
+"game": "The Binding of Isaac: Repentance",
+"urls": [
+"https://github.com/NaveTK/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Zamiell/isaac-save-installer"
+]
+},
+{
+"game": "Candy Box 2",
+"urls": [
+"https://github.com/vicr123/candy-box-2-apworld"
+]
+},
+{
+"game": "Celeste (Open World)",
+"urls": [
+"https://github.com/PoryGoneDev/Celeste-Archipelago-Open-World",
+"https://github.com/PoryGoneDev/CelesteAP"
+]
+},
+{
+"game": "Dark Souls III",
+"urls": [
+"https://github.com/fswap/from-software-archipelago-clients",
+"https://github.com/JustinMarshall98/Armored-Core-PSX-Archipelago",
+"https://github.com/ArsonAssassin/DSAP",
+"https://github.com/WildBunnie/DarkSoulsII-Archipelago"
+]
+},
+{
+"game": "Donkey Kong Country Returns",
+"urls": [
+"https://github.com/CallmeZewo/DKCR_APWorld",
+"https://github.com/dolphin-emu/dolphin",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/MagicMason1000/DKCR-AP-PopTracker-Package"
+]
+},
+{
+"game": "The Elder Scrolls IV: Oblivion Remastered",
+"urls": [
+"https://github.com/POD-io/Oblivion-ArchipelagoWorld",
+"https://github.com/POD-io/Oblivion-ArchipelagoMod",
+"https://github.com/user-attachments/assets"
+]
+},
+{
+"game": "Final Fantasy Mystic Quest",
+"urls": [
+"https://github.com/Alchav/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Gato Roboto B-Side",
+"urls": [
+"https://github.com/Nitroxyz/Gato-Roboto-B-Side-Archipelago"
+]
+},
+{
+"game": "Hades",
+"urls": [
+"https://github.com/NaixGames/Polycosmos",
+"https://github.com/NaixGames/PolycosmosInstaller",
+"https://github.com/SGG-Modding/ModImporter",
+"https://github.com/SGG-Modding/ModUtil",
+"https://github.com/NaixGames/StyxScribeWithoutREPL"
+]
+},
+{
+"game": "Keep Talking and Nobody Explodes",
+"urls": [
+"https://github.com/GreenPower713/Archipelago",
+"https://github.com/GreenPower713/KTaNE-Archipelago-Expert-Manuals",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Landstalker - The Treasures of King Nole",
+"urls": [
+"https://github.com/Dinopony/randstalker-archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/black-sliver/apclientpp",
+"https://github.com/zaphoyd/websocketpp",
+"https://github.com/black-sliver/wswrap",
+"https://github.com/dinopony/landstalker-lib",
+"https://github.com/nlohmann/json",
+"https://github.com/SFML/SFML"
+]
+},
+{
+"game": "The Legend of Zelda: Wind Waker HD",
+"urls": [
+"https://github.com/Teotia444/twwhd-apworld",
+"https://github.com/cemu-project/Cemu"
+]
+},
+{
+"game": "Oxygen Not Included",
+"urls": [
+"https://github.com/ShadowKitty42/ONI-Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Rift Wizard",
+"urls": [
+"https://github.com/TheBigSalarius/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/TheBigSalarius/RiftWizardArchipelagoMod",
+"https://github.com/DaedalusGame/AAA_Loader"
+]
+},
+{
+"game": "Sly Cooper and the Thievius Raccoonus",
+"urls": [
+"https://github.com/hoppel16/ArchipelagoBranchSly1",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Spelunky 2",
+"urls": [
+"https://github.com/DDR-Khat/Spelunky2-Archipelago",
+"https://github.com/spelunky-fyi/modlunky2"
+]
+},
+{
+"game": "Super Cat Planet",
+"urls": [
+"https://github.com/lone01/scp"
+]
+},
+{
+"game": "Ty The Tasmanian Tiger HD Remaster (PC)",
+"urls": [
+"https://github.com/xMcacutt/Archipelago-TyTheTasmanianTiger",
+"https://github.com/xMcacutt-Archipelago/Ty1AP-Client",
+"https://github.com/xMcacutt/ty_mod_manager",
+"https://github.com/ElusiveFluffy/TygerFramework",
+"https://github.com/xMcacutt/TygerMemory1"
+]
+},
+{
+"game": "VVVVVV",
+"urls": [
+"https://github.com/N00byKing/VVVVVV"
+]
+},
+{
+"game": "XCOM 2: War of the Chosen",
+"urls": [
+"https://github.com/MaxReinstadler/X2WOTCArchipelago",
+"https://github.com/Snyax/X2WOTCArchipelago",
+"https://github.com/Snyax/Archipelago",
+"https://github.com/Snyax/WOTCArchipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/X2CommunityCore/xcom2-launcher",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "Zillion",
+"urls": [
+"https://github.com/Br00ty/zillion_brooty",
+"https://github.com/black-sliver/PopTracker"
+]
+},
+{
+"game": "Archipela-Go!",
+"urls": [
+"https://github.com/aki665/react-native-archipelago",
+"https://github.com/user-attachments/assets"
+]
+},
+{
+"game": "Beat Saber",
+"urls": [
+"https://github.com/CurrentlyPending/BeatSaberAP"
+]
+},
+{
+"game": "C&C Reloaded",
+"urls": [
+"https://github.com/Heinki/Reloaded-Randomizer"
+]
+},
+{
+"game": "Celeste",
+"urls": [
+"https://github.com/doshyw/Archipelago",
+"https://github.com/doshyw/CelesteArchipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Codename: Kids Next Door, Operation: VIDEOGAME",
+"urls": [
+"https://github.com/themasterzuku-debug/knd_apworld"
+]
+},
+{
+"game": "Crash Bandicoot N. Sane Trilogy",
+"urls": [
+"https://github.com/randomcodegen/CrashNST-AP",
+"https://github.com/randomcodegen/APCpp"
+]
+},
+{
+"game": "Deadlock",
+"urls": [
+"https://github.com/ArchipelagoBrad/deadlockipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/deadlock-api/deadlock-api-ingest"
+]
+},
+{
+"game": "Ender Magnolia: Bloom In The Mist",
+"urls": [
+"https://github.com/Trexounay/EnderLilies.Archipelago",
+"https://github.com/Trexounay/EnderMagnolia.Randomizer"
+]
+},
+{
+"game": "The Forged Curse",
+"urls": [
+"https://github.com/cheesepak/ap-forged-curse",
+"https://github.com/qwint/ap-air-delivery",
+"https://github.com/benwiley4000/pico8-gpio-listener",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Grapple Dog",
+"urls": [
+"https://github.com/ProfDeCube-org/Archipelago-GrappleDog"
+]
+},
+{
+"game": "HITMAN: World of Assassination",
+"urls": [
+"https://github.com/BenDipp/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/thepeacockproject/Peacock",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/Speaker4TheUndead/ArchipelagoHitmanCompanion"
+]
+},
+{
+"game": "Kerbal Space Program",
+"urls": [
+"https://github.com/nickdavies/Archipelago",
+"https://github.com/jrbudda/KerbalEngineer",
+"https://github.com/nickdavies/KSP1-Archipelago-client",
+"https://github.com/KSP-CKAN/CKAN",
+"https://github.com/FarisTheAncient/Archipelago",
+"https://github.com/1Kerbonaut/KSP-Style-Flags"
+]
+},
+{
+"game": "Layer8Problem",
+"urls": [
+"https://github.com/TheZockerBrain069/Layer8Problem-AP",
+"https://github.com/seluce/Layer8Problem"
+]
+},
+{
+"game": "LEGO Star Wars III (Wii)",
+"urls": [
+"https://github.com/Newtboy/Newtboy-LSW3-Archipelago"
+]
+},
+{
+"game": "Luftrausers",
+"urls": [
+"https://github.com/Lindenk/luftrapelago"
+]
+},
+{
+"game": "MediEvil (1998)",
+"urls": [
+"https://github.com/riezahughes/MedievilAPWorld",
+"https://github.com/riezahughes/MedievilArchipelagoClient"
+]
+},
+{
+"game": "Monster Hunter Freedom Unite",
+"urls": [
+"https://github.com/Silvris/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "New Super Mario Bros Wii",
+"urls": [
+"https://github.com/Miiroun/Archipelago-NewSuperMarioBrosWii",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+},
+{
+"game": "One Must Fall: 2097",
+"urls": [
+"https://github.com/stubobis1/archipelago-openomf-apworld",
+"https://github.com/stubobis1/openomf",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Persona 5 Royal (luigiarc)",
+"urls": [
+"https://github.com/LuigiARC/Archipelago-P5R",
+"https://github.com/LuigiARC/Persona5AP.Client",
+"https://github.com/Reloaded-Project/Reloaded-II",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Pronoun Palace",
+"urls": [
+"https://github.com/AWildWooloo/ArchipelagoPalace",
+"https://github.com/EmilyV99/GodotAP"
+]
+},
+{
+"game": "Shadowgate 64: Trials of the Four Towers",
+"urls": [
+"https://github.com/jjjj12212/Archipelago-Shadowgate64",
+"https://github.com/Luna-Project64/Luna-Project64",
+"https://github.com/Rosalie241/RMG"
+]
+},
+{
+"game": "Sneak King",
+"urls": [
+"https://github.com/jamesbrq/SneakKingAP",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "SteamWorld Dig 2",
+"urls": [
+"https://github.com/ClTYOFEVlL/SWD2-Archipelago",
+"https://github.com/clementgallet/SWD2Randomizer"
+]
+},
+{
+"game": "Super Mario RPG",
+"urls": [
+"https://github.com/Rosalie-A/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Teamfight Tactics",
+"urls": [
+"https://github.com/Alpaka623/tft-archipelago-releases",
+"https://github.com/Alpaka623/tft-archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Tomba!",
+"urls": [
+"https://github.com/T4g1/ArchipelagoTomba",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/TASEmulators/BizHawk"
+]
+},
+{
+"game": "Ty the Tasmanian Tiger 3",
+"urls": [
+"https://github.com/xMcacutt-Archipelago/Archipelago-TyTheTasmanianTiger3",
+"https://github.com/xMcacutt-Archipelago/Ty3AP-Client",
+"https://github.com/xMcacutt/ty_mod_manager",
+"https://github.com/ElusiveFluffy/TygerFramework",
+"https://github.com/xMcacutt/TygerMemory3"
+]
+},
+{
+"game": "Viscera Cleanup Detail",
+"urls": [
+"https://github.com/Kryen112/Viscera-Cleanup-Detail-AP"
+]
+},
+{
+"game": "We Love Katamari Reroll",
+"urls": [
+"https://github.com/sapphisylph/We-Love-Archipelago-Reroll"
+]
+},
+{
+"game": "YAYARG (YARG Custom Songs)",
+"urls": [
+"https://github.com/Thedrummonger/YargArchipelagoPluginV2",
+"https://github.com/Thedrummonger/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/YARC-Official/YARC-Launcher",
+"https://github.com/BepInEx/BepInEx",
+"https://github.com/YARC-Official/YARG"
+]
+},
+{
+"game": "Christmas Delivery",
+"urls": [
+"https://git.moyskleytech.com/ObsidianMakerDevelopment/christmasdeliveryapworld/releases"
+]
+},
+{
+"game": "Banjo-Tooie",
+"urls": [
+"https://github.com/jjjj12212/Archipelago-BanjoTooie",
+"https://github.com/Luna-Project64/Luna-Project64",
+"https://github.com/Rosalie241/RMG",
+"https://github.com/jjjj12212/AP_Banjo-Tooie"
+]
+},
+{
+"game": "Build a Jetpack",
+"urls": [
+"https://github.com/NyanMC/build-a-jetpack"
+]
+},
+{
+"game": "Cobalt Core",
+"urls": [
+"https://github.com/Isaac-SOL/CobaltCoreArchipelagoMod",
+"https://github.com/Isaac-SOL/Archipelago-CobaltCore",
+"https://github.com/Shockah/Nickel",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/TheJazMaster/MoreDifficulties",
+"https://github.com/Vin-117/CobaltCoreExtraBootOptions",
+"https://github.com/Landmaster/CobaltCoreArchipelago"
+]
+},
+{
+"game": "Dark Souls II",
+"urls": [
+"https://github.com/WildBunnie/DarkSoulsII-Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/SeanPesce/DLL_Wrapper_Generator",
+"https://github.com/black-sliver/apclientpp",
+"https://github.com/pseudostripy/DS2S-META"
+]
+},
+{
+"game": "Final Fantasy XII: Trial Mode",
+"urls": [
+"https://github.com/silasary/Archipelago",
+"https://github.com/silasary/FFXII-Trial-Mode-AP-Source"
+]
+},
+{
+"game": "Gato Roboto",
+"urls": [
+"https://github.com/Ravenmist-Games/Gato-Roboto-APWorld",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Guild Wars 2",
+"urls": [
+"https://github.com/Feldar99/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "The Legend of Zelda: The Wind Waker",
+"urls": [
+"https://github.com/Mysteryem/ww-poptracker"
+]
+},
+{
+"game": "Rabi-Ribi",
+"urls": [
+"https://github.com/tdkollins/Archipelago-Rabi-Ribi",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/rajanb/RabiRibiPoptracker"
+]
+},
+{
+"game": "Rift of the Necrodancer",
+"urls": [
+"https://github.com/studkid/RiftArchipelago",
+"https://github.com/BepInEx/BepInEx"
+]
+},
+{
+"game": "Sentinels of the Multiverse",
+"urls": [
+"https://github.com/Totox00/Archipelago-sotm"
+]
+},
+{
+"game": "Spelunker",
+"urls": [
+"https://github.com/PinkSwitch/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Tyrian / Tyrian 2000",
+"urls": [
+"https://github.com/KScl/TyrianArchipelago",
+"https://github.com/KScl/TyrianAPWorld",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Voltorb Flip (from Pokémon HG & SS)",
+"urls": [
+"https://github.com/BlastSlimey/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "Wynncraft (Minecraft Server)",
+"urls": [
+"https://github.com/EpicPuppy613/Wynncraft-APWorld",
+"https://github.com/EpicPuppy613/Wynnpelago"
+]
+},
+{
+"game": "Archipelacode",
+"urls": [
+"https://github.com/ShackledMars261/Archipelago"
+]
+},
+{
+"game": "Bayonetta",
+"urls": [
+"https://github.com/Boi-027/BayonettaArchipelago",
+"https://github.com/oceaniccamred/Bayonetta-4GB-Patched-EXE",
+"https://github.com/SSSiyan/BayoHook"
+]
+},
+{
+"game": "Burnout 3: Takedown",
+"urls": [
+"https://github.com/Metasura/Burnout3Archipelago"
+]
+},
+{
+"game": "Caves of Qud",
+"urls": [
+"https://github.com/SabreCat/CavesOfQudArchipelagoRandomizer"
+]
+},
+{
+"game": "Codeforces",
+"urls": [
+"https://github.com/glipR/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Crash Bandicoot 3: Warped",
+"urls": [
+"https://github.com/LimeDreaming/C3AP",
+"https://github.com/ArsonAssassin/Archipelago.Core"
+]
+},
+{
+"game": "Dead Cells",
+"urls": [
+"https://github.com/Maxlamenace572/DeadCellsArchipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/dead-cells-core-modding/core"
+]
+},
+{
+"game": "Empire Earth",
+"urls": [
+"https://github.com/povka/EmpireEarth_Archipelago"
+]
+},
+{
+"game": "The Forest's End",
+"urls": [
+"https://github.com/MarioManTAW/APTFE"
+]
+},
+{
+"game": "Grand Theft Auto III",
+"urls": [
+"https://github.com/Leiqart/gta3-archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/ThirteenAG/Ultimate-ASI-Loader",
+"https://github.com/CookiePLMonster/SilentPatch",
+"https://github.com/TsudaKageyu/minhook",
+"https://github.com/DK22Pac/plugin-sdk"
+]
+},
+{
+"game": "High Roller",
+"urls": [
+"https://github.com/ElireFeltores/High-Roller"
+]
+},
+{
+"game": "Hytale",
+"urls": [
+"https://github.com/LucasRenaudineau/hytelago"
+]
+},
+{
+"game": "LEGO Harry Potter 5-7",
+"urls": [
+"https://github.com/jradcode23/LHP2-Mod",
+"https://github.com/jradcode23/LHP2-APWorld"
+]
+},
+{
+"game": "MONOMOON",
+"urls": [
+"https://github.com/chickentuna/MonomoonApworld",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/Bonta0/ALttPEntranceRandomizer",
+"https://github.com/AmazingAmpharos/ALttPEntranceRandomizer",
+"https://github.com/sporchia/alttp_vt_randomizer",
+"https://github.com/Dessyreqt/alttprandomizer",
+"https://github.com/Ijwu/Enemizer",
+"https://github.com/ArchipelagoMW/z3randomizer"
+]
+},
+{
+"game": "New Super Mario Bros DS",
+"urls": [
+"https://github.com/Lemix028/Archipelago-NewSuperMarioBrosDS"
+]
+},
+{
+"game": "Persona 5 Royal",
+"urls": [
+"https://github.com/Daphoa/ArchipelagoP5RMod"
+]
+},
+{
+"game": "Prisma Road",
+"urls": [
+"https://github.com/MoraAntonio/Prisma-Road-APWorld"
+]
+},
+{
+"game": "Red Faction Guerrilla Re-Mars-tered",
+"urls": [
+"https://github.com/Haywire32/RFG-AP"
+]
+},
+{
+"game": "Running with Rifles",
+"urls": [
+"https://github.com/mjousse72/archipelago_rwr"
+]
+},
+{
+"game": "Severed Steel",
+"urls": [
+"https://github.com/SerpentAI/Archipelago"
+]
+},
+{
+"game": "Star Wars: Episode 1 Racer",
+"urls": [
+"https://github.com/wcolding/SWR_AP_Client",
+"https://github.com/wcolding/SWR_apworld",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Taz: Wanted",
+"urls": [
+"https://github.com/imklubb/Archipelago-Taz-Wanted",
+"https://github.com/imklubb/imklubb-Archipelago-Games"
+]
+},
+{
+"game": "Ty the Tasmanian Tiger 2",
+"urls": [
+"https://github.com/FyreDay/Archipelago-TyTheTasmanianTiger2",
+"https://github.com/FyreDay/Ty2AP-Client",
+"https://github.com/xMcacutt/ty_mod_manager",
+"https://github.com/ElusiveFluffy/TygerFramework",
+"https://github.com/FyreDay/TygerMemory2"
+]
+},
+{
+"game": "Well Dweller",
+"urls": [
+"https://github.com/OSoffocles/Well-Dweller-APWorld",
+"https://github.com/AurieFramework/Aurie",
+"https://github.com/AurieFramework/YYToolkit",
+"https://github.com/ArchipelagoMW/Archipelago"
+]
+},
+{
+"game": "Yarimono",
+"urls": [
+"https://github.com/msent0/Yarimono-Archipelago"
+]
+},
+{
+"game": "Zuma Deluxe",
+"urls": [
+"https://github.com/Movido51/Archipelago",
+"https://github.com/ArchipelagoMW/Archipelago",
+"https://github.com/FarisTheAncient/Archipelago"
+]
+}
+]

@@ -1,0 +1,24 @@
+name: Contents
+# Looks inside the downloads of games the launcher doesn't set up by itself yet. Only runs when this list changes.
+on:
+  push:
+    paths: [app/survey/contents.py, app/survey/wanted.json, .github/workflows/contents.yml]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  contents:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: sudo apt-get update -q && sudo apt-get install -yq libarchive-tools >/dev/null
+      - run: python3 app/survey/contents.py ${{ matrix.part }}/8
+        env: { GH_TOKEN: "${{ github.token }}" }
