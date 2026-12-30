@@ -153,16 +153,37 @@ async fn pick_file(handle: AppHandle, app: State<'_, App>, game: String, setting
     let game = games::find(&game)?;
     let wanted = [app.archipelago.missing(&game), app.archipelago.missing_to_create(&game)].concat().into_iter().find(|f| f.setting == setting);
     let Some(wanted) = wanted else { return Ok(true) };
-    let (send, picked) = tokio::sync::oneshot::channel();
-    handle.dialog().file().set_title(format!("Where is {}?", wanted.title)).pick_file(move |file| drop(send.send(file)));
-    let Some(file) = picked.await.ok().flatten().and_then(|f| f.into_path().ok()) else { return Ok(false) };
+    let Some(file) = ask_for_file(&handle, &wanted.title).await else { return Ok(false) };
     app.archipelago.show_file(&wanted, &file).map(|_| true)
+}
+
+async fn ask_for_file(handle: &AppHandle, title: &str) -> Option<std::path::PathBuf> {
+    let (send, picked) = tokio::sync::oneshot::channel();
+    handle.dialog().file().set_title(format!("Where is {title}?")).pick_file(move |file| drop(send.send(file)));
+    picked.await.ok().flatten()?.into_path().ok()
+}
+
+/// Take in the settings that a game's own page made. Nothing if the player changed their mind.
+#[tauri::command]
+async fn pick_settings(handle: AppHandle, app: State<'_, App>, game: String) -> Result<Option<Value>> {
+    let Some(file) = ask_for_file(&handle, "the settings file").await else { return Ok(None) };
+    app.archipelago.read_settings(&games::find(&game)?, &file).await.map(Some)
+}
+
+/// Take in the game that a game's own page made. It makes a new one each time, so an earlier one won't do.
+#[tauri::command]
+async fn pick_made(handle: AppHandle, app: State<'_, App>, game: String) -> Result<bool> {
+    let Play::Console(console) = games::find(&game)?.play else { return Ok(false) };
+    let Some(file) = ask_for_file(&handle, &console.files[0].title).await else { return Ok(false) };
+    app.archipelago.show_file(&console.files[0], &file).map(|_| true)
 }
 
 /// Open a page about a game, from our own list.
 #[tauri::command]
 fn open_page(game: String, files: bool) -> Result<()> {
-    let page = match games::find(&game)?.play {
+    let game = games::find(&game)?;
+    let page = match game.play {
+        _ if game.made_on.is_some() => game.made_on.map(|m| m.page),
         Play::Guided(guided) => if files { guided.files } else { guided.guide },
         Play::Steam(about) => about.guide,
         Play::Recipe(recipe) => recipe.guide,
@@ -329,7 +350,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, needs_to_create, pick_file, open_page, open_workshop, connection, save_patch, get_in_steam, find_myself, play
+            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, needs_to_create, pick_file, pick_settings, pick_made, open_page, open_workshop, connection, save_patch, get_in_steam, find_myself, play
         ])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");

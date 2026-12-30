@@ -802,7 +802,17 @@ STALKER = "{game}/Stalker2/Binaries/Win64/ue4ss"
 mod("S.T.A.L.K.E.R 2 Heart of Chornobyl", get("UE4SS-RE/RE-UE4SS", UE4SS, "{game}/Stalker2/Binaries/Win64"), get("UE4SS-RE/RE-UE4SS", r"zCustomGameConfigs\.zip", STALKER, only="(?:.*/)?Stalker2/steam/"),
     get("Hitmanty/S.T.A.L.K.E.R-2-Archipelago", r"STALKER2\.Archipelago\.Package\.zip", "{own}", only="(?:.*/)?Client/"),
     get("Hitmanty/S.T.A.L.K.E.R-2-Archipelago", r"STALKER2\.Archipelago\.Package\.zip", STALKER + "/Mods/STALKER2_AP_Bridge", only="(?:.*/)?STALKER2_AP_Bridge/"),
-    write=[{"to": STALKER + "/Mods/STALKER2_AP_Bridge/enabled.txt", "text": ""}], type_in=True, steam=1643320, open=[["steam"], ["{python}", "{own}/STALKER2_Archipelago_Client.py"]], **ONLY_WINDOWS)
+    write=[{"to": STALKER + "/Mods/STALKER2_AP_Bridge/enabled.txt", "text": ""}, {"to": "{own}/play.py", "text": """import sys
+folder, events, address, name = sys.argv[1:]
+sys.path.insert(0, folder)
+from STALKER2_Archipelago_Client import ClientApp
+app = ClientApp()
+app.server_var.set(address)
+app.slot_var.set(name)
+app.events_var.set(events)
+app.root.after(500, app._connect)
+app.run()
+"""}], steam=1643320, open=[["steam"], ["{python}", "{own}/play.py", "{own}", "{game}/Stalker2/Binaries/Win64/ap_events.jsonl", "{address}", "{name}"]], **ONLY_WINDOWS)
 
 # GameCube and Wii games whose disc has to be prepared before Dolphin opens it. A shared game's own version is only made once.
 DOLPHIN = "Dolphin.Core."
@@ -1121,10 +1131,16 @@ runpy.run_path(str(client / "mkwii_client.py"), run_name="__main__")
 """
 disc("Mario Kart Wii", "Europe", get("=https://github.com/toent/Archipelago-MKWii/archive/HEAD.zip", ".*", "{own}", only="[^/]*/(?:worlds/mkwii/)"), client=None, write=[{"to": "{own}/play.py", "text": MARIO_KART}],
      open=[["{python}", "{own}/play.py", "{ap}", "{own}", "{name}", "{address}"], ["emulator", "{file}"]], once="In the game, use the license at the top left.")
-KND = "{own}/KND_Easy_Client/Core_Client_v15/"
+KND = "{own}/KND_Easy_Client/Core_Client_v15"
 disc("Codename: Kids Next Door, Operation: VIDEOGAME", "USA, as an .iso", get("themasterzuku-debug/knd_apworld", r"knd_apworld_final\.zip", "{own}"),
-     first=[["unless", "{own}/game.iso", "{python}", "{own}/build_rc6_120_n1_banks.py", "{file}", "--output", "{own}/game.iso", "--yes"]],
-     open=[["emulator", "{own}/game.iso"], ["{python}", KND + "knd_easy_client_clean_v15.py"]], client=None, type_in=True)
+     write=[{"to": "{own}/play.py", "text": """import sys
+folder, address, name = sys.argv[1:]
+sys.path.insert(0, folder)
+import knd_easy_client_clean_v15 as client
+client.prompt_settings = lambda: {"connect": client.normalize_server_input(address), "player": name}
+client.main()
+"""}], first=[["unless", "{own}/game.iso", "{python}", "{own}/build_rc6_120_n1_banks.py", "{file}", "--output", "{own}/game.iso", "--yes"]],
+     open=[["emulator", "{own}/game.iso"], ["{python}", "{own}/play.py", KND, "{address}", "{name}"]], client=None)
 
 # Its mod is a list of numbers for Dolphin's own cheats.
 CHEATS = """import pathlib, sys
@@ -1180,7 +1196,7 @@ add("Geoguessr", get=[get("remigranotier/geoguessr-archipelago", r"geoguessr-arc
 # Games that live on itch.io
 SPACE, CARTOGRAP, BROKEN_TIME = (f"https://{p}" for p in ("berserker66.itch.io/space-archipelago", "xmcacutt.itch.io/cartograp", "echtergott.itch.io/time-is-broken-again"))
 alone("A Space Archipelago", get(SPACE, r"ASpaceArchipelago_[\w.-]*_win64\.zip", "{own}", linux=r"ASpaceArchipelago_[\w.-]*_linux64\.tar\.gz", only="to be found out"), program="ASpaceArchipelago.exe")
-alone("CartogrAP", get(CARTOGRAP, r"cartograp-windows\.zip", "{own}", linux=r"cartograp-linux\.zip", only="to be found out"), program="cartograp.exe")
+alone("CartogrAP", get(CARTOGRAP, r"cartograp-windows\.zip", "{own}", linux=r"cartograp-linux\.zip"), program="CartogrAP.exe", open_on_linux=[["{own}/CartogrAP.x86_64"]])
 alone("Time is broken again", get(BROKEN_TIME, r"timeisbrokenagain\.exe", "{own}"), program="timeisbrokenagain.exe")
 alone("Lakelands", get("https://ninjakakes.itch.io/lakelands", r"Lakelands\.zip", "{own}", only="to be found out"), program="lakelands.exe")
 

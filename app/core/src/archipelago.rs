@@ -277,6 +277,16 @@ impl Archipelago {
         Ok(self.ask(game, json!({ "ask": "checks", "options": options })).await.ok().and_then(|a| a["checks"].as_u64()))
     }
 
+    /// The name and settings in a file that a page made for this game.
+    pub async fn read_settings(&self, game: &Game, file: &Path) -> Result<Value> {
+        let text = std::fs::read(file).ok().filter(|t| t.len() < 1 << 20).and_then(|t| String::from_utf8(t).ok());
+        let told = match text {
+            Some(text) => self.ask(game, json!({ "ask": "file", "text": text })).await.unwrap_or_default(),
+            None => Value::Null,
+        };
+        if told["options"].is_object() { Ok(told) } else { Err(Error(format!("That file isn't a settings file for {}. Its name ends in .yaml.", game.title))) }
+    }
+
     async fn ask(&self, game: &Game, question: Value) -> Result<Value> {
         const FAILED: &str = "Couldn't read this game's settings. You can still play with the defaults.";
         let mut open = self.wizard.lock().await;

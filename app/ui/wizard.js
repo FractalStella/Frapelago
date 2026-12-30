@@ -10,6 +10,43 @@ function settingsLine(code, game) {
   return `${saved.title}${saved.checks ? ` · ${saved.checks} checks` : ""}. Press your game to change its settings.`;
 }
 
+/** Some games are made on a page of their author's. It gives the player two files, and we take those in. */
+async function madeElsewhere(code, game, done) {
+  const { you } = await invoke("lobby", { code });
+  let options = null, made = false;
+  const finish = action("Done", "Saving…", async () => {
+    await invoke("choose", { code, game: game.game, options, ready: true });
+    localStorage.setItem(`settings ${code}`, JSON.stringify({ game: game.game, title: "Made on the game's own page" }));
+    invoke("close_settings"); await done();
+  }, "main");
+  finish.disabled = true;
+  /** A button that takes in one of the two files, and shows when it's there. */
+  const take = (text, get) => {
+    const line = el("p", { className: "soft", role: "status" });
+    return el("div", { className: "row" }, action(text, "Pick the file…", async () => {
+      const got = await get();
+      if (got) line.textContent = "Got it.";
+      finish.disabled = !(options && made);
+    }), line);
+  };
+  const settings = take("Pick the settings file", async () => {
+    const told = await invoke("pick_settings", { game: game.game });
+    if (!told) return false;
+    if (told.name !== you) throw `That file is for a player called ${told.name}. Make it once more, with ${you} as the player's name.`;
+    options = told.options;
+    return true;
+  });
+  const rom = take("Pick the game it made", async () => { const got = await invoke("pick_made", { game: game.game }); made ||= got; return got; });
+  show("wizard",
+    el("div", { className: "top" }, el("h1", {}, game.title)),
+    el("h2", {}, "Make your game on its own page"),
+    el("div", { className: "stack" }, el("ol", {}, ...game.made_on.steps.map(s => el("li", {}, s.replace("{name}", you)))),
+    el("div", { className: "row" }, action("Open the page", "Opening…", () => invoke("open_page", { game: game.game, files: false }))),
+    el("p", {}, "The page gives you two files. Show us both, and we do the rest."), settings, rom),
+    el("div", { className: "bottom row" }, el("button", { type: "button", className: "link", onclick: () => { invoke("close_settings"); done().catch(say); } }, "Back"), finish));
+  scrollTo(0, 0);
+}
+
 async function wizard(code, game, done) {
   await invoke("choose", { code, game: game.game, options: {}, ready: false });
   let settings;
@@ -18,6 +55,7 @@ async function wizard(code, game, done) {
     await invoke("choose", { code, game: game.game, options: {}, ready: true }); await done(); throw error;
   }
   clearInterval(timer); current = null;
+  if (game.made_on) return madeElsewhere(code, game, done);
   const before = remembered(code), known = before.game === game.game ? before : {};
   let options = { ...known.options }, base = known.title || "Default settings", changed = false, checks = null, asked = 0;
   const start = settings.presets.length > 0;

@@ -113,6 +113,7 @@ input[type=checkbox] { width: 20px; min-height: 20px; margin: 0; accent-color: v
 .steps-list { display: grid; gap: 18px; width: 100%; max-width: 660px; margin: 6px auto 20px; padding: 0; list-style: none; counter-reset: step; text-align: left; }
 .steps-list li { padding: 14px 18px 18px; border: 2px solid var(--line); background: var(--box); counter-increment: step; }
 .steps-list h2::before { content: counter(step) ". "; } .steps-list p { margin: 6px 0 12px; }
+.stack { display: grid; gap: 14px; margin-bottom: 20px; } .stack > * { margin: 0; }
 .where { display: grid; gap: 10px; } .where .row span { width: 72px; } .where p { margin: 0; }
 #error.fine { color: var(--good); border-color: var(--good); background: #08140c; }
 button.pick { margin: 10px 0 16px; }

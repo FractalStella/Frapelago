@@ -39,7 +39,7 @@ NAME_RE = re.compile(r"\w(?:[\w -]{0,14}[\w-])?")  # Archipelago allows 16 chara
 PATCH_RE = re.compile(r"[_-]P\d+[_-](.+)\.[A-Za-z0-9]+$")
 MAX_UPLOAD = 64 * 1024 * 1024
 MAX_UNPACKED = 256 * 1024 * 1024
-MAX_OPTIONS = 64 * 1024
+MAX_OPTIONS = 256 * 1024  # a few games come with a list of every place in them
 INSIDE = 1000  # Archipelago listens this much above the port friends connect to
 
 

@@ -43,7 +43,18 @@ pub struct Game {
     /// The player's own game files that creating a shared game with this one takes, on the host's computer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub create: Vec<GameFile>,
+    /// For games that are made on a page of their author's, which gives the player their settings and their game.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made_on: Option<MadeOn>,
     pub play: Play,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MadeOn {
+    pub page: String,
+    /// What to do there, a step at a time. `{name}` is the player's name, which the page asks for.
+    pub steps: Vec<String>,
 }
 
 /// A file from a project's newest release. `repo` is a GitHub project, the address of a Codeberg-like one, of a GitLab

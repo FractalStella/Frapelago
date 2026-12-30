@@ -2,9 +2,10 @@
 const SHOWN = 60;
 
 /** How much of the setup we can do, best first. */
-function effort({ play, broken }) {
+function effort({ play, broken, made_on }) {
   if (broken) return { order: 9, text: "Can't be played right now. Its author has to fix it first." };
   if (play.guided) return { order: 3, text: "You set this one up with a guide." };
+  if (made_on) return { order: 2, text: "You make this one on a web page, with your own copy. The rest is done for you." };
   if (play.console && !play.console.rom) return { order: 2, text: "Needs your own copy as a file. The rest is done for you." };
   if (play.steam) return { order: 1, text: "Needs the game from Steam. The rest is done for you." };
   return { order: 0, text: "Free, and set up for you." };

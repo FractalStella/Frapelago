@@ -228,6 +228,17 @@ def recipe(game, told, client):
     return {k: v for k, v in written.items() if v or k == "program"}  # any folder will do for a program without a name
 
 
+# Games made on a page of their author's, which gives the player their settings and their game.
+MADE_ON = {
+    "Final Fantasy": ("https://finalfantasyrandomizer.com/", False,
+                      ["Pick how you want to play. If it's your first time, choose the Beginner preset.", "On the Goal tab, turn on Archipelago and type {name} as your player name.",
+                       "Show the page your own copy of Final Fantasy (USA).", "Press New next to Seed, then Generate ROM."]),
+    "Chrono Trigger Jets of Time": ("https://multiworld.ctjot.com/options/", True,
+                                    ["Pick how you want to play. If it's your first time, press New Player.", "At the bottom, type {name} as your player name and press Generate Game.",
+                                     "Show the page your own copy of Chrono Trigger (USA).", "Download both the game and its yaml file."]),
+}
+
+
 def describe(game, addon, report, world):
     name = world["game"]
     files = [f for f in world.get("files") or [] if f["kind"].endswith(("FilePath", "RomPath")) and not f["kind"].startswith("Optional") and not f["exe"]
@@ -261,6 +272,12 @@ def describe(game, addon, report, world):
         if not told["create"]:
             del told["create"]
             told["broken"] = True
+    if name in MADE_ON:
+        page, snes, steps = MADE_ON[name]
+        told.pop("broken", None)
+        told["made_on"] = {"page": page, "steps": steps}
+        told["play"] = {"console": {"files": [{"setting": f"frapelago.{told['id']}", "title": "the game that the page made"}], **({"snes": True} if snes else {})}}
+        return told
     if name == "Ocarina of Time but it's just Master Quest Water Temple":  # the game that comes with Archipelago, with other rules
         wanted = told["create"] = [{"setting": "oot_options.rom_file", "title": "Ocarina of Time", "md5s": ["5bd1fe107bf8106b2ab6650abecd54d6", "6697768a7a7df2dd27a692a2638ea90b", "05f0f3ebacbc8df9243b6148ffe4792f"]}]
         told["play"] = {"console": {"files": wanted, "own": dict(zip(("client", "script"), OWN_CLIENTS["Ocarina of Time"]))}}
