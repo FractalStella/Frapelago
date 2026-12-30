@@ -1,0 +1,64 @@
+"""Small repairs for add-ons that were made for an older or newer Archipelago than ours.
+
+Import this before the add-ons load, and call settle() after."""
+import dataclasses
+
+import BaseClasses
+import Options
+import rule_builder
+import settings
+import Utils
+
+# What a game gets where its own settings can't make a game. All of these are choices its author offers.
+BETTER = {
+    "Sonic 3 & Knuckles": {"big_rings_goal": "doomsday", "big_rings_to_check": 40},
+    "A Bug's Life": {"enable_enemy_25": 1, "enable_enemy_50": 1, "enable_enemy_75": 1, "enable_enemy_100": 1, "enable_grain_all": 1, "enable_flik_all": 1, "enable_flik_individual": 1},
+    "Peaks of Yore": {"enable_fundamentals": 1, "enable_intermediate": 1},
+    "One Step From Eden": {"total_heroes": 6},
+}
+
+
+def older_options(self, name):
+    """Settings used to be found by name in the shared game itself, listed by player."""
+    found = {p: getattr(o, name) for p, w in self.__dict__.get("worlds", {}).items() if (o := getattr(w, "options", None)) and hasattr(o, name)}
+    if name.startswith("__") or not found:
+        raise AttributeError(f"'MultiWorld' object has no attribute '{name}'")
+    return found
+
+
+def not_in_ours(name):
+    """Some add-ons bring this along for when it is missing. Ours has the same name, but not all they need."""
+    raise AttributeError(name) if name.startswith("__") else ModuleNotFoundError(f"No module named 'rule_builder.{name}'")
+
+
+def any_version(version, exactly=Utils.tuplize_version):
+    """Versions such as 2.2, which should be 2.2.0. One of them stops all add-ons from loading."""
+    return exactly(".".join([*version.split("."), "0", "0"][:3]))
+
+
+Utils.tuplize_version = any_version
+BaseClasses.MultiWorld.__getattr__ = older_options
+BaseClasses.CollectionState.item_count = BaseClasses.CollectionState.count
+rule_builder.__getattr__ = not_in_ours
+
+
+def settle():
+    """Once the add-ons are loaded: give every setting a default that it allows itself."""
+    settings._world_settings_name_cache_updated = False  # an add-on that looks at its settings while it loads would leave out the ones after it
+    from worlds.AutoWorld import AutoWorldRegister
+    for game, world in AutoWorldRegister.world_types.items():
+        if getattr(world, "option_definitions", None) and world.options_dataclass is Options.PerGameCommonOptions:  # how settings were listed before
+            world.options_dataclass = dataclasses.make_dataclass("TheirOptions", world.option_definitions.items(), bases=(Options.PerGameCommonOptions,))
+        if isinstance(kind := world.__dict__.get("__annotations__", {}).get("settings"), str) and "type[" in kind:
+            world.__annotations__["settings"] = kind.rpartition("type[")[2].rstrip("]")
+        for name, option in world.options_dataclass.type_hints.items():
+            better = BETTER.get(game, {}).get(name)
+            if better is not None:
+                option.default = option.from_any(better).value
+            elif isinstance(option, type) and issubclass(option, Options.Range) and isinstance(option.default, int):
+                low, high = (option.range_start, option.range_end)
+                named = getattr(option, "special_range_names", {}).values()
+                if not low <= option.default <= high and option.default not in named:
+                    option.default = min(max(option.default, low), high)
+            elif isinstance(option, type) and issubclass(option, Options.Choice) and isinstance(option.default, int) and option.default not in option.name_lookup and option.name_lookup:
+                option.default = min(option.name_lookup)

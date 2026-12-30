@@ -2,7 +2,7 @@ name: Survey
 # Checks every game on the community's list. Slow, so it only runs when the survey itself changes.
 on:
   push:
-    paths: [app/survey/survey.py, app/survey/look.py, app/survey/games.json, .github/workflows/survey.yml]
+    paths: [app/survey/survey.py, app/survey/look.py, app/survey/games.json, app/survey/links.json, .github/workflows/survey.yml]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -27,7 +27,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/ap/.git"
           uv venv -q "$RUNNER_TEMP/py" --python 3.12
           export VIRTUAL_ENV="$RUNNER_TEMP/py"
-          uv pip install -q -r "$RUNNER_TEMP/ap/requirements.txt" 'setuptools<81' requests
+          uv pip install -q -r "$RUNNER_TEMP/ap/requirements.txt" 'setuptools<81' requests python-sat
           for r in "$RUNNER_TEMP"/ap/worlds/*/requirements.txt; do uv pip install -q -r "$r" || echo "skipped $r"; done
       - name: Download what authors publish
         run: |

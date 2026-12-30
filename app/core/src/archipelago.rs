@@ -170,13 +170,14 @@ impl Archipelago {
     /// newest release that has the file, and only takes a preview if nothing else does.
     async fn newest_asset(&self, release: &Release) -> Result<Asset> {
         let pattern = regex::Regex::new(&format!("^(?:{})$", release.file)).or_say(BROKEN)?;
-        if release.repo.ends_with(".apworld") {
+        let made_of = release.inside.as_ref().is_some_and(|i| i.contains('='));
+        if release.repo.ends_with(".apworld") || made_of {
             // Not a project but the file itself. It doesn't say when it changed, so it's downloaded once a day.
             let day = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs() / 86400);
             let name = release.repo.rsplit('/').next().unwrap_or_default().into();
-            return Ok(Asset { name, browser_download_url: release.repo.clone(), created_at: String::new(), updated_at: day.to_string() });
+            return Ok(Asset { name, browser_download_url: release.repo.trim_start_matches('=').into(), created_at: String::new(), updated_at: day.to_string() });
         }
-        let whole = |url: String| Asset { name: String::from_utf8_lossy(&unescape(url.rsplit('/').next().unwrap_or_default())).into(), browser_download_url: url, created_at: String::new(), updated_at: String::new() };
+        let whole = |url: String| Asset { name: String::from_utf8_lossy(&unescape(url.split('?').next().unwrap_or_default().rsplit('/').next().unwrap_or_default())).into(), browser_download_url: url, created_at: String::new(), updated_at: String::new() };
         if release.repo == games::BEPINEX_BUILDS {
             let page = download(games::BEPINEX_BUILDS).await?;
             return regex::Regex::new(r#"/projects/bepinex_be/\d+/[^"\s]+\.zip"#).or_say(BROKEN)?.find_iter(&String::from_utf8_lossy(&page))
@@ -482,6 +483,7 @@ impl Archipelago {
     pub(crate) fn hook(&self, name: &str) -> Result<Command> {
         let script = format!("frapelago_{name}.py");
         std::fs::write(self.home.join("frapelago_open.py"), include_str!("../../hooks/open.py")).or_say(DISK)?;
+        std::fs::write(self.home.join("frapelago_mend.py"), include_str!("../../hooks/mend.py")).or_say(DISK)?;
         std::fs::write(self.home.join(&script), games::hook(name).or_say(BROKEN)?).or_say(DISK)?;
         Ok(self.command(&script))
     }
@@ -798,6 +800,24 @@ pub(crate) fn as_it_is(name: &str, bytes: Vec<u8>) -> Result<Kept> {
 fn addon(inside: Option<&str>, name: &str, bytes: Vec<u8>) -> Result<Kept> {
     const BAD: &str = "This game's add-on is damaged. Its author may have to fix it.";
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).or_say(BAD)?;
+    if let Some((name, folder)) = inside.and_then(|i| i.split_once('=')) {
+        // Its author only publishes what it's made of.
+        let mut packed = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        for i in 0..archive.len() {
+            let mut file = archive.by_index(i).or_say(BAD)?;
+            let path = file.name().split_once('/').map(|p| p.1)
+                .filter(|p| p.get(..folder.len()).is_some_and(|start| start.eq_ignore_ascii_case(folder))) // on Windows, two that only differ in that are one
+                .map(|p| format!("{name}/{}", &p[folder.len()..]));
+            let Some(path) = path.filter(|p| *p != format!("{name}/")) else { continue };
+            if path.ends_with('/') {
+                packed.add_directory(path, zip::write::SimpleFileOptions::default()).or_say(BAD)?;
+            } else {
+                packed.start_file(path, zip::write::SimpleFileOptions::default()).or_say(BAD)?;
+                std::io::copy(&mut file, &mut packed).or_say(BAD)?;
+            }
+        }
+        return addon(None, name, packed.finish().or_say(BAD)?.into_inner());
+    }
     if let Some(inside) = inside {
         let path = archive.file_names().find(|n| n.rsplit('/').next() == Some(inside)).map(String::from).or_say(BAD)?;
         let mut found = vec![];
@@ -1035,6 +1055,10 @@ mod tests {
         assert_eq!(super::addon(None, "Some Game-1.2.apworld", good.clone()).unwrap(), ("some_game.apworld".into(), good.clone()));
         let packed = zip(&[("readme.txt", b""), ("stuff/some_game.apworld", &good)]);
         assert_eq!(super::addon(Some("some_game.apworld"), "all.zip", packed).unwrap().1, good);
+        let made_of = zip(&[("Repo-main/readme.txt", b""), ("Repo-main/worlds/thing/__init__.py", b"1")]);
+        let (name, made) = super::addon(Some("some_game=worlds/thing/"), "main.zip", made_of).unwrap();
+        assert_eq!(name, "some_game.apworld");
+        assert_eq!(zip::ZipArchive::new(std::io::Cursor::new(made)).unwrap().file_names().collect::<Vec<_>>(), ["some_game/__init__.py"]);
         let (name, fixed) = super::addon(None, "x.apworld", zip(&[("some_game\\__init__.py", b"1")])).unwrap();
         assert_eq!(name, "some_game.apworld");
         assert!(zip::ZipArchive::new(std::io::Cursor::new(fixed)).unwrap().by_name("some_game/__init__.py").is_ok());

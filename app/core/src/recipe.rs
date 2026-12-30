@@ -15,7 +15,7 @@ use crate::lobby::{Connection, Patch};
 use crate::{emulators, steam, Error, OrSay, Result};
 
 /// Windows libraries that mods stand in for, so that the game opens them too.
-const STAND_INS: &[&str] = &["dwmapi", "winmm", "dinput8", "dinput", "version", "winhttp", "xinput1_3", "xinput1_4", "xinput9_1_0", "d3d8", "d3d9", "d3d11", "dxgi", "dsound", "dwrite", "xapofx1_5", "hid", "opengl32", "ddraw", "wsock32", "ws2_32", "bink2w64", "binkw32", "lua51", "steam_api", "steam_api64"];
+const STAND_INS: &[&str] = &["dwmapi", "winmm", "dinput8", "dinput", "version", "winhttp", "xinput1_3", "xinput1_4", "xinput9_1_0", "d3d8", "d3d9", "d3d11", "d3d12", "d3dx9_43", "dxgi", "dsound", "dwrite", "xapofx1_5", "hid", "opengl32", "ddraw", "wsock32", "ws2_32", "bink2w64", "binkw32", "lua51", "steam_api", "steam_api64"];
 
 /// A file we put somewhere of the player's, and what was there before.
 #[derive(Debug, Serialize, Deserialize)]
@@ -287,7 +287,7 @@ fn put(get: &Get, name: &str, bytes: &[u8], values: &BTreeMap<&str, String>, bef
         Some(files) => files?,
         None => vec![(PathBuf::from(name), bytes.to_vec())],
     };
-    let there: Vec<_> = files.iter().take(if cfg!(test) { 40 } else { 12 }).map(|(path, _)| path.display().to_string()).collect();
+    let there: Vec<_> = files.iter().take(if cfg!(test) { 150 } else { 12 }).map(|(path, _)| path.display().to_string()).collect();
     if cfg!(test) && files.len() > 1 {
         println!("RECIPE HAS {name}: {there:?}");
     }
@@ -672,6 +672,12 @@ impl Archipelago {
                 let page = as_it_is_spelled(Path::new(&words[1])).display().to_string();
                 wait_for = Some(page.clone());
                 words = vec![values["python"].clone(), self.home.join("frapelago_web.py").display().to_string(), page];
+            } else if first == "page" {
+                // The launcher itself shows it. What comes after is what the page should remember.
+                let us = std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok()).or_say(BROKEN)?;
+                let script = as_it_is_spelled(Path::new(&words[2])).display().to_string();
+                wait_for = Some(script.clone());
+                words = [us.display().to_string(), "--page".into(), words[1].clone(), script, own.join("browser").display().to_string()].into_iter().chain(words.drain(3..)).collect();
             } else if first == "changer" {
                 words.splice(..1, changer.iter().cloned());
             } else if first == "emulator" {
@@ -919,7 +925,8 @@ mod tests {
         }
         let copied = recipe.get.iter().any(|g| g.repo.is_empty() && g.file == "{game}"); // a pretend copy of the game has little in it
         for step in after.into_iter().filter(|_| !copied) {
-            let Some(program) = step["wait_for"].as_str().map(Path::new) else { continue };
+            // some only exist once the player has a file of their own, or did something
+            let Some(program) = step["wait_for"].as_str().filter(|w| !w.contains(['*', '{'])).map(Path::new) else { continue };
             if !program.is_file() {
                 match program.strip_prefix(&folder) {
                     Ok(theirs) => notes.push(format!("opens the game's own {}", theirs.display())),

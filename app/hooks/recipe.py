@@ -46,6 +46,8 @@ def answer(chosen, path, value):
         value = type(now)(value)
     elif isinstance(kind, type) and issubclass(kind, settings.Path):
         value = kind(value)
+    if isinstance(value, settings.Path):
+        type(value).browse = lambda self, **_: self  # some ask even so, every time
     setattr(chosen, key, value)
 
 

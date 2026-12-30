@@ -249,7 +249,43 @@ fn open_invite(handle: &AppHandle, link: String) {
     let _ = handle.emit("invite", ());
 }
 
+/// A web page in a window of its own, with a script its author wrote for players to add to it. Browsers only take those
+/// after installing an extension. What the page keeps, such as where to connect, stays apart for each shared game.
+fn show_page(words: &[String]) {
+    let [address, script, folder, kept @ ..] = words else { return };
+    let address: tauri::Url = address.parse().expect("not a web page");
+    let script = std::fs::read_to_string(script).expect("the page's script is missing");
+    let about = script.split("==/UserScript==").next().unwrap_or_default();
+    let kept: Vec<(&str, &str)> = kept.iter().filter_map(|k| k.split_once('=')).collect();
+    let run = if about.contains("@top-level-await") { format!("(async () => {{\n{script}\n}})()") } else { script.clone() };
+    let when = if about.contains("document-start") { "run()" } else { "document.readyState === 'complete' ? run() : addEventListener('load', run)" };
+    let script = format!("if (location.hostname === {} && !window.frapelago) {{ window.frapelago = true; const kept = {}; for (const [key, value] of kept) if (key[0] !== '#') localStorage.setItem(key, value); SHIMS const run = () => {{\n{run}\n}}; {when}; }}",
+        serde_json::json!(address.host_str()), serde_json::json!(kept));
+    // What browsers' extensions add for such scripts, and typing in where to connect once there's a place for it.
+    const SHIMS: &str = "Object.assign(window, { unsafeWindow: window, GM_info: { script: {} }, GM_addStyle: css => document.head.append(Object.assign(document.createElement('style'), { textContent: css })), \
+        GM_setValue: (key, value) => localStorage.setItem('GM_' + key, JSON.stringify(value)), GM_getValue: (key, other) => JSON.parse(localStorage.getItem('GM_' + key) ?? 'null') ?? other }); \
+        for (const [key, value] of kept.filter(k => k[0][0] === '#')) { const look = setInterval(() => { const box = document.querySelector(key); if (box) { clearInterval(look); box.value = value; \
+        for (const what of ['input', 'change']) box.dispatchEvent(new Event(what, { bubbles: true })); } }, 500); }";
+    let script = script.replace("SHIMS", SHIMS);
+    let folder = std::path::PathBuf::from(folder);
+    let mut context = tauri::generate_context!();
+    context.config_mut().app.windows.clear();
+    context.config_mut().app.with_global_tauri = false;
+    tauri::Builder::default()
+        .setup(move |app| {
+            tauri::WebviewWindowBuilder::new(app, "page", tauri::WebviewUrl::External(address)).title("Frapelago").inner_size(1200.0, 800.0)
+                .data_directory(folder).initialization_script(script).build()?;
+            Ok(())
+        })
+        .run(context)
+        .expect("the window could not be opened");
+}
+
 fn main() {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    if words.first().is_some_and(|w| w == "--page") {
+        return show_page(&words[1..]);
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|handle, _, _| {
             if let Some(window) = handle.get_webview_window("main") {

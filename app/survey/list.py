@@ -27,7 +27,12 @@ def number(name):
     return found
 
 
+LINKS = json.load(open(f"{HERE}/links.json"))
+
+
 def alike(a, b):
+    if LINKS.get(b, {}).get("game") == a:
+        return 2
     other = number(a) != number(b)
     a, b = plain(a), plain(b)
     if a == b:
@@ -235,7 +240,9 @@ def describe(game, addon, report, world):
         told["adult"] = True
     if addon:
         told["addon"] = {"repo": addon["repo"].replace("/blob/", "/raw/"), "file": pattern(addon["file"])}
-        if addon.get("inside"):
+        if "=" in addon.get("inside", ""):
+            told["addon"] = {"repo": addon["repo"], "file": ".*", "inside": addon["inside"]}
+        elif addon.get("inside"):
             told["addon"] = {"repo": addon["repo"], "file": "(?i)" + re.sub(r"(?:\d+[._-])+\d+", r"[\\w.-]+", re.escape(addon["inside"]).replace("\\-", "-").replace("\\.", ".").replace(".", "\x00")).replace("\x00", "\\."), "inside": addon["file"]}
     wanted = [{"setting": f"{world['settings_key']}.{f['name']}", "title": f["about"] or game["game"], "md5s": f["md5s"]} for f in files]
     for file in wanted:
@@ -339,6 +346,8 @@ games = json.load(open(sys.argv[1]))
 listed, notes = {}, []
 for game in games:
     if game["game"] in OWN or any(alike(game["game"], o) == 2 for o in OWN):
+        continue
+    if game["game"] == "The Legend Zelda: Ocarina of Time (Updated, not Ship)":  # another add-on for a game we already have
         continue
     best = choose(game)
     several = len([1 for a in game["addons"].values() for w in a.get("report", {}).get("worlds", [])])

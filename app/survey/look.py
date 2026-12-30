@@ -18,7 +18,9 @@ def attempt(where, work):
         report["errors"].append(f"{where}: {type(error).__name__}: {error}"[:400])
 
 
+import frapelago_mend  # noqa: E402
 import worlds  # noqa: E402
+frapelago_mend.settle()
 from worlds import AutoWorld, Files, LauncherComponents  # noqa: E402
 
 own = lambda module: "custom_worlds" in (getattr(sys.modules.get(module), "__file__", "") or "")  # noqa: E731

@@ -110,7 +110,9 @@ def tidy(addon):
 def fetch(work, part):
     import mods  # only this step needs it
     part, parts = map(int, part.split("/"))
-    games = json.load(open(f"{HERE}/games.json"))[part::parts]
+    # What we found out since about where a game is. Only these are looked at again, because the rest takes hours.
+    links = json.load(open(f"{HERE}/links.json"))
+    games = [{**g, **links[g["game"]], "game": g["game"]} for g in json.load(open(f"{HERE}/games.json")) if g["game"] in links or not links][part::parts]
     releases = {}
     for number, game in enumerate(games):
         folder = f"{work}/{number:03}"
@@ -131,6 +133,19 @@ def fetch(work, part):
                     if name.endswith(".apworld"):
                         add(link, os.path.basename(name), release["tag_name"], archive.read(name), inside=asset["name"])
 
+        if game.get("source"):
+            link = f"https://github.com/{game['source']}/archive/{'refs/heads/' + game['branch'] if game.get('branch') else 'HEAD'}.zip"
+            try:
+                name, path = game["inside"].split("=")
+                packed = io.BytesIO()
+                with zipfile.ZipFile(io.BytesIO(get(link))) as archive, zipfile.ZipFile(packed, "w") as made:
+                    for file in archive.namelist():
+                        inner = file.partition("/")[2]
+                        if inner.lower().startswith(path.lower()) and len(inner) > len(path):
+                            made.writestr(f"{name}/{inner[len(path):]}", archive.read(file))
+                add("=" + link, f"{name}.apworld", "", packed.getvalue(), inside=game["inside"])
+            except Exception as error:
+                told["fetch_errors"].append(f"{link}: {error}")
         direct = game.get("download", "")
         if direct.endswith(".apworld"):
             try:
@@ -237,6 +252,8 @@ def inspect(ap, python, addon=None, game=None):
         os.makedirs(f"{home}/custom_worlds", exist_ok=True)
         os.makedirs(f"{home}/logs", exist_ok=True)
         os.makedirs(f"{home}/output", exist_ok=True)
+        for hook in ("mend", "create", "open", "client"):  # as the launcher does
+            shutil.copy(f"{HERE}/../hooks/{hook}.py", f"{home}/frapelago_{hook}.py")
         if addon:
             # Archipelago only loads an add-on whose file is named after the folder inside it.
             addon["folder"] = tidy(f"{addon['path']}/addon")
@@ -253,10 +270,13 @@ def inspect(ap, python, addon=None, game=None):
             shutil.rmtree(f"{home}/out", ignore_errors=True)
             os.makedirs(f"{home}/out")
             json.dump({"name": "Player", "game": world["game"], world["game"]: {}}, open(f"{home}/in/a.yaml", "w"))
-            start = time.time()
+            start, said = time.time(), ""
             for world["tries"] in range(1, 5):  # items are placed at random, and now and then they don't fit
-                code, said = run([python, "Generate.py", "--player_files_path", f"{home}/in", "--outputpath", f"{home}/out"], home, 400)
-                if "FillError" not in said:
+                if world["tries"] == 4 or "non-" in said:  # some can only share what they have with others
+                    json.dump({"name": "Friend", "game": "Subnautica", "Subnautica": {}}, open(f"{home}/in/b.yaml", "w"))
+                    world["needs_others"] = True
+                code, said = run([python, "frapelago_create.py", "{}", "--player_files_path", f"{home}/in", "--outputpath", f"{home}/out"], home, 400)
+                if "FillError" not in said and ("non-" not in said or world.get("needs_others")):
                     break
             made = glob.glob(f"{home}/out/*.zip")
             world["seconds"] = round(time.time() - start)
@@ -266,6 +286,8 @@ def inspect(ap, python, addon=None, game=None):
                 zipfile.ZipFile(made[0]).extractall(f"{home}/out")
                 clients = [c["name"] for c in report.get("components") or [] if ("CLIENT" in c["type"] or "lient" in c["name"]) and (not c["game"] or c["game"] == world["game"])]
                 world["helpers"] = [helper(home, python, c, world["game"], glob.glob(f"{home}/out/*")) for c in clients[:2]]
+            if os.path.exists(f"{home}/in/b.yaml"):
+                os.remove(f"{home}/in/b.yaml")
             if not world["made"]:
                 lines = [line for line in said.splitlines() if line.strip() and "Press enter" not in line and "EOFError" not in line and "atexit" not in line and "EOF when" not in line]
                 world["why"] = [line[:300] for line in lines if re.match(r"\s*[\w.]*(Error|Exception|Fail\w*)\b", line)][-3:] or lines[-3:]
@@ -278,7 +300,6 @@ def helper(home, python, component, game, made):
     log = {"env": {"PATH": os.environ["PATH"], "HOME": home, "SKIP_REQUIREMENTS_UPDATE": "1", "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1",
                    "PYTHONOPTIMIZE": "1", "DISPLAY": os.environ.get("DISPLAY", ""), "XAUTHORITY": os.environ.get("XAUTHORITY", ""), "LIBGL_ALWAYS_SOFTWARE": "1", "SDL_AUDIODRIVER": "dummy", "BROWSER": "true"},
            "cwd": home, "stdin": subprocess.DEVNULL, "stderr": subprocess.STDOUT, "start_new_session": True}
-    shutil.copy(f"{HERE}/../hooks/client.py", f"{home}/frapelago_client.py")
     patch = next((n for n in made if not n.endswith((".archipelago", ".txt")) and not re.fullmatch(r"AP_\d+\.zip", os.path.basename(n))), "")
     with open(f"{home}/server.log", "w") as server_log, open(f"{home}/client.log", "w") as client_log:
         server = subprocess.Popen([python, "MultiServer.py", next(n for n in made if n.endswith(".archipelago")), "--port", str(port)], stdout=server_log, **log)

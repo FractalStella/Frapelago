@@ -26,7 +26,9 @@ def load():
     import settings
     before, settings.no_gui = settings.no_gui, True
     try:
+        import frapelago_mend
         import worlds  # noqa: F401
+        frapelago_mend.settle()
     finally:
         settings.no_gui = before
 

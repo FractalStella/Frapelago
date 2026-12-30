@@ -309,7 +309,7 @@ def reloaded(name, exe, mod_id, *gets, loader=(), **more):
         open=[["{own}/Reloaded-II.exe", "--launch", "{game}/" + exe]], type_in=True, dotnet="9.0 9.0-x86", **ONLY_WINDOWS, **more)
 
 
-reloaded("Rabbit and Steel", "RabbitSteel.exe", "RnSArchipelago", get("NotNite/RNSReloaded", r"(?i)RNSReloaded[\w.-]*\.(7z|zip)", "{own}/Mods/RNSReloaded"), get("tjwombo/RNSArchipelago", r"RnSArchipelago[\d.]*\.7z", "{own}/Mods/RnSArchipelago"), loader=["RNSReloaded"],
+reloaded("Rabbit and Steel", "RabbitSteel.exe", "RnSArchipelago", get("=https://packages.sewer56.moe/v3/package/rnsreloaded/1.1.23/rnsreloaded.1.1.23.nupkg", ".*", "{own}/Mods/RNSReloaded", only="contentFiles/any/Sewer56.Update/"), get("tjwombo/RNSArchipelago", r"RnSArchipelago[\d.]*\.7z", "{own}/Mods/RnSArchipelago"), loader=["RNSReloaded"],
          once="In the game, make your lobby under the tab called Archipelago.")
 reloaded("LEGO Batman: The Video Game", "LEGOBatman.exe", "LB1_AP_Mod", get("jradcode23/LB1_AP_Mod", r"LB1_AP_Mod[\d.]*\.7z", "{own}/Mods/LB1_AP_Mod"), steam=21000)
 reloaded("LEGO Harry Potter 5-7", "harry2.exe", "legoharrypotter2.archipelago.mod", get("jradcode23/LHP2-Mod", r"LHP2\.Archi\.Mod[\d.]*\.7z", "{own}/Mods/legoharrypotter2.archipelago.mod"), steam=204120)
@@ -621,7 +621,7 @@ steam("Postal 2", steam=223470, get=[get("SmashUniverse64/postal2-archipelago", 
 steam("Grapple Dog", steam=1345860, get=[get("ProfDeCube-org/Archipelago-GrappleDog", r"grappleDogPatch_[\w.]*\.xdelta", "{game}=data.win", changes=True)], **ONLY_WINDOWS)
 steam("Lethal Crisis", steam=2438190, get=[get("HyperGeek7/LethalCrisis-AP", r"lethal-crisis-ap\.zip", "{game}")], first=[["{game}/lc-ap_patcher.exe"]], keep=["{game}/Lethal Crisis.p"], **ONLY_WINDOWS)
 mod("Freedom Planet 2", BEPINEX5["x86"], get("Kuborros/FP2Lib", r"(?i)FP2Lib.*\.(?:zip|7z)", "{game}"), get("Knuxfan24/Freedom-Planet-2-Archipelago", r"Archipelago\.7z", "{game}"), steam=595500)
-steam("Zork: Grand Inquisitor", steam=570680, get=[get("=https://downloads.scummvm.org/frs/scummvm/2.7.1/scummvm-2.7.1-win32-x86_64.zip", ".*", "{own}", only="[^/]*/")], open=[["{own}/scummvm.exe", "--path={game}", "--recursive", "--auto-detect"]], **ONLY_WINDOWS)
+steam("Zork: Grand Inquisitor", steam=570680, get=[get("=https://downloads.scummvm.org/frs/scummvm/2.7.1/scummvm-2.7.1-win32-x86_64.zip", ".*", "{own}", only="(?:scummvm[^/]*/)?")], open=[["{own}/scummvm.exe", "--path={game}", "--recursive", "--auto-detect"]], **ONLY_WINDOWS)
 steam("Elden Ring Nightreign", steam=2622380, open=[["{game}/Game/nightreign.exe"]], write=[{"to": "{game}/Game/steam_appid.txt", "text": "2622380"}], once="Turn off anything online in the game's settings, and make a new save for every game.", **ONLY_WINDOWS)
 mod("VIVIDLOPE", get("EmilyEmmi/VIVIDLOPE-AP", r"VIVIDLOPE-AP\.xdelta", "{game}=data.win", changes=True), steam=2078510)
 steam("Pizza Tower", steam=2231450, get=[get("https://gamebanana.com/mods/598236", r"(?i).*\.(?:zip|7z|xdelta)", "{game}=data.win", changes=True, only=r"(?:.*/)?[^/]*\.xdelta$")])
@@ -705,7 +705,7 @@ hedge("Sonic Generations", 71340, "HE1ML.dll", "absoluteSpacehead/SonicGeneratio
 LOOSE = [{"to": "{game}/loose.txt", "find": r"(?s)\s*\z", "with": "\nmods/sr2ap_core_files\nmods/sr2ap_seed_files\n"}]
 steam("Saints Row 2", steam=9480, get=[get("hoXyy/SaintsRow2Archipelago", r"SR2Archipelago\.zip", "{game}")], patch=get("", "", "{game}/mods", only="(?:mods/)?"), change=LOOSE,
       once="First install the Juiced Patch for this game: kobraworks.com/juiced. It says which file makes the game run on today's computers.", **ONLY_WINDOWS)
-steam("Nubby's Number Factory", steam=3191030, get=[get("UnderminersTeam/UndertaleModTool", r".*UndertaleModToolCLI_Windows\.zip", "{own}/tool"), get("SsL2727/nubbys-number-factory-apworld", r"PatchApItemLockV30_MASTER\.csx", "{own}")],
+steam("Nubby's Number Factory", steam=3191030, get=[get("UnderminersTeam/UndertaleModTool", r".*UndertaleModToolCLI_Windows\.zip", "{own}/tool", only=r"(?:UndertaleModToolCLI[^/]*/)?"), get("SsL2727/nubbys-number-factory-apworld", r"PatchApItemLockV30_MASTER\.csx", "{own}")],
       first=[["{own}/tool/UndertaleModCli.exe", "load", "{game}/data.win", "--scripts", "{own}/PatchApItemLockV30_MASTER.csx", "--output", "{game}/data.win"]], keep=["{game}/data.win"], open=[], **ONLY_WINDOWS)
 steam("Shadow Man Remastered", steam=1413870, get=[get("bropacman/shadow-man-remastered-ap-world", r"shadow_man_ap_companion\.exe", "{own}")], first=[["{own}/shadow_man_ap_companion.exe", "--_run-apply-seed", "{patch}", "--game-dir", "{game}"]],
       open=[["{game}/thoth_x64_patched.exe"]], **ONLY_WINDOWS)
@@ -717,7 +717,7 @@ steam("DOOM: The Dark Ages", steam=3017860, get=[get("FlavorfulGecko5/EntityAtla
 mod("C&C Reloaded", get("Heinki/Reloaded-Randomizer", r"CnCReloadedRandomizer\.exe", "{game}"), program="CnCReloadedClient.exe", open=[["{game}/CnCReloadedRandomizer.exe"]], **ONLY_WINDOWS)
 mod("Garry's Mod (apAdventure)", *[get("FredyH/GWSockets", rf"gmsv_gwsockets_{bits}\.dll", "{game}/garrysmod/lua/bin") for bits in ("win32", "win64")], get("ChrisCj8/gm_ap", r"gmap\.zip", "{game}/garrysmod/addons/gmap"),
     get("ChrisCj8/ap_adventure", r"apadv\.zip", "{game}/garrysmod/addons"), steam=4000, once="In the game, choose the game mode apAdventure at the bottom right, then start a new game.",
-    settings={"gmod_apadv_options.gmodpath": "{game}"}, write=[{"to": "{ap}/gmod_apadv/gmodpath.txt", "text": "{game}"}])
+    write=[{"to": "{ap}/gmod_apadv/gmodpath.txt", "text": "{game}"}])
 mod("Frogmonster", steam=1853760, once="In Steam, right-click the game, press Properties, then Betas, and choose archipelago.")
 SHAPEZ2 = "{user}/AppData/LocalLow/tobspr Games/shapez 2"
 steam("shapez 2", steam=2162800, client="patch", settings={"shapez_2_settings.save_data_folder": SHAPEZ2}, get=[get("BlastSlimey/2hapezipelago", r"2hapezipelago-[\w.-]*\.zip", SHAPEZ2 + "/mods/2hapezipelago")], type_in=True, once="Start a new game and choose the scenario made for Archipelago.")
@@ -769,7 +769,7 @@ mod("Celeste: Strawberry Jam", get("", "{game}", "{own}=Celeste"), get("EverestA
     **{k: v for k, v in RECIPES["Celeste (Open World)"].items() if k in ("first", "open", "open_on_linux", "windows_only")}, once="The first time, in Mod Options, press Install missing dependencies. It gets Strawberry Jam for you, which is large.")
 mod("One Must Fall: 2097", get("stubobis1/openomf", r"openomf-windows\.[\w.-]*\.zip", "{own}", linux=r"openomf-linux\.[\w.-]*\.zip", only=r"(?:openomf[^/]*/)?"), get("", "{game}", "{own}=resources"), program="", open=[["{own}/openomf.exe"]], open_on_linux=[["{own}/openomf"]],
     once="Show Frapelago the folder with your own copy of the game.")
-alone("The Legend of Dragoon", get("Legend-of-Dragoon-Modding/Severed-Chains", r"(?i)Severed_Chains[\w.-]*Windows[\w.-]*\.zip", "{own}", linux=r"(?i)Severed_Chains[\w.-]*Linux[\w.-]*\.zip"), get("pkolb-dev/Archipelagoon", r"archipelagoon\.zip", "{own}/mods"),
+alone("The Legend of Dragoon", get("Legend-of-Dragoon-Modding/Severed-Chains", r"(?i)Severed_Chains[\w.-]*Windows[\w.-]*\.zip", "{own}", linux=r"Severed_Chains_Linux\.tar\.gz"), get("pkolb-dev/Archipelagoon", r"archipelagoon\.zip", "{own}/mods"),
       *[get("", "{file" + n + "}", "{own}/isos") for n in ("", "2", "3", "4")], files=[{"setting": f"frapelago.legend_of_dragoon_{n}", "title": f"The Legend of Dragoon, disc {n} (USA, as a .bin or .iso)"} for n in (1, 2, 3, 4)], program="launch.bat", open_on_linux=[["{own}/launch"]],
       once="In the game's options, open Mods and turn on Archipelagoon.")
 mod("Shivers", get("=https://downloads.scummvm.org/frs/scummvm/2.9.1/scummvm-2.9.1-win32-x86_64.zip", ".*", "{own}/scummvm", only="[^/]*/"), get("Shivers-Randomizer/Shivers-Randomizer", ALL_ZIPS, "{own}/randomizer"), program="",
@@ -808,7 +808,7 @@ def disc(name, version, *gets, **more):
 
 disc("Mario Golf: Toadstool Tour", "USA", get("JackalopeSJ/MGTT-Archipelago", r"(?i)MGTT-(Archipelago-)?[\w.-]*(Patch|Bundle)[\w.-]*\.zip", "{own}", only="(?:.*/)?"),
      first=[["unless", "{own}/game.iso", "{python}", "{own}/mgtt_patch.py", "apply", "{file}", "{own}/*.mgttpatch", "{own}/game.iso"]], open=[["emulator", "{own}/game.iso"]])
-disc("Mario Super Sluggers", "USA", get("MarioManTAW/mss-ap-patcher", r".*\.zip", "{own}", only=r"(?:mss-ap-patcher[^/]*/)?"),
+disc("Mario Super Sluggers", "USA", get("=https://github.com/MarioManTAW/mss-ap-patcher/archive/HEAD.zip", ".*", "{own}", only="[^/]*/"),
      first=[["unless", "{own}/game.wbfs", "{own}/bin/wit{exe}", "extract", "{file}", "-D", "{own}/tmp", "-o", "--psel", "DATA"], ["unless", "{own}/game.wbfs", "{python}", "{own}/patcher.py", "{patch}"],
             ["unless", "{own}/game.wbfs", "{own}/bin/wit{exe}", "copy", "{own}/tmp", "-o", "{own}/game.wbfs"]], open=[["emulator", "{own}/game.wbfs"]])
 disc("The Legend of Zelda: Four Swords Adventure", "USA", get("", "{file}", "{own}=game.iso"), get("Drogebot/ZeldaFSA-APPatcher", r"FSAAPPatcher[\w.-]*\.zip", "{own}", only="(?:.*/)?"), dotnet="10.0",
@@ -832,10 +832,10 @@ disc(BRAWL, "USA, as an .iso", get("=https://www.dropbox.com/s/9288lgppfw39fs3/M
 RECIPES[BRAWL]["settings"] = {"windows sse_settings.dolphin_tool": "{programs}/DolphinTool.exe", "linux sse_settings.dolphin_tool": "{programs}/dolphin-tool"}
 # These randomizers only have a window. It opens with everything filled in.
 PRESS = "A window opens with everything filled in. Press Randomize, wait until it says that it's done, and close it. Then the game opens."
-disc("The Legend of Zelda: The Wind Waker", "USA, as an .iso", get("tanjo3/wwrando", r"(?i).*archipelago.*win.*\.zip", "{own}", linux=r"(?i).*archipelago.*linux.*\.zip", only=r"(?:The Wind Waker Archipelago Randomizer[^/]*/)?"),
+disc("The Legend of Zelda: The Wind Waker", "USA, as an .iso", get("tanjo3/wwrando", r"(?i)wwrando.*-windows\.zip", "{own}", linux=r"(?i)wwrando.*-linux\.zip", only=r"(?:(?:The Wind Waker|wwrando)[^/]*/)?"),
      write=[MADE, {"to": "{own}/settings.txt", "text": "clean_iso_path: '{file}'\noutput_folder: '{own}/made'\nplando_file: '{patch}'\n"}],
      first=[["unless", "{own}/made/*.iso", "{own}/The Wind Waker Archipelago Randomizer{exe}"]], open=[["emulator", "{own}/made/*.iso"]], once=PRESS)
-disc("The Legend of Zelda: Skyward Sword", "USA, version 1.00, as an .iso", get("Battlecats59/SS_APWorld", r"SS_APPatcher[\w.-]*\.zip", "{own}", only="(?:.*/)?"),
+disc("The Legend of Zelda: Skyward Sword", "USA, version 1.00, as an .iso", get("Battlecats59/SS_APWorld", r"SS_APPatcher[\w.-]*\.zip", "{own}", linux=r"(?i)SS_APPatcher[\w.-]*linux[\w.-]*\.(?:zip|tar\.gz)", only="(?:.*/)?"),
      write=[MADE], first=[["unless", "{own}/made/*.iso", "{own}/sspatcher{exe}", "--apssr", "{patch}", "--output-folder", "{own}/made"]], open=[["emulator", "{own}/made/*.iso"]], once="A window opens and asks for your copy of the game. Show it, press Randomize, wait until it says that it's done, and close it. Then the game opens.")
 
 # Nintendo 3DS
@@ -917,3 +917,186 @@ console("retroarch", None, "Landstalker - The Treasures of King Nole", "USA", se
         write=[{"to": "{own}/client_settings.json", "text": '{"host": "{address}", "slot_name": "{name}", "input_rom_path": "{file}", "output_rom_path": "{own}/seeds/"}'}, {"to": "{own}/seeds/.keep", "text": ""}],
         open=[["{own}/randstalker_archipelago.exe"], ["after", "{own}/seeds/*.md", "emulator", "{own}/seeds/*.md"]],
         once="In Landstalker's own window, press Connect and then Build ROM. The game opens when it's done. Then press Connect to emulator there.")
+
+# Web pages that take a script from their players. We show the page with it.
+add("Cookie Clicker", client=None, type_in=True, get=[get("Charlignon/AP_CookieClicker", r"APModCookieClicker\.user\.js", "{own}")],
+    open=[["page", "https://orteil.dashnet.org/cookieclicker/", "{own}/APModCookieClicker.user.js", "host={host}", "port={port}", "name={name}"]], once="In the box at the side of the page, press Connect.")
+add("Idle Loops", client=None, type_in=True, get=[get("=https://raw.githubusercontent.com/IHaveNoFunnyName/IdleLoopsAP/HEAD/idle-loops-ap.user.js", ".*", "{own}")],
+    open=[["page", "https://dmchurch.github.io/omsi-loops/", "{own}/idle-loops-ap.user.js", "APhost={host}", "APport={port}", "APslotName={name}"]], once="At the top right of the page, press Connect.")
+add("Johnny Upgrade", client=None, type_in=True, get=[get("barretg/johnny-upgrade-ap", r"johnny-upgrade-ap\.user\.js", "{own}")],
+    open=[["page", "https://www.coolmathgames.com/0-johnny-upgrade/play", "{own}/johnny-upgrade-ap.user.js", "#ap-ju-server={address}", "#ap-ju-slot={name}"]], once="In the box on the page, press Connect.")
+add("Stick Ranger", client=None, type_in=True, get=[get("Kryen112/AP_Stick_Ranger", r"stick-ranger-archipelago\.user\.js", "{own}")],
+    open=[["page", "https://dan-ball.jp/en/javagame/ranger/", "{own}/stick-ranger-archipelago.user.js"]])
+add("Nonograhmm", open=[["https://nonograhmm.netlify.app/"]], client=None, type_in=True)
+
+MINIT = "{own}/workspace/Minit Vanilla Copy"
+steam("Minit", steam=609490, get=[get("qwint/UFO-50-MOD-LOADER", r"minit_modloader_win\.zip", "{own}/loader"), get("=https://github.com/qwint/archipelago_minit_mod/archive/HEAD.zip", ".*", "{own}/archipelago", only="[^/]*/"),
+                                  get("", "{game}", "{own}/workspace=Minit Vanilla Copy")],
+      write=[{"to": "{own}/workspace/settings.json", "text": '{"GamePath": "{game}", "FirstTimeRun": false, "CopiedVanillaVersion": "1", "CheckForUpdatesAutomatically": false}'}],
+      first=[["unless", "{own}/workspace/Minit Modded Copy/data.win", "{own}/loader/minit Mod Loader.exe", "--headless", "--mod", "{own}/archipelago", "--game-path", "{game}", "--ignore-warnings"]],
+      open=[["{own}/workspace/Minit Modded Copy/minit.exe"]], **ONLY_WINDOWS)
+YOHANE = "{game}/.mods"
+mod("YOHANE THE PARHELION -BLAZE in the DEEPBLUE-", get("SilicDev/YohaneBIDModLoader", r"YohaneBIDModLoader_release\.dll", "{game}=dinput8.dll"), get("SilicDev/YohaneAPMod", r"YohaneAPMod\.zip", YOHANE + "/YohaneAPMod"),
+    get("SilicDev/YohaneAPMod", r"YohaneAPMod\.zip", "{game}", only=r"(?:.*/)?APCpp\.dll$"), steam=2404370, client=None, type_in=False,
+    write=[{"to": YOHANE + "/.modloader/config.ini", "text": "[DEBUG]\nconsole=False\nlog=True\ncrash=True\n\n[Profile]\nactive_mods=YohaneAPMod\n"},
+           {"to": YOHANE + "/YohaneAPMod/config.ini", "text": "[AP Config]\nip={address}\nplayer_name={name}\npsswd=\n"}, {"to": "{game}/steam_appid.txt", "text": "2404370"}])
+add("Gato Roboto B-Side", steam=916730, say=["/auto_patch {game}"], keep=["{game}/data.win"], open=[], then=[["steam"]], windows_only=False, once="Remove the save you have before you start a new shared game.")
+steam("System Shock 2", steam=866570, get=[get("https://codeberg.org/api/v1/repos/Partatio/SS2-Apworld", r"Archipelago\.kpf", "{game}/mods", packed=True)], settings={"ss2_options.ss2_path": "{user}/Saved Games/Nightdive Studios/System Shock 2 Remastered"},
+      once="Play the 25th Anniversary Remaster once before this. In it, press New Game, then Mods, and choose Archipelago.")
+SIMS = "{documents}/Electronic Arts/The Sims 4"
+steam("The Sims 4", steam=1222670, get=[get("Simsipelago/Sims4ArchipelagoMod", r"s4ap\.zip", SIMS + "/Mods"), get("DeviantGameMods/Sims4CommunityLibrary", r"sims4communitylib\.v[\d.]*\.zip", SIMS + "/Mods"), get("=https://lot51.cc/api/mods/927/download/ajax", ".*", SIMS + "/Mods")],
+      settings={"sims4_options.mods_folder": SIMS + "/Mods"}, change=[{"to": SIMS + "/Options.ini", "find": r"scriptmodsenabled\s*=\s*0", "with": "scriptmodsenabled = 1"}, {"to": SIMS + "/Options.ini", "find": r"modsdisabled\s*=\s*1", "with": "modsdisabled = 0"}])
+add("Five Nights at Freddy's Pentalogy", steam=319510, get=[get("EmpressMango/Archipelago-FNaFP", r"FNaF-Pentalogy-Launcher\.exe", "{ap}/FNaF Pentalogy")],
+    settings={"fnafp_options.steam_path": "{game}/..", "fnafp_options.pentalogy_save_path": "{roaming}/MMFApplications"}, say=["first:/auto_patch"], open=[], write=[{"to": "{roaming}/MMFApplications/.frapelago", "text": ""}],
+    once="This uses each of the first five games that you have in Steam. Start the ones you have once before this.", **ONLY_WINDOWS)
+add("LEGO Rock Raiders/Manic Miners", program="ManicMiners.exe", settings={"manicminers.world_options.manic_miners_levels_dir": "{documents}/ManicMiners/Levels", "manicminers.world_options.manic_miners_install_dir": "{game}"}, open=[["{game}/ManicMiners.exe"]],
+    once="Play a level without this first. Then choose the profile called Archipelago. What you unlock is under Community Levels.", **ONLY_WINDOWS)
+steam("Anno 1800", steam=916440, patch=get("", "", "{game}/mods"), settings={"a1800_options.a1800_mods_folder_path": "{game}/mods"}, once="The first time, the game asks whether it may use mods. Say yes. Then start a new free play game with the same extras as in your settings.", **ONLY_WINDOWS)
+steam("Trackmania", steam=2225070, once="First install Openplanet from openplanet.dev. In the game, press F3, open the Plugin Manager and install Archipelago Plugin. It is under Scripts from then on.", **ONLY_WINDOWS)
+steam("Crypt of the NecroDancer", steam=247080, change=[{"to": "{game}/Necrodancer64/config.json", "find": r'("scriptWhitelist"\s*:\s*\[[^\]]*")', "with": '$1,"system.file.Storage","system.network.Client"'}],
+      once="In the game, press Escape, then Customize and Mods, and get Archipelago Redux. Then step on the trap called Archipelago in the lobby and choose Connect.")
+add("osu!", program="osu!.exe", open=[["{game}/osu!.exe"]], say=["/load_keys"], once="On osu.ppy.sh, in your account's settings, make a new application under OAuth. In the window next to the game, type /set_client_id, /set_client_secret and /set_player_id, each with what the page says, and then /save_keys.", **ONLY_WINDOWS)
+steam("MONOMOON", steam=3285880, client=None, type_in=True)
+steam("Fakutori", steam=1459800, client=None, type_in=True)
+add("Prisma Road", program="", open=[["{game}/Prisma*.exe"]], client=None, type_in=True, once="Get version 1.0.6 or newer, which has a mode for Archipelago.", **ONLY_WINDOWS)
+
+YAKUZA_MAKER = """import os, pathlib, shutil, sys
+here = pathlib.Path(__file__).parent
+os.chdir(here)
+sys.path[:0] = [str(here), str(here / "Scripts")]
+for old in [*(here / "AP_PATCH").glob("*.zip"), here / "Gaiden_Rando.zip"]:
+    old.unlink(missing_ok=True)
+shutil.copy(sys.argv[1], here / "AP_PATCH" / "patch.zip")
+import Scripts.archipelago_item_creation, Scripts.replace_items, Scripts.convert
+for step in (Scripts.archipelago_item_creation, Scripts.replace_items, Scripts.convert):
+    step.main()
+shutil.rmtree(sys.argv[2], ignore_errors=True)
+shutil.unpack_archive(here / "Gaiden_Rando.zip", sys.argv[2])
+"""
+GAIDEN = "{game}/runtime/media"
+steam("Yakuza | Like a Dragon Gaiden: The Man Who Erased His Name", steam=2375550, get=[get("SRMM-Studio/ShinRyuModManager", r"ShinRyuModManager-Windows-[\d.]*\.zip", GAIDEN),
+      get("=https://github.com/zorasknight/YakLaDGaiRando/archive/HEAD.zip", ".*", "{own}/randomizer", only="[^/]*/")], write=[{"to": "{own}/randomizer/frapelago.py", "text": YAKUZA_MAKER}],
+      first=[["{python}", "{own}/randomizer/frapelago.py", "{patch}", GAIDEN + "/mods"], [GAIDEN + "/ShinRyuModManager.exe", "--silent"]], open=[["steam"]], **ONLY_WINDOWS)
+LUCAS = "{own}/launcher"
+steam("The Simpsons: Hit & Run", steam=4231510, dotnet="10.0-x86", get=[get("=https://modbakery.donutteam.com/project-branch-version-files/download/6/46/529/580", ".*", LUCAS), get("nmize1/AP-SHARRandomizer", r"SHARAP\.lmlm", LUCAS + "/Mods", packed=True),
+      get("nmize1/AP-SHARRandomizer", r"SHARRandomizer\.zip", "{own}/client")], open=[], settings={"simpsonshitnrun.world_options.sharrandomizer": "{own}/client/SHARRandomizerFrontend.exe", "simpsonshitnrun.world_options.lucas_launcher": LUCAS + "/Lucas' Simpsons Hit & Run Mod Launcher.exe"},
+      once="In Lucas' Mod Launcher, tick Archipelago Randomizer, then press Launch and choose Simpsons.exe in the game's folder.", **ONLY_WINDOWS)
+H2 = "{game}/Ship/ReturnOfModding/plugins/"
+steam("Hades 2 (Rogue)", steam=1145350, get=[get(THUNDER + "Hell2Modding/Hell2Modding/", r"mod\.zip", "{game}/Ship", only="ReturnOfModdingPack/"),
+      *[get(THUNDER + f"{who}/{what}/", r"mod\.zip", f"{H2}{who}-{what}", only="(?:plugins/)?") for who, what in (("LuaENVY", "ENVY"), ("SGG_Modding", "Chalk"), ("SGG_Modding", "ReLoad"), ("SGG_Modding", "SJSON"), ("SGG_Modding", "ModUtil"),
+        ("zerp", "NPCRoomRandomizer"), ("zerp", "Extended_NPC_Encounters"), ("zerp", "DreamDiveTweaks"), ("BrittisH39", "Hades2RogueArchipelago"))]], once="Start a new save in the game.", **ONLY_WINDOWS)
+
+# Games whose add-on we had to look for again, or repair.
+mod("Kingdom Two Crowns", get("Collop1/KTC-Archipelago", r"KTC-Archipelago-v[\w.-]*\.zip", "{game}", only=r"(?:KTC-Archipelago[^/]*/)?"), steam=701160, once="The first time, the game takes a few minutes to open. Start a new campaign of the kind you chose in your settings, then press F2 to connect.")
+steam("Empire Earth", steam=254760, once="If the window next to the game keeps waiting for it, close Frapelago, right-click it and choose Run as administrator. Play The Art of Conquest and start a skirmish alone.", **ONLY_WINDOWS)
+MOMODORA = ("Ham5andw1ch/Momodora-RUtM-Archipelago", r"Momodora[\w.-]*\.zip")
+steam("Momodora: Reverie Under the Moonlight", steam=428550, get=[get("", "{game}/D3DX9_43.dll", "{game}=MomodoraD3DXOriginal.dll"), get(*MOMODORA, "{game}/MomodoraBridge", only=r"(?:.*/)?MomodoraBridge/"), get(*MOMODORA, "{game}", only=r"(?:.*/)?d3dx9_43\.dll$")])
+unity("Lil Gator Game", 1586800, "bepinex5", ("natronium/GatorRando", r"(?i)GatorRando[\w.-]*\.zip"))
+mod("Peaks of Yore", BEPINEX5["x64"], get("Kaden5480/poy-archipelago", ALL_ZIPS, "{game}/BepInEx", only=r"(?:[^/]*/)?(?:BepInEx/)?"), steam=2236070)
+mod("Brutal Orchestra", workshop=[3767731509], steam=1734320, once="In the game, turn on the mod and start the game again. Begin with a new save.")
+mod("One Step From Eden", get("Surreptitious1/OSFE-Archipelago-Client-Mod", ALL_ZIPS, "{game}/OSFE_Data/StreamingAssets/Mods/Archipelago", only=r"(?:[^/]*/)?"), steam=960690, once="In the game's list of mods, turn on Archipelago.")
+mod("ANTONBLAST", get("https://gamebanana.com/mods/686523", r"(?i).*\.(?:zip|7z|rar)", "{game}"), get("https://gamebanana.com/mods/686523", r"(?i).*\.(?:zip|7z|rar)", "{game}=data.win", only=r"(?:.*/)?[^/]*\.xdelta", changes=True), steam=1887400,
+    once="In Steam, right-click the game, press Properties, then Betas, and choose vm_public.")
+mod("Into the Breach", get("itb-community/ITB-ModLoader", ALL_ZIPS, "{game}"), get("Ishigh1/ITB-randomizer-for-AP", r"(?i).*randomizer.*\.zip", "{game}/mods/randomizer", only=r"(?:.*/)?randomizer/"), steam=590380,
+    once="In the game, open Mod Content, then Configure Mods, and turn on the randomizer, modApiExt and memedit. Make a new profile, open the console with the key left of the 1, type makeitso, and start the game again.", **ONLY_WINDOWS)
+mod("Rogue Legacy", get("", "{game}/Content", "{own}/app=Content"), get("ThePhar/RogueLegacyRandomizer", r"(?i)Rogue[\w. -]*Legacy[\w. -]*Randomizer[\w. -]*\.exe", "{own}=Setup.exe"), steam=241600,
+    first=[["unless", "{own}/app/Rogue Legacy Randomizer.exe", "{own}/Setup.exe", "/SILENT", "/NOICONS", "/SUPPRESSMSGBOXES", "/DIR={own}/app"]], open=[["{own}/app/Rogue Legacy Randomizer.exe"]], once="The first time, Windows asks whether its installer may make changes. Say yes.", **ONLY_WINDOWS)
+unity("A Robot Named Fight!", 603530, "bepinex5", ("BetaSprite/Archipelago.ARobotNamedFight", ALL_ZIPS))
+mod("Made in Abyss BSFD", get("UE4SS-RE/RE-UE4SS", UE4SS, "{game}/MadeInAbyss-BSFD/Binaries/Win64"), get("OctoberWolf/MadeInAbyssBSFD-AP", r"(?i)MadeInAbyssMod[\w.-]*\.zip", "{game}/MadeInAbyss-BSFD/Binaries/Win64", only=r"(?:MadeInAbyssMod[^/]*/)?"), steam=1324340,
+    once="Play the game once without this first. The mod is for Deep in Abyss.")
+VOTV = "{game}/VotV/Binaries/Win64"
+mod("Voices of the Void", get("UE4SS-RE/RE-UE4SS", r"UE4SS_v[\d.]+-\d+-g\w+\.zip", VOTV), get("Nathan-R-Og/Archipelago", r"(?i)votv[\w.-]*\.zip", VOTV + "/ue4ss/Mods"), program="VotV.exe", open=[["{game}/VotV.exe"]],
+    once="Start a new story save, pause, press F10, and type connect, the address and your name.", **ONLY_WINDOWS)
+steam("Lingo 2", steam=2523310, open=[])
+add("Sweet Defeat", program="", open=[["{game}/*weet*efeat*.exe"]], client=None, type_in=True, **ONLY_WINDOWS)
+for name, page in {"Clique": "https://clique.pharware.com", "Scrokkpelago": "https://scrokkle.io/ap/", "Tombola": "https://arenes214.itch.io/ap-tombola"}.items():
+    add(name, open=[[page]], client=None, type_in=True)
+# Its page needs Flash, which browsers no longer have. Ours brings a stand-in for it.
+add("Seedling", client=None, type_in=True, write=[{"to": "{own}/flash.user.js", "text": "// ==UserScript==\n// @run-at document-start\n// ==/UserScript==\nconst flash = document.createElement('script'); flash.src = 'https://unpkg.com/@ruffle-rs/ruffle'; (document.head || document.documentElement).append(flash);\n"}],
+    open=[["page", "https://madisonsilver.github.io/seedling/", "{own}/flash.user.js"]])
+
+alone("Castlevania: Symphony of the Night (SymphonyRecomp)", get("BlackLabelHQ/SymphonyRecomp", r"SymphonyRecomp-[\w.-]*-windows-x64\.zip", "{own}", linux=r"SymphonyRecomp-[\w.-]*-linux-x64\.(?:zip|tar\.gz)"),
+      get("Arcadia64/sotn-recomp-archipelago", r"sotn-archipelago-mod\.zip", "{own}/mods", packed=True), program="sotn{exe}", once="The first time, the game asks for your disc from the USA. Then press F1, open Mods and turn on Archipelago.")
+# An original Xbox, which needs three files of the player's before it starts.
+XEMU = "[general]\nshow_welcome = false\n\n[sys.files]\nbootrom_path = '{file2}'\nflashrom_path = '{file3}'\nhdd_path = '{file4}'\neeprom_path = '{own}/eeprom.bin'\n"
+add("Sneak King", get=[get("xemu-project/xemu", r"xemu-win-(?:x86_64-)?release\.zip", "{own}")], files=[{"setting": "sneak_king_options.rom_file", "title": "Sneak King, as an .iso"}, {"setting": "frapelago.xbox_boot", "title": "your Xbox's MCPX boot ROM"},
+    {"setting": "frapelago.xbox_bios", "title": "your Xbox's BIOS"}, {"setting": "frapelago.xbox_disk", "title": "your Xbox's hard disk, as a .qcow2"}], write=[{"to": "{own}/xemu.toml", "text": XEMU}],
+    settings={"sneak_king_options.xemu_path": "{own}/xemu.exe"}, open=[], then=[["{own}/xemu.exe", "-config_path", "{own}/xemu.toml", "-dvd_path", "{made}.iso"]], once="This is a game for the first Xbox. It needs three files from an Xbox of your own, which the guide explains.", **ONLY_WINDOWS)
+# The page that changes the player's game saves it with their downloads. We take it from there.
+FROM_DOWNLOADS = """import os, pathlib, shutil, subprocess, sys, time
+patch, ending, made = sys.argv[1:4]
+folder = pathlib.Path.home() / "Downloads"
+if os.name != "nt":
+    try:
+        folder = pathlib.Path(subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True, text=True).stdout.strip() or folder)
+    except OSError:
+        pass
+folder.mkdir(exist_ok=True)
+began = time.time()
+if os.path.isfile(patch):
+    shutil.copy(patch, folder / ("Frapelago" + os.path.splitext(patch)[1]))
+while time.time() - began < 3600:
+    for file in folder.glob("*" + ending):
+        seen = file.stat()
+        if seen.st_mtime > began:
+            time.sleep(2)
+            if file.stat().st_size == seen.st_size:
+                shutil.move(file, made)
+                sys.exit()
+    time.sleep(1)
+sys.exit("Press Play again once the page gave you the game.")
+"""
+add("Donkey Kong 64", emulator={"kind": "retroarch", "settings": ["core=mupen64plus_next"]}, write=[{"to": "{own}/take.py", "text": FROM_DOWNLOADS}],
+    first=[["unless", "{own}/game.z64", "https://dk64randomizer.com/randomizer"], ["unless", "{own}/game.z64", "{python}", "{own}/take.py", "{patch}", ".z64", "{own}/game.z64"]], open=[["emulator", "{own}/game.z64"]],
+    once="A page opens. Choose Generate from Patch File, show it your own Donkey Kong 64 from the USA and the file called Frapelago in your downloads, and press Generate Seed. The game opens when the page is done.")
+
+# These patchers only have a window. It takes the player's copy, and this game's patch out of their Downloads folder.
+WITH_WINDOW = """import os, pathlib, shutil, subprocess, sys, time
+patch, ending, made, program = sys.argv[1:5]
+folder = pathlib.Path.home() / "Downloads"
+folder.mkdir(exist_ok=True)
+began, own = time.time(), pathlib.Path(program).parent
+shutil.copy(patch, folder / ("Frapelago" + os.path.splitext(patch)[1]))
+subprocess.run([program], cwd=own)
+found = [f for place in (folder, own) for f in place.rglob("*" + ending) if f.stat().st_mtime > began]
+if not found:
+    sys.exit("Press Play again, and close the window only once it says that it's done.")
+shutil.move(max(found, key=lambda f: f.stat().st_mtime), made)
+"""
+
+
+def with_window(name, version, get, program, once):
+    disc(name, version, get, write=[{"to": "{own}/window.py", "text": WITH_WINDOW}], windows_only=True, once=once + " When it says that it's done, close it. Then the game opens.",
+         first=[["unless", "{own}/game.iso", "{python}", "{own}/window.py", "{patch}", ".iso", "{own}/game.iso", "{own}/" + program]], open=[["emulator", "{own}/game.iso"]])
+
+
+with_window("PokéPark Wii: Pikachu's Adventure", "as an .iso", get("Mekurushi/pokeparkrando", r"pokeparkrando-windows-x86_64\.zip", "{own}", only="(?:.*/)?"), "pokeparkrando.exe",
+            "A window opens. Press Use suggested, import your own copy of the game, choose the patch file called Frapelago in your downloads, and press Create patched ISO.")
+with_window("Chibi Robo! Plug into Adventure", "USA, as an .iso", get("EverydaySimpleDev/Chibi-Robo-Randomizer", r"(?i)[\w.-]*\.zip", "{own}", only="(?:.*/)?"), "Chibi-Robo Unplugged.exe",
+            "A window opens. Press Open ISO and show it your own copy of the game, Browse and choose your downloads folder, Open AP and choose the file called Frapelago in your downloads, and then Randomize.")
+disc("Final Fantasy: Crystal Chronicles", "USA, as an .iso", get("=https://github.com/EverydaySimpleDev/Final-Fantasy-Crystal-Chronicles-Randomizer/archive/HEAD.zip", ".*", "{own}", only="[^/]*/"),
+     first=[["unless", "{own}/game.iso", "{python}", "-c", "import shutil, sys; shutil.copyfile(*sys.argv[1:])", "{file}", "{own}/new.iso"],
+            ["unless", "{own}/game.iso", "{python}", "{own}/randomizer.py", "ap-hybrid", "{own}/new.iso", "--ref", "{file}", "--ffcc", "{patch}"],
+            ["unless", "{own}/game.iso", "{python}", "-c", "import os, sys; os.replace(*sys.argv[1:])", "{own}/new.iso", "{own}/game.iso"]], open=[["emulator", "{own}/game.iso"]])
+TWILIGHT = "https://github.com/zsrtp/SaveFileHacker/releases/download/1.3/GZ2E01_REL_Loader_v2.gci"
+disc("The Legend of Zelda: Twilight Princess", "GameCube version, USA", get("=" + TWILIGHT, ".*", "{own}/saves/gamecube"), write=[{"to": "{own}/take.py", "text": FROM_DOWNLOADS}],
+     first=[["unless", "{own}/saves/gamecube/seed.gci", "https://ap.tprandomizer.com/"], ["unless", "{own}/saves/gamecube/seed.gci", "{python}", "{own}/take.py", "{patch}", ".gci", "{own}/saves/gamecube/seed.gci"]],
+     once="A page opens. Under AP File Upload, choose the file called Frapelago in your downloads, press Get Download Link, and download. The game opens when that's done. In the game, start the save file called REL Loader first.")
+# Its program reads what we answer here instead of asking, and wants a save file to be there already.
+MARIO_KART = """import builtins, json, pathlib, runpy, shutil, sys, urllib.parse
+ap, own, name, address = sys.argv[1:5]
+client = pathlib.Path(own, "MKWii Client")
+save = pathlib.Path(own, "saves/wii/title/00010004/524d4350/data/rksys.dat")
+if not save.exists():
+    save.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(client / "Saves/Empty Save/rksys.dat", save)
+settings = {"save_path": str(save), "remind_backup": False, "tracker_auto_launch": True}
+(client / "mkwii_ap_config.json").write_text(json.dumps(settings))
+builtins.input = lambda *asked: "y"
+sys.path[:0] = [str(client), ap]
+sys.argv = ["mkwii_client.py", "--connect", f"archipelago://{urllib.parse.quote(name)}@{address}"]
+runpy.run_path(str(client / "mkwii_client.py"), run_name="__main__")
+"""
+disc("Mario Kart Wii", "Europe", get("=https://github.com/toent/Archipelago-MKWii/archive/HEAD.zip", ".*", "{own}", only="[^/]*/(?:worlds/mkwii/)"), client=None, write=[{"to": "{own}/play.py", "text": MARIO_KART}],
+     open=[["{python}", "{own}/play.py", "{ap}", "{own}", "{name}", "{address}"], ["emulator", "{file}"]], once="In the game, use the license at the top left.")
+disc("Codename: Kids Next Door, Operation: VIDEOGAME", "USA, as an .iso", get("themasterzuku-debug/knd_apworld", r"knd_apworld_final\.zip", "{own}", only="to be found out"), client=None, type_in=True)

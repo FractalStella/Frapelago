@@ -51,7 +51,8 @@ pub struct Release {
     pub repo: String,
     /// Pattern the file's whole name has to match.
     pub file: String,
-    /// For add-ons that come in a zip with other things: the add-on's name inside it.
+    /// For add-ons that come in a zip with other things: the add-on's name inside it. Or, for ones whose author only
+    /// publishes what they're made of: a name for it, `=`, and the folder in the project that it's in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inside: Option<String>,
 }
@@ -137,7 +138,8 @@ pub struct Recipe {
     /// `unless` and a file for what only has to happen while that isn't there.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub first: Vec<Vec<String>>,
-    /// What to open, each with its arguments: a file, a web page, `steam` or `emulator`. The last one is the game.
+    /// What to open, each with its arguments: a file, a web page, `steam`, `emulator` or `page` for a
+    /// web page with a script added to it. The last one is the game.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub open: Vec<Vec<String>>,
     /// What to open after that program did as it was told, for games it makes a changed copy of. Starts with `after` and a

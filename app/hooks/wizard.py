@@ -16,9 +16,11 @@ sys.stdout = sys.stderr
 
 import settings  # noqa: E402
 settings.no_gui = True  # some add-ons ask for a file as soon as they load
+import frapelago_mend  # noqa: E402
 from BaseClasses import CollectionState, MultiWorld  # noqa: E402
 from Options import Choice, NamedRange, Range, Removed, Toggle, Visibility, get_option_groups  # noqa: E402
 from worlds import AutoWorld  # noqa: E402
+frapelago_mend.settle()
 
 world_type = AutoWorld.AutoWorldRegister.world_types[sys.argv[1]]
 types = world_type.options_dataclass.type_hints

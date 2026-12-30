@@ -50,8 +50,9 @@ jobs:
       - name: Test, with the real games
         if: matrix.part == 'games'
         working-directory: app
-        env: { FRAPELAGO_SERVER: "http://localhost:8788", FRAPELAGO_TEST_PLAY: "1", SDL_AUDIODRIVER: dummy, ALSOFT_DRIVERS: "null", LIBGL_ALWAYS_SOFTWARE: "1" }
+        env: { GH_TOKEN: "${{ github.token }}", FRAPELAGO_GITHUB: "http://127.0.0.1:8789", FRAPELAGO_SERVER: "http://localhost:8788", FRAPELAGO_TEST_PLAY: "1", SDL_AUDIODRIVER: dummy, ALSOFT_DRIVERS: "null", LIBGL_ALWAYS_SOFTWARE: "1" }
         run: |
+          python tools/github.py &
           if [ "$RUNNER_OS" = Windows ]; then
             FRAPELAGO_RUNTIME="$(cygpath -m "$PWD/runtime")" cargo test -p frapelago-core -- --nocapture --test-threads 1
           else

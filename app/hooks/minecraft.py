@@ -225,8 +225,14 @@ def serve():
         rules["difficulty"] = about["world_difficulty"]
     (folder / "server.properties").write_text("".join(f"{k}={v}\n" for k, v in rules.items()))
     (folder / "eula.txt").write_text("eula=true\n")  # the player was told so before they pressed Play
+    shutil.rmtree(folder / "crash-reports", ignore_errors=True)
     server = subprocess.Popen([run, "-Xmx2G", f"@{args}", "nogui"], cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     said = []
+
+    def why():
+        """What it says about itself when it falls over, or else its last words."""
+        reports = sorted((folder / "crash-reports").glob("*.txt"), key=os.path.getmtime)
+        return "\n" + (reports[-1].read_text(encoding="utf-8", errors="replace")[:1800] if reports else "".join(said[-15:]))
 
     def saying():
         for line in server.stdout:
@@ -238,7 +244,7 @@ def serve():
             if re.search(r": Done \(", line):
                 break
         else:
-            sys.exit("Minecraft's world didn't start. Press Play again.\n" + "".join(said[-15:]))
+            sys.exit("Minecraft's world didn't start. Press Play again." + why())
         import threading
         threading.Thread(target=lambda: [None for _ in saying()], daemon=True).start()
         minecraft_home = home()
@@ -250,7 +256,7 @@ def serve():
         if CHECK:
             time.sleep(10)
             if server.poll() is not None:
-                sys.exit("Minecraft's world closed right after it started.\n" + "".join(said[-15:]))
+                sys.exit("Minecraft's world closed right after it started." + why())
         else:
             open_launcher()
             wait_for_player(server, str(own_folder))
