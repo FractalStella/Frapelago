@@ -1,9 +1,9 @@
 //! Runs the copy of Archipelago that ships inside Frapelago. Players never see it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -704,6 +704,11 @@ impl Archipelago {
         std::fs::write(self.data.join("game-files.json"), json!(files).to_string()).or_say(DISK)
     }
 
+    /// Take in a mod the player just downloaded from its own page, once it's all there. True if it was.
+    pub fn notice(&self, wanted: &GameFile, downloads: &Path, waiting: &mut Waiting) -> bool {
+        arrived(wanted, downloads, waiting).is_some_and(|file| self.show_file(wanted, &file).is_ok())
+    }
+
     /// Where a Steam game is on this computer, if it is.
     pub fn installed(&self, about: &games::Steam) -> Option<steam::Installed> {
         let shown = std::fs::read_to_string(self.data.join(format!("steam/{}.txt", about.app))).ok().map(PathBuf::from);
@@ -1167,6 +1172,49 @@ fn unpack_dolphin(bytes: Vec<u8>, folder: &Path, url: &str) -> Result<()> {
     std::fs::write(folder.join("frapelago.txt"), url).or_say(DISK)
 }
 
+/// A download we look out for, from when its page was opened.
+pub struct Waiting {
+    since: SystemTime,
+    /// The files that came since: how they looked last time, and whether we looked inside that already.
+    seen: HashMap<PathBuf, (u64, SystemTime, bool)>,
+}
+
+impl Waiting {
+    pub fn new() -> Self {
+        Self { since: SystemTime::now() - Duration::from_secs(2), seen: HashMap::new() } // some disks only count in twos
+    }
+}
+
+/// The download we wait for, if it's there and finished. Nothing older than the wait is opened, and nothing that is still growing.
+fn arrived(wanted: &GameFile, downloads: &Path, waiting: &mut Waiting) -> Option<PathBuf> {
+    // Nexus Mods puts the mod's number in the name of each file. Without it, another mod with the same kind of files could pass.
+    let number = wanted.page.as_ref().and_then(|p| p.split_once("nexusmods.com/")?.1.split_once("/mods/")).map(|(_, rest)| format!("-{}-", rest.chars().take_while(char::is_ascii_digit).collect::<String>()));
+    for entry in std::fs::read_dir(downloads).ok()?.flatten() {
+        let (path, name) = (entry.path(), entry.file_name().to_string_lossy().to_lowercase());
+        let Ok(about) = entry.metadata() else { continue };
+        let Ok(changed) = about.modified() else { continue };
+        let came = about.created().map_or(changed, |c| c.max(changed)); // some browsers keep the date the file had on the site
+        let unfinished = [".part", ".crdownload", ".download", ".tmp", ".opdownload"].iter().any(|e| name.ends_with(e));
+        if !about.is_file() || came < waiting.since || unfinished || about.len() == 0 || about.len() > 2 << 30 || number.as_ref().is_some_and(|n| !name.contains(n)) {
+            continue;
+        }
+        let before = waiting.seen.insert(path.clone(), (about.len(), changed, false));
+        match before {
+            Some((size, when, looked)) if (size, when) == (about.len(), changed) => {
+                if !looked {
+                    let Ok(bytes) = std::fs::read(&path) else { continue }; // the browser or a virus scanner still has it
+                    if holds(wanted, &name, &bytes) {
+                        return Some(path);
+                    }
+                }
+                waiting.seen.insert(path, (size, when, true));
+            }
+            _ => {} // new, or still growing: look again next time
+        }
+    }
+    None
+}
+
 /// Whether a download is the one that was asked for.
 fn holds(wanted: &GameFile, name: &str, bytes: &[u8]) -> bool {
     let Some(has) = wanted.has.as_ref().and_then(|h| regex::Regex::new(&format!("(?i)^(?:.*/)?(?:{h})$")).ok()) else { return true };
@@ -1186,6 +1234,38 @@ mod tests {
         std::fs::write(&cue, "FILE \"Game.bin\" BINARY\r\n  TRACK 01 MODE2/2352\r\n").unwrap();
         let ours = std::fs::read_to_string(own_name(&cue, &play, "game CODE").unwrap()).unwrap();
         assert_eq!(ours, format!("FILE \"{}\" BINARY\r\n  TRACK 01 MODE2/2352\r\n", folder.path().join("Game.bin").display()));
+    }
+
+    #[test]
+    fn downloads_are_noticed() {
+        let folder = tempfile::tempdir().unwrap();
+        let (downloads, ap) = (folder.path().join("Downloads"), Archipelago::new(folder.path(), &folder.path().join("data")));
+        std::fs::create_dir_all(&downloads).unwrap();
+        std::fs::create_dir_all(folder.path().join("data")).unwrap();
+        let zip = |inside: &str| {
+            let mut zip = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+            zip.start_file(inside, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.finish().unwrap().into_inner()
+        };
+        let wanted: GameFile = serde_json::from_value(json!({ "setting": "frapelago.a", "title": "the mod", "page": "https://www.nexusmods.com/some/mods/33?tab=files", "has": "SubModule\\.xml" })).unwrap();
+        let good = zip("Mod/SubModule.xml");
+        std::fs::write(downloads.join("Old-33-1-0.zip"), &good).unwrap();
+        let mut waiting = Waiting { since: SystemTime::now() + Duration::from_secs(60), seen: HashMap::new() };
+        for _ in 0..3 { assert!(!ap.notice(&wanted, &downloads, &mut waiting), "that was there before") }
+        std::fs::remove_file(downloads.join("Old-33-1-0.zip")).unwrap();
+
+        let mut waiting = Waiting::new();
+        std::fs::write(downloads.join("Other-34-1-0.zip"), &good).unwrap(); // another mod
+        std::fs::write(downloads.join("Extra-33-1-0.zip"), zip("readme.txt")).unwrap(); // another file of this one
+        std::fs::write(downloads.join("Mod-33-1-0.zip.part"), &good).unwrap();
+        std::fs::write(downloads.join("Mod-33-1-0.zip"), &good[..good.len() / 2]).unwrap();
+        for _ in 0..3 { assert!(!ap.notice(&wanted, &downloads, &mut waiting)) }
+        std::fs::write(downloads.join("Mod-33-1-0.zip"), &good).unwrap();
+        assert!(!ap.notice(&wanted, &downloads, &mut waiting), "it could still be growing");
+        assert!(ap.notice(&wanted, &downloads, &mut waiting));
+        std::fs::remove_dir_all(&downloads).unwrap();
+        assert!(ap.files()["frapelago.a"].is_file(), "ours stays when the downloads are emptied");
+        assert!(!ap.notice(&wanted, &downloads, &mut Waiting::new()), "no such folder");
     }
 
     #[test]

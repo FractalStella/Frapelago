@@ -104,9 +104,9 @@ function getIt(needs, game, main) {
   if (needs.workshop?.length) return el("div", { className: "missing" }, el("p", {}, `${game} needs ${needs.workshop.length > 1 ? "these add-ons" : "an add-on"} from Steam's Workshop. Press Subscribe on the page that opens. This page notices when it's there.`),
     ...needs.workshop.map((id, i) => action(needs.workshop.length > 1 ? `Open add-on ${i + 1}` : "Open it in Steam", "Opening Steam…", () => invoke("open_workshop", { id }), main)));
   const elsewhere = needs.files.find(f => f.page);
-  if (elsewhere) return el("div", { className: "missing" }, el("p", {}, `${game} needs ${elsewhere.title}. Only its own site can give it to you, for free, and you may have to sign in there. Download it, then pick the file here. You only have to do this once.`),
-    action("1. Open its page", "Opening your browser…", () => invoke("open_file_page", { game, setting: elsewhere.setting }), main),
-    action("2. Pick the download", "Pick the file…", () => invoke("pick_file", { game, setting: elsewhere.setting }), main));
+  if (elsewhere) return el("div", { className: "missing" }, el("p", {}, `${game} needs ${elsewhere.title}. Only its own site can give it to you, for free, and you may have to sign in there. Open the page and download it. This page notices when it's in your Downloads folder and puts it in the right place. You only have to do this once.`),
+    action("Open its page", "Opening your browser…", () => invoke("open_file_page", { game, setting: elsewhere.setting }), main),
+    action("I have it, pick it myself", "Pick the file…", () => invoke("pick_file", { game, setting: elsewhere.setting }), "link"));
   if (needs.files.length) return el("div", { className: "missing" }, el("p", {}, "This game needs your own copy, as a file on this computer. You only have to show it once."),
     ...needs.files.map(file => action(`Pick ${file.title}`, "Pick the file…", () => invoke("pick_file", { game, setting: file.setting }), main)));
   return null;

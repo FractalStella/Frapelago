@@ -1,9 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! The window around `frapelago-core`. Each command here is one thing a player can do.
 
-use std::sync::Mutex;
+use std::{collections::HashMap, sync::Mutex};
 
-use frapelago_core::{archipelago::Archipelago, games::{self, Game, GameFile, Play}, lobby::{clean_code, Connection, Lobby, Server}, steam, store::{Saved, Store}, Error, Result};
+use frapelago_core::{archipelago::{Archipelago, Waiting}, games::{self, Game, GameFile, Play}, lobby::{clean_code, Connection, Lobby, Server}, steam, store::{Saved, Store}, Error, Result};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -16,6 +16,8 @@ struct App {
     /// Creating a game and starting one both touch the same files, so they take turns.
     busy: tokio::sync::Mutex<()>,
     invite: Mutex<Option<String>>,
+    /// The mods whose page the player opened, by their setting. We look for them in the downloads.
+    waiting: Mutex<HashMap<String, Waiting>>,
 }
 
 #[tauri::command]
@@ -125,7 +127,7 @@ struct Needs {
 }
 
 #[tauri::command]
-async fn needs(app: State<'_, App>, game: String) -> Result<Needs> {
+async fn needs(handle: AppHandle, app: State<'_, App>, game: String) -> Result<Needs> {
     let game = games::find(&game)?;
     let (steam, folder, windows, workshop) = match &game.play {
         Play::Steam(about) => (app.archipelago.installed(about).is_none(), false, false, vec![]),
@@ -136,6 +138,14 @@ async fn needs(app: State<'_, App>, game: String) -> Result<Needs> {
         _ => (false, false, false, vec![]),
     };
     let place = match &game.play { Play::Recipe(recipe) => recipe.place.clone(), _ => None };
+    // This is asked every other second, so when something else is going on, the next time will do.
+    if let (Ok(_turn), Ok(mut waiting), Ok(downloads)) = (app.busy.try_lock(), app.waiting.try_lock(), handle.path().download_dir()) {
+        for file in app.archipelago.missing(&game) {
+            if waiting.get_mut(&file.setting).is_some_and(|w| app.archipelago.notice(&file, &downloads, w)) {
+                waiting.remove(&file.setting);
+            }
+        }
+    }
     Ok(Needs { steam, folder, place, windows, workshop, files: app.archipelago.missing(&game) })
 }
 
@@ -203,7 +213,11 @@ fn open_page(game: String, files: bool) -> Result<()> {
 fn open_file_page(app: State<'_, App>, game: String, setting: String) -> Result<()> {
     let file = app.archipelago.missing(&games::find(&game)?).into_iter().find(|f| f.setting == setting);
     match file.and_then(|f| f.page).filter(|p| p.starts_with("https://")) {
-        Some(page) => steam::open(&page),
+        Some(page) => {
+            steam::open(&page)?;
+            app.waiting.lock().unwrap().entry(setting).or_insert_with(Waiting::new);
+            Ok(())
+        }
         None => Err(Error("This has no page to open.".into())),
     }
 }
@@ -344,6 +358,7 @@ fn main() {
                 store: Store::new(&data),
                 archipelago: Archipelago::new(&runtime, &data),
                 busy: Default::default(),
+                waiting: Default::default(),
                 invite: Default::default(),
             });
             app.state::<App>().archipelago.tidy();
