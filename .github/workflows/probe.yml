@@ -15,9 +15,9 @@ jobs:
     steps:
       - run: |
           import socket
-          for name in ["127.000.000.01", "127.000.000.1", "127.0.0.01", "127.0.0.001", "127.00.0.1", "127.000.0.1", "0x7f.0x0.0x0.1", "0x7f.0.0.0x001", "0x00007f.0.0.1", "0x7f.0x00000.1", "0x7f.0x0000001", "0177.0.0.00001", "0177.000.000.1", "00000000177.1", "000000000177.1", "0x000000007f.1", "127.0x000000.1", "127.0.0x0000.1", "127.0x00.0x0.1", "127.0.0.0x0001", "127.0x00000001", "0x000007F00001", "0x00007F000001", "02130706433", "2130706433", "abcd.localhost", "abcde.localhost"]:
+          for name in ["[0:0:0:0:0::1]", "0:0:0:0:0:0::1", "[::1]", "localhost     ", "localhost.....", "localhost.", "127.0.0.1", "127.0.0.1     ", "127.0.0.1.....", "LOCALHOST", "     localhost", socket.gethostname(), "localhost.local"]:
               try:
                   found = socket.getaddrinfo(name, 38281, type=socket.SOCK_STREAM)
-                  print("PROBE", len(name), name, found[0][4][0])
+                  print("PROBE", len(name), repr(name), found[0][4][0])
               except OSError as error:
-                  print("PROBE", len(name), name, "no", error)
+                  print("PROBE", len(name), repr(name), "no", error)
