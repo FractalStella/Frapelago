@@ -16,6 +16,6 @@ try {
   await press(/^APQuest/); await page.locator(".checks b").waitFor(); await picture();
   await press("Skip, use the defaults"); await press(/^Start$/);
   await page.getByRole("heading", { name: "Ready to play" }).waitFor(); await page.waitForTimeout(1500); await picture();
-  await press("Play"); await page.waitForTimeout(40_000);
+  await press(/^Play$/); await page.waitForTimeout(40_000);
   if (await page.locator("#error").isVisible()) throw new Error(await page.locator("#error").textContent());
 } finally { await picture(); await browser.close(); }

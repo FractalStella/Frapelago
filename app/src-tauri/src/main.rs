@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Mutex};
 
-use frapelago_core::{archipelago::{Archipelago, Waiting}, games::{self, Game, GameFile, Play}, lobby::{clean_code, Connection, Lobby, Server}, steam, store::{Saved, Store}, Error, Result};
+use frapelago_core::{archipelago::{Archipelago, Heard, Waiting}, games::{self, Game, GameFile, Play}, lobby::{clean_code, Connection, Lobby, Server}, steam, store::{Saved, Store}, Error, Result};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -18,6 +18,8 @@ struct App {
     invite: Mutex<Option<String>>,
     /// The mods whose page the player opened, by their setting. We look for them in the downloads.
     waiting: Mutex<HashMap<String, Waiting>>,
+    /// How large the window was before it became the small one that stays in front of the game.
+    before: Mutex<Option<(tauri::PhysicalSize<u32>, bool)>>,
 }
 
 #[tauri::command]
@@ -124,6 +126,8 @@ struct Needs {
     /// Mods from Steam's Workshop the player still has to press Subscribe for.
     workshop: Vec<u64>,
     files: Vec<GameFile>,
+    /// For the mods whose page was opened: what came into the downloads folder so far.
+    heard: HashMap<String, Heard>,
 }
 
 #[tauri::command]
@@ -143,10 +147,15 @@ async fn needs(handle: AppHandle, app: State<'_, App>, game: String) -> Result<N
         for file in app.archipelago.missing(&game) {
             if waiting.get_mut(&file.setting).is_some_and(|w| app.archipelago.notice(&file, &downloads, w)) {
                 waiting.remove(&file.setting);
+                if let Some(window) = handle.get_webview_window("main") { // they're still looking at their browser
+                    let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+                }
             }
         }
     }
-    Ok(Needs { steam, folder, place, windows, workshop, files: app.archipelago.missing(&game) })
+    let files = app.archipelago.missing(&game);
+    let heard = app.waiting.lock().unwrap().iter().filter(|(s, _)| files.iter().any(|f| f.setting == **s)).map(|(s, w)| (s.clone(), w.heard.clone())).collect();
+    Ok(Needs { steam, folder, place, windows, workshop, files, heard })
 }
 
 /// What the host still has to show us before this shared game can be created: files, and whose game each is for.
@@ -222,6 +231,53 @@ fn open_file_page(app: State<'_, App>, game: String, setting: String) -> Result<
     }
 }
 
+/// Open a site that our own words about a game name.
+#[tauri::command]
+fn open_link(game: String, link: String) -> Result<()> {
+    match games::find(&game)?.play {
+        Play::Recipe(recipe) if link.contains('.') && recipe.once.as_ref().is_some_and(|o| o.contains(&link)) => steam::open(&format!("https://{link}")),
+        _ => Err(Error("This has no page to open.".into())),
+    }
+}
+
+/// The window where Steam keeps a game's betas and cloud saves.
+#[tauri::command]
+fn steam_properties(game: String) -> Result<()> {
+    steam::ask(&format!("gameproperties/{}", steam_app(&games::find(&game)?)?))
+}
+
+fn steam_app(game: &Game) -> Result<u32> {
+    match &game.play {
+        Play::Steam(about) => Some(about.app),
+        Play::Recipe(recipe) => recipe.steam,
+        _ => None,
+    }.ok_or(Error("That game doesn't come from Steam.".into()))
+}
+
+/// A small window that stays in front of the game, for what the player has to type in it. Or back to how it was.
+#[tauri::command]
+fn float(window: tauri::WebviewWindow, app: State<App>, on: bool) -> Result<()> {
+    let mut before = app.before.lock().unwrap();
+    let (size, least) = if on {
+        if before.is_none() {
+            *before = Some((window.inner_size().unwrap_or(tauri::PhysicalSize::new(960, 680)), window.is_maximized().unwrap_or(false)));
+        }
+        let _ = window.unmaximize();
+        (tauri::Size::Logical(tauri::LogicalSize::new(420.0, 380.0)), tauri::LogicalSize::new(320.0, 200.0))
+    } else {
+        let (size, large) = before.take().unwrap_or((tauri::PhysicalSize::new(960, 680), false));
+        if large {
+            let _ = window.maximize();
+        }
+        (tauri::Size::Physical(size), tauri::LogicalSize::new(640.0, 520.0))
+    };
+    window.set_min_size(Some(least)).and_then(|_| window.set_always_on_top(on)).map_err(|_| Error("The window can't do that here.".into()))?;
+    if !window.is_maximized().unwrap_or(false) {
+        let _ = window.set_size(size);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn open_workshop(id: u64) -> Result<()> {
     steam::ask(&format!("url/CommunityFilePage/{id}"))
@@ -245,12 +301,7 @@ async fn save_patch(handle: AppHandle, app: State<'_, App>, code: String) -> Res
 
 #[tauri::command]
 fn get_in_steam(game: String) -> Result<()> {
-    let app = match games::find(&game)?.play {
-        Play::Steam(about) => Some(about.app),
-        Play::Recipe(recipe) => recipe.steam,
-        _ => None,
-    };
-    steam::ask(&format!("install/{}", app.ok_or(Error("That game doesn't come from Steam.".into()))?))
+    steam::ask(&format!("install/{}", steam_app(&games::find(&game)?)?))
 }
 
 /// Let the player show us where a game is. False if they changed their mind.
@@ -359,6 +410,7 @@ fn main() {
                 archipelago: Archipelago::new(&runtime, &data),
                 busy: Default::default(),
                 waiting: Default::default(),
+                before: Default::default(),
                 invite: Default::default(),
             });
             app.state::<App>().archipelago.tidy();
@@ -378,7 +430,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, needs_to_create, pick_file, pick_settings, pick_made, open_page, open_workshop, open_file_page, connection, save_patch, get_in_steam, find_myself, play
+            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, needs_to_create, pick_file, pick_settings, pick_made, open_page, open_workshop, open_link, steam_properties, float, open_file_page, connection, save_patch, get_in_steam, find_myself, play
         ])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");

@@ -6,6 +6,7 @@ and Archipelago reads that with a restricted loader.
 """
 from __future__ import annotations
 
+import ast
 import asyncio
 import collections
 import hashlib
@@ -101,6 +102,67 @@ def digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+class Log:
+    """What goes on in a running game, from what Archipelago writes down about it."""
+    NEWS = 5  # finds we remember
+
+    def __init__(self, path: Path, players: dict[str, str]):
+        self.path, self.at = path, 0
+        self.games = players  # by slug
+        self.playing: collections.Counter = collections.Counter()
+        self.won: set[str] = set()
+        self.found: collections.deque = collections.deque(maxlen=self.NEWS)
+        self.finds = 0
+        self.refused: dict[str, tuple[float, str]] = {}
+        who = "(?:.{0,40} \\()?(" + "|".join(sorted((re.escape(p).replace("_", "[ _]") for p in players), key=len, reverse=True)) + ")\\)?"
+        self.told = re.compile(rf"Notice \(all\): {who} \(Team #1\) (playing .* has joined\. |has left the game\. |has completed their goal)", re.I)
+        self.sent = re.compile(rf"\(Team #1\) {who} sent (.+) to {who} \((.+)\)$", re.I)
+        self.no = re.compile(r"A client connection was refused due to: (.{1,200}?), the sent connect information was (\{.*\})\.$")
+
+    def read(self) -> Log:
+        try:
+            with open(self.path, "rb") as file:
+                file.seek(self.at)
+                new = file.read(4 << 20)
+        except OSError:
+            return self
+        lines = new[:new.rfind(b"\n") + 1]
+        self.at += len(lines) or (len(new) if len(new) == 4 << 20 else 0)
+        for line in lines.decode("utf-8", "replace").splitlines():
+            text = re.sub(r"^\[\d[\d :,-]*\] ", "", line[:4000])  # some versions put the time in front
+            if found := self.told.match(text):
+                who, what = slug(found[1]), found[2].lower()
+                if what.startswith("playing"):
+                    self.playing[who] += 1
+                    self.refused.pop(who, None)
+                elif what.startswith("has left"):
+                    self.playing[who] = max(0, self.playing[who] - 1)
+                else:
+                    self.won.add(who)
+            elif found := self.sent.match(text):
+                self.finds += 1
+                self.found.append({"who": slug(found[1]), "item": found[2][:80], "to": slug(found[3])})
+            elif found := self.no.match(text):
+                self.refuse(found[1], found[2])
+        return self
+
+    def refuse(self, why: str, sent: str) -> None:
+        """Someone's game knocked and wasn't let in. Tell the player whose game it seems to be what it used."""
+        def said(key: str) -> str:
+            found = re.search(rf"'{key}': ('(?:[^'\\\\]|\\\\.)*'|\"(?:[^\"\\\\]|\\\\.)*\")", sent)
+            try:
+                return str(ast.literal_eval(found[1])) if found else ""
+            except (ValueError, SyntaxError):
+                return ""
+        name, game = said("name")[:40], said("game")
+        if not name:
+            return
+        whose = [slug(name)] if slug(name) in self.games else [p for p, g in self.games.items() if g == game and not self.playing[p]]
+        kind = "name" if "InvalidSlot" in why else "version" if "Version" in why else "game" if "InvalidGame" in why else "other"
+        for player in whose:
+            self.refused[player] = (time.monotonic(), json.dumps({"name": name, "why": kind}))
+
+
 class Server:
     def __init__(self, config: Config):
         self.config = config
@@ -111,6 +173,7 @@ class Server:
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.executescript(SCHEMA)
         self.games: dict[str, tuple[asyncio.subprocess.Process, int, asyncio.Task]] = {}
+        self.logs: dict[str, Log] = {}
         self.locks: dict[str, asyncio.Lock] = collections.defaultdict(asyncio.Lock)
         self.hits: dict[tuple[str, str], collections.deque] = {}
 
@@ -176,13 +239,24 @@ class Server:
     def view(self, code: str, me: sqlite3.Row) -> dict:
         lobby = self.db.execute("SELECT * FROM lobby WHERE code = ?", (code,)).fetchone()
         players = []
-        for p in self.players(code):
-            entry = {"name": p["name"], "game": p["game"], "ready": bool(p["ready"]), "host": bool(p["host"])}
+        everyone = self.players(code)
+        news = self.logs[code].read() if code in self.logs else None
+        names = {p["slug"]: p["name"] for p in everyone}
+        for p in everyone:
+            entry = {"name": p["name"], "game": p["game"], "ready": bool(p["ready"]), "host": bool(p["host"]),
+                     "here": bool(news and news.playing[p["slug"]]), "won": bool(news and p["slug"] in news.won)}
             if me["host"]:  # the host's app needs everyone's settings to create the game
                 entry["options"] = json.loads(p["options"])
             players.append(entry)
-        return {"code": code, "state": lobby["state"], "you": me["name"], "players": players,
+        view = {"code": code, "state": lobby["state"], "you": me["name"], "players": players,
                 "has_patch": self.patch(code, me["slug"]) is not None}
+        if news:
+            view["finds"] = news.finds
+            view["found"] = [{**f, "who": names.get(f["who"], "?"), "to": names.get(f["to"], "?")} for f in news.found]
+            when, tried = news.refused.get(me["slug"], (0, ""))
+            if tried and time.monotonic() - when < 120:
+                view["refused"] = json.loads(tried)
+        return view
 
     def patch(self, code: str, player_slug: str) -> Path | None:
         return next(iter((self.rooms / code / "patches" / digest(player_slug)[:16]).glob("*")), None)
@@ -312,6 +386,7 @@ class Server:
         port = last if last in ports else ports[0]
         room = (self.rooms / code).resolve()
         memory = self.config.game_memory_mb * 1024 * 1024
+        self.logs.pop(code, None)
         with open(room / "server.log", "wb") as out:
             process = await asyncio.create_subprocess_exec(
                 sys.executable, "MultiServer.py", str(room / "game.archipelago"), "--host", "127.0.0.1",
@@ -330,6 +405,7 @@ class Server:
                 _, writer = await asyncio.open_connection("127.0.0.1", port + INSIDE, local_addr=("127.0.0.2", 0))
                 writer.close()
                 await door.start_serving()
+                self.logs[code] = Log(room / "server.log", {p["slug"]: p["game"] for p in self.players(code)})
                 self.db.execute("UPDATE lobby SET port = ? WHERE code = ?", (port, code))
                 return port
             except OSError:
@@ -355,6 +431,7 @@ class Server:
         await process.wait()
         door.close()
         self.games.pop(code, None)
+        self.logs.pop(code, None)
 
     async def answer(self, port: int, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         """Friends reach a game with plain and with secure connections on the same port: games on a secure web page can

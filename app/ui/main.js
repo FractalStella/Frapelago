@@ -15,7 +15,7 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-function show(className, ...nodes) { screen.className = className; screen.replaceChildren(...nodes.filter(Boolean)); }
+function show(className, ...nodes) { delete screen.dataset.code; screen.className = className; screen.replaceChildren(...nodes.filter(Boolean)); }
 function say(error, good) { errorBox.textContent = typeof error === "string" ? error : "Something went wrong. Please try again."; errorBox.hidden = !error; errorBox.className = good ? "fine" : ""; }
 
 /** A button that shows what it's doing and can't be pressed twice. */
@@ -44,8 +44,26 @@ async function home() {
     el("h2", {}, "Got an invite?"), el("div", { className: "row" }, invite, joinButton),
     saved.seats.length > 0 && el("h2", {}, "Your games"),
     saved.seats.length > 0 && el("ul", { className: "list" }, ...saved.seats.map(seat =>
-      el("li", {}, el("span", { className: "code" }, seat.code), action("Open", "Opening…", () => lobby(seat.code)))))),
+      mine(seat.code)))),
   star(bigStar(COLORS.slice(0, 6))));
+}
+
+/** What people call a game. Archipelago's own name for it can be odd. */
+const titled = name => games.find(g => g.game === name)?.title || name;
+
+/** One of the player's own games. Its code comes first, and then who is in it. */
+function mine(code) {
+  const words = el("span", { className: "code" }, code), line = el("li", {}, words, action("Open", "Opening…", () => lobby(code)));
+  invoke("lobby", { code }).then(data => {
+    const me = data.players.find(p => p.name === data.you), friends = data.players.filter(p => p !== me).map(p => p.name), here = data.players.filter(p => p.here && p !== me).length;
+    words.replaceChildren(me?.game ? titled(me.game) : "No game picked yet", el("small", {}, friends.length ? `with ${friends.slice(0, 3).join(", ")}${friends.length > 3 ? ` and ${friends.length - 3} more` : ""}` : "nobody joined yet",
+      here ? ` · ${here} playing now` : data.state === "open" ? " · not started" : ""));
+  }).catch(error => {
+    if (!/expired/.test(error)) return;
+    words.append(el("small", {}, "This one has ended."));
+    line.lastChild.replaceWith(el("button", { type: "button", onclick: async () => { await invoke("leave", { code }).catch(() => {}); line.remove(); } }, "Remove"));
+  });
+  return line;
 }
 
 /** The white star whose points take the given colours, in turn. */
@@ -78,8 +96,9 @@ async function lobby(code) {
     const chosen = [...new Set(data.players.map(p => p.game).filter(name => games.some(g => g.game === name)))];
     data.toCreate = data.state === "open" && data.players.find(p => p.name === data.you)?.host ? await invoke("needs_to_create", { games: chosen }) : [];
     if (current !== code) return;
+    if (data.state !== "open") return started(data);
     const now = JSON.stringify(data);
-    if (now !== drawn) { drawn = now; (data.state === "open" ? gathering : started)(data, link, refresh); }
+    if (now !== drawn) { drawn = now; gathering(data, link, refresh); }
   };
   try { await refresh(); } catch (error) { await home(); throw error; }
   timer = setInterval(() => refresh().then(() => say(""), say), 2000);
@@ -90,26 +109,7 @@ function crew(data) {
   return el("ul", { className: data.players.length > 5 ? "crew many" : "crew" }, ...data.players.map((p, i) => el("li", {},
     star({ id: `${data.code} ${p.name}`, core: p.ready ? COLORS[i % 8] : "#a8c8b0", depth: p.ready ? 3 : 0, wire: !p.ready, turn: i * .5 }, p.ready ? "" : "wait"),
     el("div", { className: p.ready ? "tag" : "tag wait" }, p.name, p.name === data.you ? " (you)" : "",
-      el("small", {}, p.game || "picking a game…", p.ready && " ", p.ready && el("span", { className: "good" }, "✓ Ready"))))));
-}
-
-/** What the player still has to get or show us, or nothing if they can play. */
-function getIt(needs, game, main) {
-  if (needs.windows) return el("div", { className: "missing" }, el("p", {}, `${game} can only connect on Windows for now. You can pick another game, or play this one on a Windows computer.`));
-  if (needs.folder) return el("div", { className: "missing" }, el("p", {}, needs.place || `You need your own copy of ${game}. Show us the folder it's in, and you won't be asked again.`),
-    action("Find my game", "Pick the game's folder…", () => invoke("find_myself", { game }), main));
-  if (needs.steam) return el("div", { className: "missing" }, el("p", {}, `You need ${game} from Steam. This page notices when it's installed.`),
-    action("Get it in Steam", "Opening Steam…", async () => { await invoke("get_in_steam", { game }); await new Promise(r => setTimeout(r, 3000)); }, main),
-    action("I have it, find it myself", "Pick the game's folder…", () => invoke("find_myself", { game }), "link"));
-  if (needs.workshop?.length) return el("div", { className: "missing" }, el("p", {}, `${game} needs ${needs.workshop.length > 1 ? "these add-ons" : "an add-on"} from Steam's Workshop. Press Subscribe on the page that opens. This page notices when it's there.`),
-    ...needs.workshop.map((id, i) => action(needs.workshop.length > 1 ? `Open add-on ${i + 1}` : "Open it in Steam", "Opening Steam…", () => invoke("open_workshop", { id }), main)));
-  const elsewhere = needs.files.find(f => f.page);
-  if (elsewhere) return el("div", { className: "missing" }, el("p", {}, `${game} needs ${elsewhere.title}. Only its own site can give it to you, for free, and you may have to sign in there. Open the page and download it. This page notices when it's in your Downloads folder and puts it in the right place. You only have to do this once.`),
-    action("Open its page", "Opening your browser…", () => invoke("open_file_page", { game, setting: elsewhere.setting }), main),
-    action("I have it, pick it myself", "Pick the file…", () => invoke("pick_file", { game, setting: elsewhere.setting }), "link"));
-  if (needs.files.length) return el("div", { className: "missing" }, el("p", {}, "This game needs your own copy, as a file on this computer. You only have to show it once."),
-    ...needs.files.map(file => action(`Pick ${file.title}`, "Pick the file…", () => invoke("pick_file", { game, setting: file.setting }), main)));
-  return null;
+      el("small", {}, p.game ? titled(p.game) : "picking a game…", p.ready && " ", p.ready && el("span", { className: "good" }, "✓ Ready"))))));
 }
 
 function gathering(data, link, refresh) {
@@ -133,7 +133,7 @@ function gathering(data, link, refresh) {
     mine ? el("div", { className: "mine" }, card(mine, () => pick(mine)), el("div", {},
       me.ready && el("p", {}, settingsLine(data.code, me.game)), el("button", { type: "button", onclick: () => picker(data.code) }, "Pick another game")))
       : el("button", { type: "button", className: "main pick", onclick: () => picker(data.code) }, "Pick your game"),
-    getIt(data.needs, me.game, ""),
+    mine && ready(data, me.game),
     data.toCreate.length > 0 && el("div", { className: "missing" },
       el("p", {}, "Some games can only be created on a computer that has the game's file. If you don't have one of these, ask the friend who picked it to host instead."),
       ...data.toCreate.map(([game, file]) => action(`Pick ${file.title}`, "Pick the file…", () => invoke("pick_file", { game, setting: file.setting })))),
@@ -142,21 +142,22 @@ function gathering(data, link, refresh) {
   );
 }
 
-/** The address and name to type in, for games that ask. They show up after a press, because that wakes the game up. */
-function whereTo(data, line) {
-  const copy = (label, value) => {
-    const button = el("button", { type: "button", onclick: async () => { await navigator.clipboard.writeText(value); button.textContent = "Copied"; setTimeout(() => button.textContent = "Copy", 1500); } }, "Copy");
-    return el("div", { className: "row" }, el("span", {}, label), el("input", { value, readOnly: true, "aria-label": label }), button);
+/** In the lobby: what this player can already get while they wait. */
+function ready(data, game) {
+  const view = trip(data.code, game), box = el("div", { className: "before" });
+  const draw = () => {
+    const steps = getting(data.needs, game, view);
+    box.replaceChildren(...(steps.length ? [el("h2", {}, steps.every(s => s.done) ? "You have all you need" : "While you wait, get what your game needs"), path(steps, view, draw)] : []));
   };
-  const where = el("div", { className: "where" });
-  const show = action("Show where to connect", "Waking up the game…", async () => {
-    const { address, name } = await invoke("connection", { code: data.code });
-    const at = address.lastIndexOf(":"), values = { address, name, host: address.slice(0, at), port: address.slice(at + 1) };
-    if (line) return where.replaceChildren(copy("Type", line.replace(/\{(\w+)\}/g, (_, key) => values[key])));
-    where.replaceChildren(copy("Address", address), copy("Name", name), el("p", { className: "soft" }, "If it asks for a password, leave that empty."));
-  });
-  where.append(show);
-  return where;
+  draw();
+  return box;
+}
+
+/** Where this player is on the way, for each shared game they opened since the launcher did. */
+const trips = {};
+function trip(code, game) {
+  const key = `${code} ${game}`;
+  return trips[key] ??= { id: key, ticked: {} };
 }
 
 /** Where the game asks where to connect, and how much of that is done already. */
@@ -170,49 +171,126 @@ function howTo({ at, line, leads, itself }, recipe, filled) {
   return `${where} ${what}`.trim();
 }
 
-/** A game that we set up, but that asks the player where to connect. */
-function modded(data, me) {
-  const { play: { steam, recipe }, ask } = games.find(g => g.game === me.game), { guide } = steam || recipe;
-  const where = whereTo(data, ask?.line);
-  const once = recipe?.once;
-  return el("ol", { className: "steps-list" },
-    once && el("li", {}, el("h2", {}, "Do this once"), el("p", {}, once)),
-    el("li", {}, el("h2", {}, "Open the game"), el("p", {}, "Everything it needs is put in for you, and only on while you play from here. The first time can take a few minutes."),
-      action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main")),
-    (!recipe || recipe.type_in) && el("li", {}, el("h2", {}, "Connect"), el("p", {}, howTo(ask || {}, recipe, recipe?.filled || steam?.boxes)), where),
-    guide && el("li", {}, el("h2", {}, "Stuck?"), el("p", {}, "The author's guide shows where to look. Skip its steps about installing."),
-      action("Open the guide", "Opening…", () => invoke("open_page", { game: me.game, files: false }))));
+/** What to type in, as rows to copy. */
+function rows({ address, name }, line) {
+  const at = address.lastIndexOf(":"), values = { address, name, host: address.slice(0, at), port: address.slice(at + 1) };
+  return line ? [["Type", line.replace(/\{(\w+)\}/g, (_, key) => values[key])]] : [["Address", address], ["Name", name]];
 }
 
-/** Steps for a game the player sets up themselves. Everything we can do is a button. */
-function guided(data, me) {
-  const { guide, files, client } = games.find(g => g.game === me.game).play.guided;
+/** The whole line to type, when the author's words spell one out: "type /connect, the address and your name". */
+function spelled(text) {
+  const [, command, parts] = text.match(/[Tt]ype (\S+?(?: connect)?),? (?:followed by |with )?((?:(?:, |,? ?and )?(?:the address|your name|the number after the colon|the port))+)/) || [];
+  if (!command) return;
+  const split = /the number|the port/.test(parts), words = { "the address": split ? "{host}" : "{address}", "your name": "{name}" };
+  return [command, ...parts.match(/the address|your name|the number|the port/g).map(part => words[part] || "{port}")].join(" ");
+}
+
+/** What we hear from the player's game while it isn't connected. */
+function hearing(data, me, view, asks) {
+  const no = data.refused;
+  if (no?.why === "name") return signal(`Your game knocked with the name “${no.name}”. It has to be exactly “${me.name}”.`, "wrong");
+  if (no?.why === "game") return signal(`Something knocked with your name, but it isn't ${titled(me.game)}. Close it and open ${titled(me.game)} here.`, "wrong");
+  if (no?.why === "version") return signal("Your game knocked, but its mod is too old or too new for this shared game. Close the game and press Play again to update it.", "wrong");
+  if (no) return signal("Your game knocked, but it didn't get in. If it asks for a password, leave that empty.", "wrong");
+  if (view.was) return signal("Your game went quiet. Your progress is safe. Press Play to go back in.");
+  return signal(view.played ? asks ? "Listening for your game. This star lights up when it connects." : "Listening for your game. It connects by itself, which can take a minute." : "We'll listen for your game once it's open.");
+}
+
+/** Every step from here to playing together, whatever kind of game it is. */
+function wayIn(data, me, view, redraw) {
+  const { play, ask = {} } = games.find(g => g.game === me.game), { recipe, steam, guided } = play;
+  const about = recipe || steam || guided || {}, steps = getting(data.needs, me.game, view), before = kept.read(me.game);
+  if (data.needs.windows) return steps;
+  const asks = guided && !guided.client || steam && !steam.helper || recipe?.type_in;
   const page = (label, files) => action(label, "Opening…", () => invoke("open_page", { game: me.game, files }));
-  const where = whereTo(data);
-  return el("ol", { className: "steps-list" },
-    (guide || files) && el("li", {}, el("h2", {}, "Set up the game once"), el("p", {}, "Its author's guide explains how. Skip anything about yaml files, creating a game or installing Archipelago. That's done."),
-      el("div", { className: "row" }, guide && page("Open the guide", false), files && page("Get its files", true))),
-    data.has_patch && el("li", {}, el("h2", {}, "Get your game file"), el("p", {}, "This one is yours alone. The guide says what to do with it."),
-      action("Save my file", "Saving…", async () => { const name = await invoke("save_patch", { code: data.code }); say(`Saved in your downloads as ${name}`, true); })),
-    client && el("li", {}, el("h2", {}, "Open its helper"), el("p", {}, "It passes things between your game and your friends. Keep it open while you play."),
-      action("Open the helper", "Opening…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main")),
-    el("li", {}, el("h2", {}, client ? "Start the game" : "Start the game and connect"), el("p", {}, client ? "If the game or its helper asks where to connect, it's this." : "The game asks where to connect. It's this."), where));
+  const todo = (key, title, ...body) => steps.push({ key, title, body, done: before[key] || view.ticked[key], before: before[key] && !view.ticked[key],
+    tick: () => { view.ticked[key] = true; kept.add(me.game, key); } });
+  const list = recipe?.once ? tasks(recipe.once) : [], types = /(?<!next to )the address|your name/, asked = asks || list.some(t => types.test(t.text));
+  const each = (t, i) => todo(`task ${i} ${t.text.length}`, named(t.text), ...told(t.text, me.game), view.where && !t.first && types.test(t.text) && toCopy(rows(view.where, spelled(t.text)), view, redraw));
+  list.forEach((t, i) => t.first && each(t, i));
+
+  if (guided && (guided.guide || guided.files)) todo("guide", "Set the game up", el("p", {}, "Its author's guide explains how. Skip anything about yaml files, creating a game or installing Archipelago. That's done."),
+    el("div", { className: "row" }, guided.guide && page("Open the guide", false), guided.files && page("Get its files", true)));
+  if (guided && data.has_patch) steps.push({ key: "patch", title: "Get your game file", done: view.ticked.patch, body: [el("p", {}, "This one is yours alone. The guide says what to do with it."),
+    action("Save my file", "Saving…", async () => { const name = await invoke("save_patch", { code: data.code }); view.ticked.patch = true; say(`Saved in your downloads as ${name}`, true); redraw(); }, "main")] });
+
+  const opens = action(view.was ? "Play again" : "Play", "Opening your game…", async () => {
+    await invoke("play", { code: data.code });
+    view.played = Date.now(); view.was = false;
+    if (asked) view.where = await invoke("connection", { code: data.code });
+    redraw();
+  }, "main");
+  const first = el("p", {}, guided?.client ? "This opens its helper, which passes things between your game and your friends. Keep it open, then start the game." : "Everything it needs is put in for you, and only on while you play from here. The first time can take a few minutes.");
+  if (guided && !guided.client) todo("open", "Start the game", el("p", {}, "Open it the way its guide says."));
+  else steps.push({ key: "play", title: guided ? "Open its helper" : "Open the game", done: Boolean(view.played), body: [first, opens] });
+  list.forEach((t, i) => t.first || each(t, i));
+
+  const quiet = view.played && Date.now() - view.played > 150_000;
+  const listening = [hearing(data, me, view, asks), quiet && el("div", { className: "quiet" }, el("p", {}, "Still quiet? These help most:"),
+    el("ul", {}, el("li", {}, "Close the game all the way, then press Play here again."), asks && el("li", {}, "Look for spaces or capitals that don't match in what you typed."),
+      el("li", {}, "Start a new save if you opened an old one. Most games need that.")),
+    el("div", { className: "row" }, about.guide && page("Open the author's guide", false), el("button", { type: "button", onclick: () => { view.played = 0; view.open = null; redraw(); } }, "Open the game again")))];
+  steps.push({ key: "link", title: "Connect to your friends", done: false, body: [
+    asks && el("p", {}, howTo(ask, recipe, recipe?.filled || steam?.boxes)),
+    asks && (view.where ? toCopy(rows(view.where, ask.line), view, redraw) : action("Show where to connect", "Waking up the game…", async () => { view.where = await invoke("connection", { code: data.code }); redraw(); })),
+    asks && view.where && el("button", { type: "button", className: "link", onclick: () => float(true) }, "Keep this in front of my game"),
+    ...listening, !quiet && about.guide && el("p", { className: "soft" }, "Stuck? ", el("button", { type: "button", className: "site", onclick: () => invoke("open_page", { game: me.game, files: false }).catch(say) }, "The author's guide"), " shows where to look. Skip its steps about installing.")] });
+  return steps;
 }
 
+/** The window as a small note that stays in front of the game, or back to normal. */
+let floating = false;
+async function float(on) {
+  try { await invoke("float", { on }); floating = on; document.body.classList.toggle("floating", on); current && onPlay?.(); } catch (error) { say(error); }
+}
+
+let onPlay = null;
 function started(data) {
-  const me = data.players.find(p => p.name === data.you), play = games.find(g => g.game === me.game)?.play || {};
-  const name = (p, i) => {
-    const tag = el("div", { className: "tag" }, p.name, el("small", {}, p.game));
-    tag.style.color = NAMES[i % 8];
-    return [i, tag];
+  const me = data.players.find(p => p.name === data.you), mine = data.players.indexOf(me), view = trip(data.code, me.game);
+  const color = i => COLORS[i % 8], { play } = games.find(g => g.game === me.game) || { play: {} };
+  if (me.here && !view.linked) { view.linked = true; view.glad = true; if (floating) float(false); }
+  if (!me.here && view.linked) { view.linked = false; view.was = true; view.played = 0; }
+  if (!screen.classList.contains("ready") || screen.dataset.code !== data.code) {
+    show("ready", ...["hero", "way", "news", "foot"].map(name => el("div", { className: name })));
+    screen.dataset.code = data.code; view.drawn = {};
+  }
+  /** Only draws a part again when what it shows changed, so nothing jumps while the player is busy with it. */
+  const part = (name, seen, draw) => {
+    const now = JSON.stringify(seen);
+    if (view.drawn[name] === now) return;
+    view.drawn[name] = now; screen.querySelector(`.${name}`).replaceChildren(...draw().filter(Boolean));
   };
-  const names = data.players.map(name), side = odd => el("div", { className: "side" }, ...names.filter(([i]) => i % 2 === odd).map(([, tag]) => tag));
-  show("ready",
-    el("div", { className: "together" }, side(0), star({ ...bigStar(data.players.map((_, i) => COLORS[i % 8])), glow: COLORS[0] }), side(1)),
-    el("h1", {}, "Ready to play"), el("p", {}, `You're playing ${me.game}. Your progress is saved, so come back any time.`),
-    getIt(data.needs, me.game, "main") || play.guided && guided(data, me) || (play.steam && !play.steam.helper || play.recipe?.type_in || play.recipe?.once) && modded(data, me) || action("Play", "Opening your game…", async () => { await invoke("play", { code: data.code }); await new Promise(r => setTimeout(r, 6000)); }, "main"),
-    el("div", { className: "actions" }, el("button", { className: "link", onclick: home }, "Back")),
-  );
+  part("hero", [data.players, me.here], () => {
+    const names = data.players.map((p, i) => {
+      const tag = el("div", { className: `tag${p.here ? " here" : ""}` }, p.name, p.name === me.name ? " (you)" : "", el("small", {}, titled(p.game), el("br"), p.won ? "★ Finished!" : p.here ? "● Playing now" : "○ Not here yet"));
+      if (p.here || p.won) tag.style.color = NAMES[i % 8];
+      return [i, tag];
+    });
+    const side = odd => el("div", { className: "side" }, ...names.filter(([i]) => i % 2 === odd).map(([, tag]) => tag));
+    // Each point of the star is a player. It's dark until their game is connected.
+    const lit = data.players.map((p, i) => p.here || p.won ? color(i) : "#2b3352");
+    const all = data.players.length > 1 && data.players.every(p => p.here || p.won);
+    return [el("div", { className: `together${view.glad ? " glad" : ""}` }, side(0), star({ ...bigStar(lit), core: me.here ? WHITE : "#8b90b8", glow: me.here ? color(mine) : "#33406e" }), side(1)),
+      el("h1", {}, me.won ? "You did it" : all ? "Everyone is here" : me.here ? "You're connected" : "Ready to play"),
+      el("p", {}, me.won ? "You finished your game. Your friends can still find things in theirs." : me.here ? "Have fun! What you find now goes to your friends too." : `You're playing ${titled(me.game)}. Your progress is saved, so come back any time.`)];
+  });
+  view.glad = false;
+  const way = () => {
+    if (me.here && !view.look) return [el("button", { type: "button", className: "link", onclick: () => { view.look = true; onPlay(); } }, "Show the steps again")];
+    const steps = wayIn(data, me, view, onPlay);
+    if (me.here) for (const s of steps) s.done = true;
+    if (floating) return [el("h2", {}, titled(me.game)), ...steps.at(-1).body.filter(n => n && !n.classList?.contains("link")), el("button", { type: "button", className: "link", onclick: () => float(false) }, "Make it big again")];
+    return [path(steps, view, onPlay, color(mine))];
+  };
+  const changes = () => [data.needs, data.refused, data.has_patch, me.here, view.was, view.played && Date.now() - view.played > 150_000];
+  onPlay = () => { view.drawn.way = ""; part("way", changes(), way); };
+  part("way", changes(), way);
+  part("news", [data.finds], () => data.found?.length ? [el("h2", {}, "Just found"), el("ul", {}, ...data.found.slice(-4).reverse().map((f, i) => {
+    const who = name => { const at = data.players.findIndex(p => p.name === name), tag = el("b", {}, name === me.name ? "you" : name); tag.style.color = NAMES[Math.max(0, at) % 8]; return tag; };
+    return el("li", { className: i === 0 && view.finds !== undefined && data.finds > view.finds ? "new" : "" }, who(f.who), " found ", el("em", {}, f.item), ...(f.who === f.to ? [] : [" for ", who(f.to)]));
+  }))] : []);
+  view.finds = data.finds;
+  part("foot", 1, () => [el("div", { className: "actions" }, el("button", { type: "button", className: "link", onclick: home }, "Back"))]);
 }
 
 function leave(data, label) {

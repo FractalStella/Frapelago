@@ -1237,11 +1237,24 @@ pub struct Waiting {
     since: SystemTime,
     /// The files that came since: how they looked last time, and whether we looked inside that already.
     seen: HashMap<PathBuf, (u64, SystemTime, bool)>,
+    pub heard: Heard,
+}
+
+/// What we can tell the player about the download we wait for.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
+#[serde(tag = "state", content = "name", rename_all = "lowercase")]
+pub enum Heard {
+    #[default]
+    Nothing,
+    /// Something is still coming in.
+    Coming(String),
+    /// Something came, but it's another file.
+    Wrong(String),
 }
 
 impl Waiting {
     pub fn new() -> Self {
-        Self { since: SystemTime::now() - Duration::from_secs(2), seen: HashMap::new() } // some disks only count in twos
+        Self { since: SystemTime::now() - Duration::from_secs(2), seen: HashMap::new(), heard: Heard::Nothing } // some disks only count in twos
     }
 }
 
@@ -1249,13 +1262,23 @@ impl Waiting {
 fn arrived(wanted: &GameFile, downloads: &Path, waiting: &mut Waiting) -> Option<PathBuf> {
     // Nexus Mods puts the mod's number in the name of each file. Without it, another mod with the same kind of files could pass.
     let number = wanted.page.as_ref().and_then(|p| p.split_once("nexusmods.com/")?.1.split_once("/mods/")).map(|(_, rest)| format!("-{}-", rest.chars().take_while(char::is_ascii_digit).collect::<String>()));
+    if matches!(waiting.heard, Heard::Coming(_)) {
+        waiting.heard = Heard::Nothing; // unless it still is
+    }
     for entry in std::fs::read_dir(downloads).ok()?.flatten() {
         let (path, name) = (entry.path(), entry.file_name().to_string_lossy().to_lowercase());
         let Ok(about) = entry.metadata() else { continue };
         let Ok(changed) = about.modified() else { continue };
         let came = about.created().map_or(changed, |c| c.max(changed)); // some browsers keep the date the file had on the site
         let unfinished = [".part", ".crdownload", ".download", ".tmp", ".opdownload"].iter().any(|e| name.ends_with(e));
-        if !about.is_file() || came < waiting.since || unfinished || about.len() == 0 || about.len() > 2 << 30 || number.as_ref().is_some_and(|n| !name.contains(n)) {
+        if about.is_file() && came >= waiting.since && unfinished {
+            waiting.heard = Heard::Coming(shown(&path));
+        }
+        if !about.is_file() || came < waiting.since || unfinished || about.len() == 0 || about.len() > 2 << 30 {
+            continue;
+        }
+        if number.as_ref().is_some_and(|n| !name.contains(n)) {
+            waiting.heard = Heard::Wrong(shown(&path));
             continue;
         }
         let before = waiting.seen.insert(path.clone(), (about.len(), changed, false));
@@ -1266,13 +1289,21 @@ fn arrived(wanted: &GameFile, downloads: &Path, waiting: &mut Waiting) -> Option
                     if holds(wanted, &name, &bytes) {
                         return Some(path);
                     }
+                    waiting.heard = Heard::Wrong(shown(&path));
                 }
                 waiting.seen.insert(path, (size, when, true));
             }
-            _ => {} // new, or still growing: look again next time
+            _ => waiting.heard = Heard::Coming(shown(&path)), // new, or still growing: look again next time
         }
     }
     None
+}
+
+/// A download's name, without what the browser adds until it's finished.
+fn shown(path: &Path) -> String {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let name = [".part", ".crdownload", ".download", ".tmp", ".opdownload"].iter().find_map(|e| name.strip_suffix(e)).unwrap_or(&name);
+    name.chars().take(60).collect()
 }
 
 /// Whether a download is the one that was asked for.
@@ -1310,7 +1341,7 @@ mod tests {
         let wanted: GameFile = serde_json::from_value(json!({ "setting": "frapelago.a", "title": "the mod", "page": "https://www.nexusmods.com/some/mods/33?tab=files", "has": "SubModule\\.xml" })).unwrap();
         let good = zip("Mod/SubModule.xml");
         std::fs::write(downloads.join("Old-33-1-0.zip"), &good).unwrap();
-        let mut waiting = Waiting { since: SystemTime::now() + Duration::from_secs(60), seen: HashMap::new() };
+        let mut waiting = Waiting { since: SystemTime::now() + Duration::from_secs(60), seen: HashMap::new(), heard: Heard::Nothing };
         for _ in 0..3 { assert!(!ap.notice(&wanted, &downloads, &mut waiting), "that was there before") }
         std::fs::remove_file(downloads.join("Old-33-1-0.zip")).unwrap();
 

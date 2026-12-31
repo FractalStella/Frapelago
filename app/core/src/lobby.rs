@@ -24,6 +24,28 @@ pub struct Lobby {
     pub you: String,
     pub players: Vec<Player>,
     pub has_patch: bool,
+    /// How many things were found so far, and the last few of them.
+    #[serde(default)]
+    pub finds: u64,
+    #[serde(default)]
+    pub found: Vec<Find>,
+    /// What our own game told the shared one, when it wasn't let in just now.
+    #[serde(default)]
+    pub refused: Option<Refused>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Find {
+    pub who: String,
+    pub item: String,
+    pub to: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Refused {
+    pub name: String,
+    /// `name`, `game`, `version` or `other`.
+    pub why: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -32,6 +54,12 @@ pub struct Player {
     pub game: Option<String>,
     pub ready: bool,
     pub host: bool,
+    /// Their game is connected right now.
+    #[serde(default)]
+    pub here: bool,
+    /// They finished their game.
+    #[serde(default)]
+    pub won: bool,
     /// Only the host is told these.
     #[serde(default)]
     pub options: Value,

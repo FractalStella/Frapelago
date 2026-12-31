@@ -82,7 +82,7 @@ async fn a_game_is_created() {
     };
     let data = tempfile::tempdir().unwrap();
     let ap = Archipelago::new(runtime.as_ref(), data.path());
-    let player = |name: &str, host| Player { name: name.into(), game: Some("APQuest".into()), ready: true, host, options: json!({}) };
+    let player = |name: &str, host| Player { name: name.into(), game: Some("APQuest".into()), ready: true, host, options: json!({}), here: false, won: false };
     let made = ap.create_game(&[player("Żaba", true), player("Two", false)]).await;
     let log = std::fs::read(data.path().join("create.log")).unwrap_or_default();
     assert!(made.is_ok_and(|zip| zip.starts_with(b"PK")), "{}", String::from_utf8_lossy(&log));
@@ -124,7 +124,7 @@ async fn a_steam_game_gets_its_mod() {
     assert!(!switch.exists());
 
     ap.install_addon(&game).await.unwrap();
-    let player = Player { name: "Żaba".into(), game: Some(game.game.clone()), ready: true, host: true, options: json!({}) };
+    let player = Player { name: "Żaba".into(), game: Some(game.game.clone()), ready: true, host: true, options: json!({}), here: false, won: false };
     let made = ap.create_game(&[player]).await;
     let log = std::fs::read(data.path().join("create.log")).unwrap_or_default();
     assert!(made.is_ok(), "{}", String::from_utf8_lossy(&log));

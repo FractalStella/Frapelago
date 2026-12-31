@@ -21,7 +21,7 @@ import websockets
 from aiohttp.test_utils import TestClient, TestServer
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from app import SERVER, Config, make_app, whose  # noqa: E402
+from app import SERVER, Config, Log, make_app, whose  # noqa: E402
 
 GAME = os.environ.get("FRAPELAGO_TEST_GAME")
 PLAYERS = {"FreeFriend": "APQuest", "PcFriend": "TUNIC", "ConsoleFriend": "Pokemon Emerald"}
@@ -149,6 +149,21 @@ async def test_whole_game(tmp_path):
         _, before = await play(where["address"], "FreeFriend")
         assert before > 0
 
+        # Everyone sees who is playing and what gets found, and someone with the wrong name is told.
+        async with websockets.connect(f"ws://{where['address']}", max_size=None) as ws:
+            hello = {"cmd": "Connect", "password": None, "uuid": "x", "version": {"major": 0, "minor": 6, "build": 8, "class": "Version"}, "items_handling": 7, "tags": []}
+            await ws.send(json.dumps([{**hello, "name": "Pc Freind", "game": "TUNIC"}]))
+            await asyncio.sleep(1)
+            seen = await api(c, "GET", base, tokens["PcFriend"])
+            assert seen["refused"] == {"name": "Pc Freind", "why": "name"} and not any(p["here"] for p in seen["players"])
+            await ws.send(json.dumps([{**hello, "name": "PcFriend", "game": "TUNIC"}]))
+            await asyncio.sleep(1)
+            seen = await api(c, "GET", base, tokens["PcFriend"])
+            assert "refused" not in seen and [p["name"] for p in seen["players"] if p["here"]] == ["PcFriend"]
+            assert seen["finds"] > 50 and seen["found"][-1]["who"] == "PcFriend"
+        await asyncio.sleep(1)
+        assert not any(p["here"] for p in (await api(c, "GET", base, tokens["PcFriend"]))["players"])
+
         # The game goes to sleep, then the next person to connect wakes it with everything still there.
         code = base.rsplit("/", 1)[1]
         await app[SERVER].stop(code)
@@ -211,6 +226,28 @@ async def test_secure_connections(tmp_path):
         finally:
             caddy.terminate()
             caddy.wait()
+
+
+def test_reading_what_happens(tmp_path):
+    log = Log(tmp_path / "log", {"mika": "Doom", "ann_b": "Megabonk"})
+    write = lambda *lines: (tmp_path / "log").open("a").write("".join(f"[2026-01-01 00:00:00] {l}\n" for l in lines))
+    write("Notice (all): Mika (Team #1) playing Doom has joined. Client(0.6.8), [].",
+          "Notice (all): Mika (Team #1) tracking Doom has joined. Client(0.6.8), ['Tracker'].",
+          "Notice (all): star (Ann B) (Team #1) playing Megabonk has joined. Client(0.6.8), [].",
+          "Notice (all): Ann B: Mika (Team #1) has left the game. haha",
+          "(Team #1) Mika sent Key to Success to star (Ann B) (Shop (upstairs))")
+    log.read()
+    assert log.playing["mika"] == 1 and log.playing["ann_b"] == 1 and log.finds == 1
+    assert log.found[0] == {"who": "mika", "item": "Key to Success", "to": "ann_b"}
+    write("Notice (all): Mika (Team #1) has left the game. Client(0.6.8), [].",
+          "Notice (all): Ann B (Team #1) has completed their goal.",
+          "A client connection was refused due to: {'InvalidSlot'}, the sent connect information was {'cmd': 'Connect', 'name': 'mikka', 'game': 'Doom'}.",
+          "A client connection was refused due to: {'x'}, the sent connect information was {broken.")
+    log.read()
+    assert not log.playing["mika"] and log.won == {"ann_b"}
+    assert json.loads(log.refused["mika"][1]) == {"name": "mikka", "why": "name"}
+    write("Notice (all): Mika (Team #1) playing Doom has joined. Client(0.6.8), [].")
+    assert "mika" not in log.read().refused
 
 
 def test_every_way_of_naming_a_players_file():

@@ -21,7 +21,7 @@ Errors are `{"error": "message a player can read"}`.
 | --- | --- |
 | `POST /api/lobbies` `{"name"}` | New lobby, the caller is the host. Answers `code` and `token` |
 | `POST /api/lobbies/CODE/join` `{"name"}` | Join as a player |
-| `GET /api/lobbies/CODE` | State and players. The host also sees everyone's `options` |
+| `GET /api/lobbies/CODE` | State and players. The host also sees everyone's `options`. Once started, players have `here` (connected now) and `won`, and there are `finds` (how many), `found` (the last five) and `refused` (your game knocked in the last two minutes and was turned away, with the wrong `name`, `game` or `version`) |
 | `PUT /api/lobbies/CODE/me` `{"game", "options", "ready"}` | Pick a game |
 | `DELETE /api/lobbies/CODE/me` | Leave (the host leaving closes the lobby). The host can remove someone with `?name=` |
 | `POST /api/lobbies/CODE/start` | Host only: the body is Archipelago's output zip |
