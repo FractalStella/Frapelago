@@ -39,7 +39,7 @@
   const is = (box, pattern) => words(box).some(w => pattern.test(w));
   const PORT = /(^|[^a-z])port([^a-z]|$)/, HOST = /(^|[^a-z])(host ?(name)?|server|address|url|ip|room)([^a-z]|$)|host ?port|archipelago\.gg/, NAME = /slot|player ?name|user ?name|^(your )?name\b|^player\b/, OTHER = /image|picture|background|password|overpass/;
   const fill = (box, value) => {
-    if (box.value === value || typed.has(box) || box === document.activeElement) return;
+    if (box.value === value || typed.has(box)) return;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, value);
     for (const kind of ["input", "change"]) box.dispatchEvent(new Event(kind, { bubbles: true }));
   };

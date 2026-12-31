@@ -16,6 +16,7 @@ Blasphemous 2
 Bloons TD6
 Blue Prince
 Bomb Rush Cyberfunk
+CartogrAP
 Casualties: Unknown
 Cat Quest
 Cavern of Dreams
@@ -161,6 +162,7 @@ Sonic Dreams Collection
 Sonic Heroes
 Space Warlord Baby Trading Simulator
 Spark the Electric Jester 3
+Spirit Island
 Spirit Valley
 Splasher
 Stacklands
