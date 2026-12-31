@@ -25,6 +25,7 @@ button { padding: 0 20px; font-size: 24px; border: 2px solid var(--accent); back
 button:hover:not(:disabled) { background: #18204a; }
 button.main { width: 100%; min-height: 68px; font-size: 36px; color: var(--bg); background: var(--go); border-color: var(--go); }
 button.main:hover:not(:disabled) { background: #fbe27a; border-color: #fbe27a; }
+button[aria-disabled=true] { cursor: progress; opacity: .75; }
 button:disabled { cursor: default; color: var(--soft); border-color: var(--line); }
 button.main:disabled { font-size: 27px; line-height: 1; color: var(--ink); background: var(--box); border: 2px dashed var(--line); }
 button.link { min-height: 36px; padding: 0; border: 0; background: none; color: var(--soft); font-size: 22px; }

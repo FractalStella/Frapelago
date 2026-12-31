@@ -124,7 +124,7 @@ Three Goblin Wobblin' :: The address goes at the top. Then press Connect.
 TOEM: A Photo Adventure :: Look at the title screen.
 Tony Hawk's American Wasteland :: In the window next to the game, press the three lines at the top left. Start a new story first, and connect once you're off the bus.
 Totally Accurate Battle Simulator (TABS) :: Look at the top left corner of the screen.
-TUNIC :: On the title screen, choose Archipelago, then Edit AP Config. Then press Connect.
+TUNIC :: On the title screen, choose Archipelago, then Edit AP Config.
 Turnip Boy Commits Tax Evasion :: Start or continue a game. Then look at the top left corner of the screen.
 Ty the Tasmanian Tiger 3 :: In the window called TygerFramework, press the Archipelago logo at the top right.
 Ty The Tasmanian Tiger HD Remaster (PC) :: Fill in the window called Ty1 AP Client.

@@ -431,6 +431,8 @@ class Server:
                     async with self.unpacking:
                         shutil.rmtree(room, ignore_errors=True)
                         await asyncio.to_thread(unpack, raw, room, {p["slug"] for p in self.players(code)})
+                if not all(p["ready"] for p in self.players(code)):  # someone came in while the host's computer was busy
+                    raise fail(web.HTTPConflict, "Someone joined while you were starting. Press Start again when everyone is ready.")
                 # Closed before the game runs, so nobody joins a game that was created without them.
                 self.db.execute("UPDATE lobby SET state = 'started' WHERE code = ?", (code,))
                 port = await self.run(code, self.caller(request))
@@ -566,7 +568,7 @@ class Server:
             if secure:  # only our own name, not whatever else that web server has
                 head = await asyncio.wait_for(reader.readexactly(4), 20)
                 first += head + await asyncio.wait_for(reader.readexactly(int.from_bytes(head[2:], "big")), 20)
-                if asked_for(first) != self.config.game_host:
+                if (asked_for(first) or "").lower() != self.config.game_host.lower():
                     return
             host, _, at = self.config.tls.rpartition(":") if secure else ("127.0.0.1", "", port + INSIDE)
             back, other = await asyncio.open_connection(host, int(at))

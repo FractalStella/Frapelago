@@ -37,10 +37,10 @@ function path(steps, view, redraw, color = "#e8c93c") {
   }));
 }
 
-const TOGETHER = /^(It|That |The address is|If|The mod|They|That|You need|By |With |Next time|A black|What you|Its |Under |Say |Press Yes|Wait|When|Fill it in|Sign in there|After|There|Each|Both|The two|The helper|The game (opens|is)|Then the game|Then press Play again|Play in|Large|This map|Allow|F\d+ )/;
+const TOGETHER = /^(It|That |The address is|If|The mod|They|That|You need|By |With |Next time|A black|What you|Its |Under |Say |Press Yes|Wait|Without one|When|Fill it in|Sign in there|After|There|Each|Both|The two|The helper|The game (opens|is)|Then the game|Then press Play again|Play in|Large|This map|Allow|F\d+ )/;
 /** Not something to do, but good to know before the game opens. */
-const NOTE = /^(This (needs|one runs|one is|is a|uses)|You (need|play)|It (needs|takes)|Taking everything|YARG needs|Your saved|(The first time, )?((the|this) (game (takes|asks)|map has|mod was)|it (asks|takes)|(Steam|Windows|RPCS3) asks)|The arrow keys|Options and then|Leave the two|The window next to the game downloads)/i;
-const FIRST = /^(In Steam,|Before|First |Install |This (needs|uses|one|is)|You (need|play)|It needs|Get version|Show Frapelago|Start the (game once|ones)|Your saved|Remove the save|Play the (25th|game once)|Play a level|Make a new (free )?character|On osu|YARG|If you never|The Steam version)/;
+const NOTE = /^(This (needs|changes|is for|one runs|one is|is a|uses)|You (need|play)|It (needs|takes)|Taking everything|YARG needs|Your saved|(The first time, )?((the|this) (game (takes|asks)|map has|mod was)|it (asks|takes)|(Steam|Windows|RPCS3) asks)|The arrow keys|Options and then|Leave the two|The window next to the game downloads)/i;
+const FIRST = /^(In Steam,|Before|First |Install |This (needs|uses|one|is)|You (need|play)|It needs|Get version|Show Frapelago|Start the (game once|ones)|Make a new application|If yours is|Your saved|Remove the save|Play the (25th|game once)|Play a level|Make a new (free )?character|On osu|YARG|If you never|The Steam version)/;
 
 /** A window opening is no step by itself, but what to do in it is. */
 const OPENS = /^[^.]{0,60}\b(opens( first| once more)?|opens with everything filled in)\.$/;

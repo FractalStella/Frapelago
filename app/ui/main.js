@@ -24,7 +24,7 @@ function keep(place, draw) {
   draw(); wake();
   if (!had && before !== document.body || place.contains(document.activeElement)) return;
   const same = had && [...place.querySelectorAll("button, input, select")].find(n => called(n) === name && !n.disabled), to = same || place.querySelector(".now .step") || screen.querySelector("h1");
-  if (!to || !had && place !== screen) return;
+  if (!to || !had && place !== screen && !place.classList.contains("hero")) return;
   if (to.tagName === "H1") to.tabIndex = -1;
   to.focus({ preventScroll: true });
 }
@@ -52,14 +52,16 @@ function say(error, good) {
 function action(label, busy, work, className = "") {
   const button = el("button", { className, type: "button" }, label);
   button.addEventListener("click", async () => {
-    say(""); button.disabled = true; button.textContent = busy;
+    if (button.ariaDisabled === "true") return;
+    say(""); button.ariaDisabled = "true"; button.dataset.key = label; button.textContent = busy; // disabling it would lose the keyboard's place
     try { await work(); } catch (error) { say(error); }
-    button.disabled = false; button.textContent = label;
+    button.ariaDisabled = null; button.textContent = label;
   });
   return button;
 }
 
 async function home() {
+  if (floating) float(false);
   clearInterval(timer); current = null;
   const saved = await invoke("saved");
   const name = el("input", { value: saved.name, maxLength: 16, autocomplete: "off", spellcheck: false });
@@ -108,6 +110,7 @@ function bigStar(colors) {
 }
 
 async function joinScreen(link) {
+  if (floating) float(false);
   clearInterval(timer); current = null;
   const saved = await invoke("saved");
   const code = link.replace(/\/+$/, "").split("/").pop().toUpperCase();
@@ -123,6 +126,7 @@ async function joinScreen(link) {
 
 async function lobby(code) {
   clearInterval(timer); current = code;
+  for (const view of Object.values(trips)) { view.where = null; view.copied = {}; } // a game that slept may be somewhere else now
   const link = await invoke("invite_link", { code });
   let drawn = "";
   const refresh = async () => {
@@ -134,7 +138,7 @@ async function lobby(code) {
     if (current !== code) return;
     if (data.state !== "open") return started(data);
     const now = JSON.stringify(data);
-    if (now !== drawn) { drawn = now; gathering(data, link, refresh); }
+    if (now !== drawn && !creating) { drawn = now; gathering(data, link, refresh); }
   };
   try { await refresh(); } catch (error) { await home(); throw error; }
   let lost = ""; // only what we said ourselves goes away by itself
@@ -145,6 +149,9 @@ async function lobby(code) {
   }), 2000);
   timer = mine;
 }
+
+/** The shared game is being made right now, and the window is a small note right now. */
+let creating = false, floating = false;
 
 /** Everyone in the lobby has a star. It's an outline until they're ready. When all are, a line joins them up. */
 function crew(data, removable, refresh) {
@@ -164,7 +171,7 @@ function twice(label, key, work) {
   const write = () => { button.textContent = Date.now() - asked[button.dataset.key] < 8000 ? `${label}? Press again` : label; };
   button.addEventListener("click", async () => {
     const sure = Date.now() - asked[button.dataset.key] < 8000;
-    asked[button.dataset.key] = sure ? 0 : Date.now(); write();
+    asked[button.dataset.key] = sure ? 0 : Date.now(); write(); setTimeout(write, 8100);
     if (sure) try { await work(); } catch (error) { say(error); }
   });
   write();
@@ -185,8 +192,8 @@ function gathering(data, link, refresh) {
     copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 1500);
   });
   const start = action("Start", "Creating your game. This can take a few minutes…", async () => {
-    screen.querySelector(".crew")?.classList.add("merging");
-    try { await invoke("start", { code: data.code }); await refresh(); } finally { screen.querySelector(".crew")?.classList.remove("merging"); }
+    screen.querySelector(".crew")?.classList.add("merging"); creating = true;
+    try { await invoke("start", { code: data.code }); creating = false; await refresh(); } finally { creating = false; screen.querySelector(".crew")?.classList.remove("merging"); }
   }, "main");
   if (data.toCreate.length) { start.disabled = true; start.textContent = "Show the game files first"; }
   if (waiting.length) { start.disabled = true; start.textContent = !me.ready ? "Finish your settings first" : `Waiting for ${waiting.length < 3 ? listed(waiting) : waiting.length + " players"}`; }
@@ -256,13 +263,13 @@ function spelled(text) {
 }
 
 /** What we hear from the player's game while it isn't connected. */
-function hearing(data, me, view, asks) {
+function hearing(data, me, view, asks, byHand) {
   const no = data.refused;
   if (no?.why === "name") return signal(`Your game used the name “${no.name}”. Change it to “${me.name}” there${no.name.toLowerCase() === me.name.toLowerCase() ? ", with the same capitals," : ""} and connect again.`, "wrong");
   if (no?.why === "game") return signal(`Something tried to connect with your name, but it isn't ${titled(me.game)}. Close it and open ${titled(me.game)} here.`, "wrong");
   if (no?.why === "version") return signal("Your game tried to connect, but its mod is too old or too new for this shared game. Close the game and press Play again to update it.", "wrong");
   if (no) return signal("Your game tried to connect, but it didn't get in. If it asks for a password, leave that empty.", "wrong");
-  if (view.was) return signal("Your game went quiet. Your progress is safe. Press Play to go back in.");
+  if (view.was) return signal(byHand ? "Your game went quiet. Your progress is safe. Open it again and connect with the address here." : "Your game went quiet. Your progress is safe. Press Play to go back in.");
   return signal(view.played ? asks ? "Listening for your game. This star lights up when it connects." : "Listening for your game. It connects by itself, which can take a minute." : "We'll listen for your game once it's open.");
 }
 
@@ -302,10 +309,10 @@ function wayIn(data, me, view, redraw) {
   list.forEach((t, i) => t.first || each(t, i));
 
   const quiet = view.played && Date.now() - view.played > 150_000;
-  const listening = [hearing(data, me, view, asks), quiet && el("div", { className: "quiet" }, el("p", {}, "Still quiet? These help most:"),
+  const listening = [hearing(data, me, view, asks, guided && !guided.client), quiet && el("div", { className: "quiet" }, el("p", {}, "Still quiet? These help most:"),
     el("ul", {}, el("li", {}, "Close the game all the way, then press Play here again."), asks && el("li", {}, "Look for spaces or capitals that don't match in what you typed."),
       el("li", {}, "Start a new save if you opened an old one. Most games need that.")),
-    el("div", { className: "row" }, about.guide && page("Open the author's guide", false), el("button", { type: "button", onclick: () => { view.played = 0; view.open = null; redraw(); } }, "Open the game again")))];
+    el("div", { className: "row" }, about.guide && page("Open the author's guide", false), el("button", { type: "button", onclick: () => { view.played = 0; view.open = null; if (floating) float(false); redraw(); } }, "Open the game again")))];
   steps.push({ key: "link", title: "Connect to your friends", done: false, body: [
     tail && told(tail, me.game)[0],
     asks && !(tail && line) && el("p", {}, howTo(tail ? { ...ask, at: " " } : ask, recipe, recipe?.filled || steam?.boxes)),
@@ -316,7 +323,6 @@ function wayIn(data, me, view, redraw) {
 }
 
 /** The window as a small note that stays in front of the game, or back to normal. */
-let floating = false;
 async function float(on) {
   try { await invoke("float", { on }); floating = on; document.body.classList.toggle("floating", on); current && onPlay?.(); } catch (error) { say(error); }
 }
@@ -325,8 +331,8 @@ let onPlay = null;
 function started(data) {
   const me = data.players.find(p => p.name === data.you), mine = data.players.indexOf(me), view = trip(data.code, me.game), many = data.players.length > 6;
   const color = i => COLORS[i % 8];
-  if (me.here && !view.linked) { view.linked = true; view.glad = true; if (floating) float(false); }
-  if (!me.here && view.linked) { view.linked = false; view.was = true; view.played = 0; }
+  if (me.here && !view.linked) { view.linked = true; view.glad = true; view.look = false; if (floating) float(false); }
+  if (!me.here && view.linked) { view.linked = false; view.was = true; view.played = 0; view.look = false; view.where = null; view.copied = {}; }
   if (!screen.classList.contains("ready") || screen.dataset.code !== data.code) {
     show("ready", ...["hero", "way", "folk", "news", "foot"].map(name => el("div", { className: name })));
     screen.dataset.code = data.code; view.drawn = {};

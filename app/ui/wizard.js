@@ -53,7 +53,8 @@ async function wizard(code, game, done) {
   let settings;
   try { settings = await invoke("settings", { game: game.game }); } catch (error) {
     // Never leave someone stuck because of a setting they may not care about.
-    await invoke("choose", { code, game: game.game, options: {}, ready: true }); await done(); throw error;
+    if (!game.made_on && !(me?.game === game.game && me.ready)) await invoke("choose", { code, game: game.game, options: {}, ready: true });
+    await done(); throw error;
   }
   clearInterval(timer); current = null;
   if (game.made_on) return madeElsewhere(code, game, done);

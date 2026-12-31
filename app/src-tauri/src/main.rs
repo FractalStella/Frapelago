@@ -127,6 +127,10 @@ async fn start(app: State<'_, App>, code: String) -> Result<()> {
         app.archipelago.install_addon(&games::find(player.game.as_deref().unwrap_or(""))?).await?;
     }
     let made = app.archipelago.create_game(&lobby.players).await?;
+    let now = app.server.show(&seat).await?;
+    if serde_json::to_value(&now.players).ok() != serde_json::to_value(&lobby.players).ok() {
+        return Err(Error("Someone joined or changed their game while you were starting. Press Start again when everyone is ready.".into()));
+    }
     app.server.start(&seat, made).await
 }
 

@@ -724,15 +724,20 @@ impl Archipelago {
     }
 
     async fn play_in_steam(&self, game: &Game, about: &games::Steam, connection: &Connection) -> Result<()> {
-        let program = self.mod_steam_game(game, about, connection).await?;
-        let found = self.installed(about).or_say(DISK)?;
-        if let Err(error) = steam::ask(&format!("rungameid/{}", about.app)) {
-            steam::off(&found.folder)?;
-            return Err(error);
+        let folder = self.installed(about).or_say("Install this game in Steam first, then press Play again.")?.folder;
+        // From here on, whoever still waits for the last time it was open leaves the mod alone.
+        let key = folder.to_string_lossy().into_owned();
+        let ours = steam::program(&folder).filter(|(program, _)| !steam::is_running(program)).map(|(program, _)| (program, crate::playing::begin(&key)));
+        let opened = match self.mod_steam_game(game, about, connection).await {
+            Ok(_) => steam::ask(&format!("rungameid/{}", about.app)),
+            Err(error) => Err(error),
+        };
+        match (ours, &opened) {
+            (Some((program, turn)), Ok(_)) => drop(tokio::spawn(steam::switch_off_after(folder, program, turn))),
+            (Some((_, turn)), Err(_)) => crate::playing::finish(&key, turn, || drop(steam::off(&folder))),
+            _ => {}
         }
-        let turn = crate::playing::begin(&found.folder.to_string_lossy());
-        tokio::spawn(steam::switch_off_after(found.folder, program, turn));
-        Ok(())
+        opened
     }
 
     /// Install or update the mod and switch it on. Answers with the name of the game's program.
@@ -870,8 +875,10 @@ impl Archipelago {
             if crate::playing::is(&found.folder.to_string_lossy()) {
                 continue;
             }
-            if steam::program(&found.folder).is_some_and(|(program, _)| !steam::is_running(&program)) {
-                let _ = steam::off(&found.folder);
+            match steam::program(&found.folder) {
+                Some((program, _)) if steam::is_running(&program) => done &= !steam::connect_file(&found.folder).exists(),
+                Some(_) => drop(steam::off(&found.folder)),
+                None => {}
             }
         }
         done

@@ -111,6 +111,17 @@ async def test_bad_uploads_leave_the_lobby_open(tmp_path):
         assert (await api(c, "GET", base, tokens["FreeFriend"]))["state"] == "open"
 
 
+@pytest.mark.skipif(not GAME, reason="FRAPELAGO_TEST_GAME not set")
+async def test_nobody_is_left_out(tmp_path):
+    """Making a game takes minutes. Someone who joins in that time isn't in it, so it can't start like that."""
+    async with TestClient(TestServer(make_app(config(tmp_path)))) as c:
+        base, tokens = await lobby(c)
+        await api(c, "POST", base + "/join", status=201, json={"name": "Late"})
+        await api(c, "POST", base + "/start", tokens["FreeFriend"], status=409, data=Path(GAME).read_bytes())
+        await api(c, "DELETE", base + "/me?name=Late", tokens["FreeFriend"])
+        await api(c, "POST", base + "/start", tokens["FreeFriend"], data=Path(GAME).read_bytes())
+
+
 async def test_create_limit(tmp_path):
     async with TestClient(TestServer(make_app(config(tmp_path, creates_per_hour=1)))) as c:
         await api(c, "POST", "/api/lobbies", status=201, json={"name": "a"})

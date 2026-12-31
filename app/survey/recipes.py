@@ -640,7 +640,7 @@ SEKIRO = "antonovanton000/SekiroArchipelagoClient"
 mod("Sekiro: Shadows Die Twice", get(SEKIRO, r"randomizerAP_windows_v[\w.-]*\.zip", "{game}", linux=r"randomizerAP_linux_v[\w.-]*\.zip"), steam=814380, open=[["{game}/randomizerAP/SekiroAPClient.exe"]], once="Connect, wait for the list of items, and press Launch Game. In the game's options, choose to play offline.")
 mod("Bayonetta", get("Boi-027/BayonettaArchipelago", r"dinput8\.dll", "{game}"), steam=460790, once="In the title menu, choose Archipelago.")
 mod("Caves of Qud", get("SabreCat/CavesOfQudArchipelagoRandomizer", r"CavesOfQudArchipelagoRandomizer\.zip", "{user}/AppData/LocalLow/Freehold Games/CavesOfQud/Mods"), steam=333640, once="In the game, open Mods, approve the Archipelago mod, and start a new game in Joppa.")
-mod("Dark Souls II", get("WildBunnie/DarkSoulsII-Archipelago", r"dinput8_sotfs\.dll", "{game}/Game=dinput8.dll"), steam=335300, once="In the window that opens with the game, type /connect, the address and your name. In your settings, choose Scholar of the First Sin.")
+mod("Dark Souls II", get("WildBunnie/DarkSoulsII-Archipelago", r"dinput8_sotfs\.dll", "{game}/Game=dinput8.dll"), steam=335300, once="This is for Scholar of the First Sin, if you left the settings as they were. In the window that opens with the game, type /connect, the address and your name.")
 for number, name in ((2, "FyreDay/Ty2AP-Client"), (3, "xMcacutt-Archipelago/Ty3AP-Client")):
     client = (name, rf"Ty{number}AP-Client\.zip")
     mod(f"Ty the Tasmanian Tiger {number}", TYGER, get({2: "FyreDay", 3: "xMcacutt"}[number] + f"/TygerMemory{number}", rf"TygerMemory{number}\.dll", "{game}/Plugins/Dependencies"),
@@ -746,7 +746,7 @@ mod("Gemcraft: Frostborn Wrath", get("gemforce-team/BezelModLoader", r"bezel-ins
     first=[["{game}/bezel-installer.exe"]], keep=["{game}/META-INF/AIR/application.xml"], **ONLY_WINDOWS)
 CONTROL = "Alias-Cynestal/ArchipelagoControlClient"
 mod("Control (Ultimate Edition)", get(CONTROL, r"Ap\.Control\.exe", "{own}"), get(CONTROL, r"Ap\.Control\.Patcher\.exe", "{own}"), steam=870780, first=[["{own}/Ap.Control.Patcher.exe", "apply", "all", "--game", "{game}"]], open=[["{own}/Ap.Control.exe"], ["steam"]],
-    once="Before you play without Frapelago again, have Steam check the game's files.", **ONLY_WINDOWS)
+    once="This changes a few of the game's files. Before you play without Frapelago again, have Steam check them.", **ONLY_WINDOWS)
 mod("Blender", get("GBFound/BlenderArchipelago", r"BlenderArchipelago\.zip", "{own}", packed=True), steam=365670, first=[["{game}/blender.exe", "--command", "extension", "install-file", "-r", "user_default", "-e", "{own}/BlenderArchipelago.zip"]], open=[["{game}/blender.exe"]],
     once="Archipelago is in the panel at the right of the 3D view. Press N to see it.", **ONLY_WINDOWS)
 CRYSTAL = ("Emerassi/CrystalProjectAPWorld", r"CrystalProjectAPModInstaller\.zip")
@@ -763,26 +763,26 @@ mod("FTL: Faster Than Light", get("afishhh/ftlman", r"ftlman-x86_64-pc-windows-g
     once="In the game's main menu, press Connect to a multiworld.", **ONLY_WINDOWS)
 steam("Guild Wars 2", steam=1284210, client=None, type_in=True, get=[get("blish-hud/Blish-HUD", r"Blish\.HUD[\w.-]*\.zip", "{own}"), get("Feldar99/Archipelago", r"GuildWars2Archipelago[\w.-]*\.zip", "{documents}/Guild Wars 2/addons/blishhud/modules", only=r"(?:.*/)?[^/]*\.bhm$")],
       open=[["{own}/Blish HUD.exe"], ["steam"]], once="Click the Blish HUD icon at the top left of the game, open Modules, and turn on Archipelago.", **ONLY_WINDOWS)
-steam("Team Fortress 2 (Mann vs Machine)", steam=440, client=None, type_in=True, get=[get("m-this/tf2-archipelago", r"tf2ap\.exe", "{own}")], open=[["{own}/tf2ap.exe"], ["steam"]], once="A page opens in your browser and sets up a server for you. The first time, that downloads several gigabytes.", **ONLY_WINDOWS)
+steam("Team Fortress 2 (Mann vs Machine)", steam=440, client=None, type_in=True, get=[get("m-this/tf2-archipelago", r"tf2ap\.exe", "{own}")], open=[["{own}/tf2ap.exe"], ["steam"]], once="The first time, it takes a while: a page opens in your browser and downloads several gigabytes to set up a server for you.", **ONLY_WINDOWS)
 mod("Crazy Taxi 3", get("ThirteenAG/Ultimate-ASI-Loader", r"Ultimate-ASI-Loader\.zip", "{game}"), get("Hamsterface/ct3-archipelago", r"ct3-archipelago\.7z", "{game}/Plugins", only=r"(?:Plugins/)?"), program="CT3.exe", open=[["{game}/CT3.exe"]],
     write=[{"to": "{game}/Plugins/ct3-archipelago.ini", "text": "[Archipelago]\nAddress = {address}\nPlayer = {name}\nPassword =\n"}])
 mod("Final Fantasy X", get("FFX-AP/Archipelago-FFX-Client", r"fahrenheit\.zip", "{game}"), steam=359870, open=[["{game}/fahrenheit/bin/fhstage0.exe", "../../FFX.exe"]], **ONLY_WINDOWS)
 alone("Viva Piñata: Trouble in Paradise", get("SolarCookies/TiP-Recomp", r"retip-[\w.-]*-win-amd64\.zip", "{own}"), get("dlueben1/Viva-Pinata-TiP-Archipelago", r"viva-client-mod-[\w.-]*\.zip", "{own}/mods"), program="retip.exe", client="Launch TiP",
       write=[{"to": "{own}/mods/mods.json", "text": '{"disabled": [], "load_order": ["VivaAP"]}'}], once="The first time, it asks for your own copy of the game, as an .iso.", **ONLY_WINDOWS)
 mod("Sonic Unleashed", get("TwinklePillar/Unleashed-Archipelago", r"UnleashedAP-Windows-[\w.-]*\.zip", "{game}"), program="UnleashedRecomp.exe", open=[["{game}/UnleashedAP-Windows.exe"]],
-    once="First set up Unleashed Recompiled with your own copy of the game. Then show Frapelago its folder.", **ONLY_WINDOWS)
+    once="First set up Unleashed Recompiled with your own copy of the game.", **ONLY_WINDOWS)
 alone("Teamfight Tactics", get("Alpaka623/tft-archipelago-releases", r"TFT-Archipelago-Setup-[\w.-]*\.exe", "{own}=Setup.exe"), program="Setup.exe", once="Start Teamfight Tactics the way you always do. The helper that opens here watches your matches.", **ONLY_WINDOWS)
 mod("Uncanny Cat Golf", *[get(repo, file, "{roaming}/Uncanny Cat Golf/mods", packed=True) for repo, file in (("JustSomeJello/Cooler-Mods", r"CoolerMods_[\w.-]*\.zip"), ("Jeffdev-Archipelago-Implementations/UncannyCatAP", r"UncannyCatAP_[\w.-]*\.zip"))],
     program="Uncanny Cat Golf.exe", open=[["{game}/Uncanny Cat Golf.exe"]])
 mod("Celeste: Strawberry Jam", get("", "{game}", "{own}=Celeste"), get("EverestAPI/Everest", r"main\.zip", "{own}/Celeste", only="main/"), get("rubys37/StrawberryJamArchipelago", r"SJArchipelago\.zip", "{own}/Celeste/Mods", packed=True), steam=504230,
     **{k: v for k, v in RECIPES["Celeste (Open World)"].items() if k in ("first", "open", "open_on_linux", "windows_only")}, once="The first time, in Mod Options, press Install missing dependencies. It gets Strawberry Jam for you, which is large.")
 mod("One Must Fall: 2097", get("stubobis1/openomf", r"openomf-windows\.[\w.-]*\.zip", "{own}", linux=r"openomf-linux\.[\w.-]*\.zip", only=r"(?:openomf[^/]*/)?"), get("", "{game}", "{own}=resources"), program="", open=[["{own}/openomf.exe"]], open_on_linux=[["{own}/openomf"]],
-    once="Show Frapelago the folder with your own copy of the game.")
+    )
 alone("The Legend of Dragoon", get("Legend-of-Dragoon-Modding/Severed-Chains", r"(?i)Severed_Chains[\w.-]*Windows[\w.-]*\.zip", "{own}", linux=r"Severed_Chains_Linux\.tar\.gz"), get("pkolb-dev/Archipelagoon", r"archipelagoon\.zip", "{own}/mods"),
       *[get("", "{file" + n + "}", "{own}/isos") for n in ("", "2", "3", "4")], files=[{"setting": f"frapelago.legend_of_dragoon_{n}", "title": f"The Legend of Dragoon, disc {n} (USA, as a .bin or .iso)"} for n in (1, 2, 3, 4)], program="launch.bat", open_on_linux=[["{own}/launch"]],
       once="In the game's options, open Mods and turn on Archipelagoon.")
 mod("Shivers", get("=https://downloads.scummvm.org/frs/scummvm/2.9.1/scummvm-2.9.1-win32-x86_64.zip", ".*", "{own}/scummvm", only="[^/]*/"), get("Shivers-Randomizer/Shivers-Randomizer", ALL_ZIPS, "{own}/randomizer"), program="",
-    open=[["{own}/scummvm/scummvm.exe", "--path={game}", "--auto-detect"], ["{own}/randomizer/Shivers Randomizer*.exe"]], once="Show Frapelago the folder with your own copy of the game. In the randomizer's window, press Attach and choose ScummVM.", **ONLY_WINDOWS)
+    open=[["{own}/scummvm/scummvm.exe", "--path={game}", "--auto-detect"], ["{own}/randomizer/Shivers Randomizer*.exe"]], once="In the randomizer's window, press Attach and choose ScummVM.", **ONLY_WINDOWS)
 
 
 def livesplit(name, app, dll, settings, *gets, **more):
@@ -859,7 +859,7 @@ disc("The Legend of Zelda: The Wind Waker", "USA, as an .iso", get("tanjo3/wwran
      write=[MADE, {"to": "{own}/settings.txt", "text": "clean_iso_path: '{file}'\noutput_folder: '{own}/made'\nplando_file: '{patch}'\n"}],
      first=[["unless", "{own}/made/*.iso", "{own}/The Wind Waker Archipelago Randomizer{exe}"]], open=[["emulator", "{own}/made/*.iso"]], once=PRESS)
 disc("The Legend of Zelda: Skyward Sword", "USA, version 1.00, as an .iso", get("Battlecats59/SS_APWorld", r"SS_APPatcher[\w.-]*\.zip", "{own}", only="(?:.*/)?"),
-     write=[MADE], first=[["unless", "{own}/made/*.iso", "{own}/sspatcher.exe", "--apssr", "{patch}", "--output-folder", "{own}/made"]], open=[["emulator", "{own}/made/*.iso"]], once="A window opens and asks for your copy of the game. Show it, press Randomize, wait until it says that it's done, and close it. Then the game opens.")
+     write=[MADE], first=[["unless", "{own}/made/*.iso", "{own}/sspatcher.exe", "--apssr", "{patch}", "--output-folder", "{own}/made"]], open=[["emulator", "{own}/made/*.iso"]], once="In the window that opens, show it your copy of the game, press Randomize, wait until it says that it's done, and close it. Then the game opens.")
 
 # Its program only comes with a whole copy of Archipelago. It opens the game itself.
 SETTLERS = "{game}/extra2/shr/maps/user"
@@ -874,7 +874,7 @@ for part in ("", "lib"):  # it looks next to itself, and it isn't clear where th
         json.dump({"game_path": game, "gdb_path": None}, file)
 """}], first=[["{python}", "{own}/set.py", "{game}", "{own}/program"]], client=None,
     open=[["{own}/program/ArchipelagoSettlersHeritageOfKingsClient.exe", "--connect", "{name}@{address}"]],
-    once="This needs the Gold Edition with the Legends expansion. The Steam version has to be turned into it first, with a program called S5Updater. "
+    once="This needs the Gold Edition with the Legends expansion. If yours is from Steam, the free program S5Updater turns it into that edition. "
          "Before your first game, open Legends yourself and start the map called __archipelago_init once. After that, press a mission in the window that opens.", **ONLY_WINDOWS)
 
 # This one has a window of its own and keeps what the player told it, so we only fill in our part of that.
@@ -900,7 +900,7 @@ console("azahar", None, "Mario & Luigi: Dream Team", "USA or Europe, decrypted",
 
 # Wii U
 console("cemu", None, "Xenoblade Chronicles X", "with its update in it, as a .wua", open=[], get=[get("cemu-project/cemu_graphic_packs", r"graphicPacks\d+\.zip", "{emulator}/graphicPacks/downloadedGraphicPacks/XenobladeChroniclesX", only="(?:[^/]*/)*?XenobladeChroniclesX/")],
-        once="Without a gamepad, the arrow keys, WASD and TFGH move you, and L and K are A and B. In Cemu, Options and then Input settings has the rest.")
+        once="You play this best with a gamepad. Without one, the arrow keys, WASD and TFGH move you, and L and K are A and B. In Cemu, Options and then Input settings has the rest.")
 RECIPES["Xenoblade Chronicles X"]["settings"] = {"xenobladex_options.executable": "{program}", "xenobladex_options.cemu_mods": "{emulator}/graphicPacks/downloadedGraphicPacks/XenobladeChroniclesX/Mods"}
 console("cemu", None, "The Legend of Zelda: Wind Waker HD", "USA: the file cking.rpx in its folder called code", get=[get("Teotia444/twwhd-apworld", r"wwhd_rando_AP-[\w.-]*_windows\.zip", "{own}", only=r"(?:wwhd_rando[^/]*/)?")], windows_only=True,
         write=[MADE, {"to": "{own}/config.yaml", "text": "program_version: Frapelago\nfile_version: Frapelago\n"}, {"to": "{own}/preferences.yaml", "text": "gameBaseDir: '{above}'\noutputDir: '{own}/made'\nplandomizerFile: '{patch}'\n"}],
@@ -918,7 +918,7 @@ for name, number, repo in (("Jak and Daxter: The Precursor Legacy", "1", "Archip
     group = {"1": "jakanddaxter_options", "2": "jakii_options", "3": "jak3_options"}[number]
     add(name, files=[{"setting": f"frapelago.jak{number}", "title": f"{name.split(':')[0]} (PlayStation 2, as an .iso)"}],
         get=[get(repo, r"(?i)windows-[\w.-]*\.zip", "{own}", linux=r"(?i)linux-[\w.-]*\.tar\.gz")], first=[["unless", f"{{own}}/data/out/jak{number}/iso/GAME.CGO", "{own}/extractor{exe}", "{file}", "-g", f"jak{number}", "-e", "-d", "-c"]],
-        settings={f"{group}.root_directory": "{own_slashed}", f"{group}.auto_detect_root_directory": "false"}, open=[], once="The first time, taking everything out of your disc can take half an hour. A black window shows how far it is.")
+        settings={f"{group}.root_directory": "{own_slashed}", f"{group}.auto_detect_root_directory": "false"}, open=[], once="The first time, it takes up to half an hour to take everything out of your disc. A black window shows how far it is.")
 
 # Kingdom Hearts. Players normally need the OpenKH Mods Manager for these. Its loader and our own `changer` do the same.
 DEPENDENCIES = "avcodec-vgmstream-59|avformat-vgmstream-59|avutil-vgmstream-57|bass|bass_vgmstream|libatrac9|libcelt-0061|libcelt-0110|libg719_decode|libmpg123-0|libspeex-1|libvorbis|swresample-vgmstream-4"
@@ -1009,7 +1009,7 @@ steam("Anno 1800", steam=916440, patch=get("", "", "{game}/mods"), settings={"a1
 steam("Trackmania", steam=2225070, once="First install Openplanet from openplanet.dev. In the game, press F3, open the Plugin Manager and install Archipelago Plugin. It is under Scripts from then on.", **ONLY_WINDOWS)
 steam("Crypt of the NecroDancer", steam=247080, change=[{"to": "{game}/Necrodancer64/config.json", "find": r'("scriptWhitelist"\s*:\s*\[[^\]]*")', "with": '$1,"system.file.Storage","system.network.Client"'}],
       once="In the game, press Escape, then Customize and Mods, and get Archipelago Redux. Then step on the trap called Archipelago in the lobby and choose Connect.")
-add("osu!", program="osu!.exe", open=[["{game}/osu!.exe"]], say=["/load_keys"], once="On osu.ppy.sh, in your account's settings, make a new application under OAuth. In the window next to the game, type /set_client_id, /set_client_secret and /set_player_id, each with what the page says, and then /save_keys.", **ONLY_WINDOWS)
+add("osu!", program="osu!.exe", open=[["{game}/osu!.exe"]], say=["/load_keys"], once="Make a new application on osu.ppy.sh, under OAuth in your account's settings. In the window next to the game, type /set_client_id, /set_client_secret and /set_player_id, each with what the page says, and then /save_keys.", **ONLY_WINDOWS)
 steam("MONOMOON", steam=3285880, client=None, type_in=True)
 steam("Fakutori", steam=1459800, client=None, type_in=True)
 add("Prisma Road", program="", open=[["{game}/Prisma*.exe"]], client=None, type_in=True, once="Get version 1.0.6 or newer, which has a mode for Archipelago.", **ONLY_WINDOWS)
@@ -1042,7 +1042,7 @@ steam("Hades 2 (Rogue)", steam=1145350, get=[get(THUNDER + "Hell2Modding/Hell2Mo
 
 # Games whose add-on we had to look for again, or repair.
 mod("Kingdom Two Crowns", get("Collop1/KTC-Archipelago", r"KTC-Archipelago-v[\w.-]*\.zip", "{game}", only=r"(?:KTC-Archipelago[^/]*/)?"), steam=701160, once="The first time, the game takes a few minutes to open. Start a new campaign of the kind you chose in your settings, then press F2 to connect.")
-steam("Empire Earth", steam=254760, once="If the window next to the game keeps waiting for it, close Frapelago, right-click it and choose Run as administrator. Play The Art of Conquest and start a skirmish alone.", **ONLY_WINDOWS)
+steam("Empire Earth", steam=254760, once="Play The Art of Conquest and start a skirmish alone.", **ONLY_WINDOWS)
 MOMODORA = ("Ham5andw1ch/Momodora-RUtM-Archipelago", r"Momodora[\w.-]*\.zip")
 steam("Momodora: Reverie Under the Moonlight", steam=428550, get=[get("", "{game}/D3DX9_43.dll", "{game}=MomodoraD3DXOriginal.dll"), get(*MOMODORA, "{game}/MomodoraBridge", only=r"(?:.*/)?MomodoraBridge/"), get(*MOMODORA, "{game}", only=r"(?:.*/)?d3dx9_43\.dll$")])
 unity("Lil Gator Game", 1586800, "bepinex5", ("natronium/GatorRando", r"(?i)GatorRando[\w.-]*\.zip"))
@@ -1177,7 +1177,7 @@ disc("Spyro: A Hero's Tail", "GameCube version, USA or Europe", get("PhoenixAki/
      once="Wait until you're at the game's main menu, and only then connect in the window that opens here.")
 ps2("Transformers (2004)", "USA, as an .iso", get=[get("=http://darlingeclipseprogramming.com/Exodus/ArchiExodus.7z", ".*", "{own}/exodus", only="(?:[^/]*/)?")], windows_only=True, write=[{"to": "{own}/window.py", "text": WITH_WINDOW}],
     first=[["unless", "{own}/game.iso", "{python}", "{own}/window.py", "{patch}", "_Randomizer.iso", "{own}/game.iso", "{own}/exodus/Exodus.exe", "{file}"]], open=[["emulator", "{own}/game.iso"]],
-    once="The first time, a program called Exodus opens. Under Build, choose Unpack ISO, show it your copy of the game and an empty folder. Then, in its Randomizer tab, tick Import Placements and Automatically Build, choose that folder, another empty folder, the file called Frapelago in your downloads and your copy of the game, and press Randomize. When it's done, close it. Then the game opens.")
+    once="The first time, a program called Exodus opens. Under Build, choose Unpack ISO, show it your copy of the game and an empty folder. Tick Import Placements and Automatically Build in its Randomizer tab, choose that folder, another empty folder, the file called Frapelago in your downloads and your copy of the game, and press Randomize. When it's done, close it. Then the game opens.")
 
 mod("Nova Lands", melon("0.7.3"), get("Foxolotl713/NovaLandsMods", r"NovaLandsArchipelago\.dll", "{game}/Mods"), get("Foxolotl713/NovaLandsMods", r"Archipelago\.MultiClient\.Net\.dll", "{game}/UserLibs"), steam=1501610)
 HAMMER = ("Parcosmic/HammerwatchAPMod", r"(?i)[\w.-]*\.zip", "{game}")
@@ -1284,7 +1284,7 @@ add("Beat Saber", program="Beat Saber.exe", client=None, type_in=True, patch=get
     "BeatLeader, BeatSaberPlaylistsLib and PlaylistManager, and press Install. Then open that version's folder from the same menu, and show us which one it is. You won't be asked again.",
     write=[{"to": "{game}/steam_appid.txt", "text": "620980"}], open=[["{game}/Beat Saber.exe", "--no-yeet"]], once="The very first time, close Beat Saber once it's open and press Play again. In the game, press Archipelago on the left.", **ONLY_WINDOWS)
 add("Archipelacode", client=None, type_in=True, open=[["{python}", "{own}/open.py"]], write=[{"to": "{own}/open.py", "text": "import webbrowser\nwebbrowser.open('vscode:extension/ShackledMars261.archipelacode')\n"}],
-    once="Install Visual Studio Code, which is free, from code.visualstudio.com. Press Play, and press Install on the page that opens in it. Then press Ctrl, Shift and P together, choose Start ArchipelaCode Session, and fill in what it asks. The address is the part before the colon, the port the part after it.")
+    once="Install Visual Studio Code, which is free, from code.visualstudio.com. Press Play, and press Install on the page that opens in it. Start the session: press Ctrl, Shift and P together, choose Start ArchipelaCode Session, and fill in what it asks. The address is the part before the colon, the port the part after it.")
 alone("vardrain--", get("https://kenan238.itch.io/vardrain", r"(?i).*(?:win|vardrain|zip).*", "{own}"), get("flingoXD/Archipelago", r"vardrainAP\.xdelta", "{own}=data.win", changes=True), program="vardrain.exe", type_in=True, **ONLY_WINDOWS)
 
 # Browsers based on Chromium can open with an extension, in a profile of its own.
@@ -1422,7 +1422,7 @@ mod("Left 4 Dead 2", get("alliedmodders/metamod-source", r"mmsource-[\w.-]*-wind
     steam=550, keep=[LEFT + "plugins/l4d_zspawn.smx"], first=[["unless", LEFT + "plugins/l4d_zspawn.smx", LEFT + "scripting/spcomp.exe", LEFT + "scripting/l4d_zspawn.sp", "-o=" + LEFT + "plugins/l4d_zspawn.smx"]],
     open=[["{own}/ap_companion_clean.exe"], ["{game}/left4dead2.exe", "-steam", "-insecure"]], once="Start a game of the mutation called Archipelago. The mod only works there.", **ONLY_WINDOWS)
 alone("Ark: Survival Evolved", get("aSoberAvocado/ARK-Ipelago-Evolved-Launcher", r"(?i)ARKipelago[\w.+ -]*\.(?:exe|zip)", "{own}", only=r"(?:ARKipelago[^/]*/)?"), program="ARKipelago*.exe", steam=346110, **ONLY_WINDOWS,
-    once="This one runs a world of its own on your computer, which takes 20 GB. In Steam, right-click the game and press Properties. Under General, type -NoBattlEye in the box at the bottom. Then press Betas and choose preaquatica. In the window that opens, go through its Get Started page, and leave out the part about the Archipelago room. In the chat of the game, type /connect, followed by the address and your name.")
+    once="This one runs a world of its own on your computer, which takes 20 GB. In Steam, right-click the game and press Properties, and under General, type -NoBattlEye in the box at the bottom. In Steam, right-click the game again, press Properties, then Betas, and choose preaquatica. In the window that opens, go through its Get Started page, and leave out the part about the Archipelago room. In the chat of the game, type /connect, followed by the address and your name.")
 steam("VRChat", steam=438100, **ONLY_WINDOWS, get=[get("Nichologeam/VRChat-AP", r"Udon-MIDI-Web-Helper\.exe", "{own}"), get("=https://www.tobias-erichsen.de/wp-content/uploads/2020/01/loopMIDISetup_1_0_16_27.zip", ".*", "{own}", only="(?:.*/)?")],
     first=[["unless", "C:/Windows/System32/teVirtualMIDI.dll", "{own}/loopMIDISetup.exe"]], open=[["{own}/Udon-MIDI-Web-Helper.exe"], ["https://vrchat.com/home/launch?worldId=wrld_9f4b45a2-4209-4d83-ae46-e63449c7575c"]],
     once="The first time, loopMIDI installs. It lets VRChat talk to Archipelago. After that, a page opens: press Launch World there, and wait for the game to say that it is ready.")
