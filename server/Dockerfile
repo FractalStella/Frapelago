@@ -7,11 +7,12 @@ RUN git clone -q --depth 1 --branch "$ARCHIPELAGO" https://github.com/Archipelag
     && cd /archipelago && rm -rf .git \
     && find worlds -mindepth 1 -maxdepth 1 -type d ! -name generic -exec rm -rf {} + \
     && grep -viE '^(kivy|kivymd|pymem|pyshortcuts)' requirements.txt > /tmp/requirements.txt \
-    && pip install --no-cache-dir -r /tmp/requirements.txt
+    && pip install --no-cache-dir -r /tmp/requirements.txt \
+    && mkdir -p Players  # it looks for this one, and it can't make it itself here
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py .
+COPY app.py game.py ./
 COPY site site
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/data FRAPELAGO_DATA=/data ARCHIPELAGO_DIR=/archipelago
 CMD ["python", "app.py"]

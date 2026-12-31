@@ -14,6 +14,7 @@ import ssl
 import subprocess
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 import pytest
@@ -21,14 +22,14 @@ import websockets
 from aiohttp.test_utils import TestClient, TestServer
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from app import SERVER, Config, Log, make_app, whose  # noqa: E402
+from app import SERVER, Config, Log, household, look_after, make_app, unpack, whose  # noqa: E402
 
 GAME = os.environ.get("FRAPELAGO_TEST_GAME")
 PLAYERS = {"FreeFriend": "APQuest", "PcFriend": "TUNIC", "ConsoleFriend": "Pokemon Emerald"}
 
 
 def config(tmp_path, **over):
-    return Config(data=tmp_path, port_first=38400, port_last=38401, **over)
+    return Config(**{"data": tmp_path, "port_first": 38400, "port_last": 38401, **over})
 
 
 async def api(client, method, path, token="", status=200, **kw):
@@ -223,9 +224,100 @@ async def test_secure_connections(tmp_path):
             missing, _ = await play(where["address"], "PcFriend", tls=ssl.create_default_context(cafile=root), send=True)
             _, items = await play(where["address"], "FreeFriend")
             assert len(missing) > 100 and items > 0
+            other = ssl.create_default_context(cafile=root)
+            other.check_hostname = False
+            with pytest.raises((OSError, websockets.InvalidHandshake)):  # another site of that web server isn't reached this way
+                await websockets.connect(f"wss://{where['address']}", ssl=other, server_hostname="other.example")
+            async with websockets.connect(f"wss://{where['address']}", ssl=ssl.create_default_context(cafile=root)) as ws:
+                await ws.recv()
+                with pytest.raises(websockets.ConnectionClosed):
+                    await ws.send("x" * (5 << 20))
+                    for _ in range(100):
+                        await ws.recv()
         finally:
             caddy.terminate()
             caddy.wait()
+
+
+async def test_large_settings_arrive_in_pieces(tmp_path):
+    async with TestClient(TestServer(make_app(config(tmp_path)))) as c:
+        base, tokens = await lobby(c)
+
+        async def pieces():
+            text = json.dumps({"game": "TUNIC", "options": {"x": "y" * 100_000}, "ready": True}).encode()
+            for at in range(0, len(text), 9000):
+                yield text[at:at + 9000]
+                await asyncio.sleep(0.01)
+        await api(c, "PUT", base + "/me", tokens["PcFriend"], data=pieces())
+
+
+async def test_old_launchers_are_told(tmp_path):
+    async with TestClient(TestServer(make_app(config(tmp_path, min_version="0.2.0")))) as c:
+        for told, status in ({}, 426), ({"X-Frapelago-Version": "0.1.9"}, 426), ({"X-Frapelago-Version": "0.10.0"}, 201):
+            assert (await c.post("/api/lobbies", json={"name": "a"}, headers=told)).status == status
+        assert (await c.get("/")).status == 200
+
+
+def test_one_home_counts_once():
+    assert household("2001:db8:1:2::1") == household("2001:db8:1:2:ffff::9") != household("2001:db8:1:3::1")
+    assert household("192.0.2.1") == "192.0.2.1"
+
+
+def test_bombs_are_refused(tmp_path):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("a.archipelago", b"\x03" + zlib.compress(bytes(600 << 20), 9))
+    with pytest.raises(ValueError):
+        unpack(out, tmp_path / "room", {"a"})
+    assert not (tmp_path / "room").exists()
+
+
+def test_damaged_saves_come_back(tmp_path):
+    save = tmp_path / "game.apsave"
+    look_after(save)
+    assert not list(tmp_path.iterdir())
+    save.write_bytes(good := zlib.compress(os.urandom(200_000)))
+    look_after(save)
+    for bad in (good[:1000], b"", b"junk"):
+        save.write_bytes(bad)
+        look_after(save)
+        assert save.read_bytes() == good
+
+
+@pytest.mark.skipif(not GAME, reason="FRAPELAGO_TEST_GAME not set")
+async def test_games_come_back_after_a_restart(tmp_path):
+    settings = config(tmp_path, port_last=38402)
+    app = make_app(settings)
+    async with TestClient(TestServer(app)) as c:
+        rooms = [await lobby(c) for _ in range(3)]
+        made = await asyncio.gather(*(api(c, "POST", base + "/start", tokens["FreeFriend"], data=Path(GAME).read_bytes()) for base, tokens in rooms))
+        assert len({m["address"] for m in made}) == 3, "each has its own port, also when they start together"
+        await play(made[1]["address"], "PcFriend", send=True)
+        _, before = await play(made[1]["address"], "FreeFriend")
+        await app[SERVER].stop(rooms[2][0].rsplit("/", 1)[1])
+    app = make_app(settings)
+    async with TestClient(TestServer(app)) as c:
+        for _ in range(200):
+            if len(app[SERVER].logs) == 2:
+                break
+            await asyncio.sleep(0.1)
+        assert len(app[SERVER].games) == 2, "the sleeping one stays asleep"
+        assert await play(made[1]["address"], "FreeFriend") == (await play(made[1]["address"], "FreeFriend"))
+        assert (await play(made[1]["address"], "FreeFriend"))[1] == before
+
+
+@pytest.mark.skipif(not GAME, reason="FRAPELAGO_TEST_GAME not set")
+async def test_strangers_cant_fill_the_disk(tmp_path):
+    async with TestClient(TestServer(make_app(config(tmp_path)))) as c:
+        base, tokens = await lobby(c)
+        where = await api(c, "POST", base + "/start", tokens["FreeFriend"], data=Path(GAME).read_bytes())
+        async with websockets.connect(f"ws://{where['address']}") as ws:
+            for _ in range(100):
+                await ws.send(json.dumps([{"cmd": "Connect", "password": None, "name": "x", "game": "y" * 900_000, "uuid": "", "tags": [],
+                                           "version": {"major": 0, "minor": 6, "build": 8, "class": "Version"}, "items_handling": 7}]))
+            await asyncio.sleep(2)
+        assert sum(f.stat().st_size for f in tmp_path.rglob("server.log")) < 1_000_000
+        assert (await play(where["address"], "PcFriend"))[0]
 
 
 def test_reading_what_happens(tmp_path):

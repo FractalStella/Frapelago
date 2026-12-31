@@ -41,5 +41,12 @@ jobs:
       - name: Start the image
         run: |
           mkdir data && sudo chown 1000:1000 data
-          docker run -d --name live --user 1000:1000 -p 8788:8788 -v "$PWD/data:/data" frapelago
+          docker run -d --name live --user 1000:1000 -p 8788:8788 -p 38300-38349:38300-38349 -v "$PWD/data:/data" frapelago
           curl -sf --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8788/health || { docker logs live; exit 1; }
+      - name: Play in the image, and restart it while someone plays
+        working-directory: server
+        run: |
+          python tests/live.py start "$RUNNER_TEMP"/out/*.zip || { docker logs live; exit 1; }
+          docker stop -t 30 live && docker start live
+          python tests/live.py again || { docker logs live; exit 1; }
+          docker exec live sh -c '! find /data -name "*.txt" -path "*logs*" | grep .'

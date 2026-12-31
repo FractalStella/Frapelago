@@ -11,7 +11,7 @@ import asyncio
 import collections
 import hashlib
 import html
-import io
+import ipaddress
 import json
 import logging
 import os
@@ -20,12 +20,15 @@ import secrets
 import shutil
 import socket
 import sqlite3
+import ssl
 import string
 import sys
+import tempfile
 import time
 import zipfile
 import zlib
 from pathlib import Path
+from typing import IO
 
 from aiohttp import ClientError, ClientSession, WSMsgType, web
 
@@ -40,7 +43,7 @@ CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # no 0/O, 1/I/L: codes get re
 NAME_RE = re.compile(r"\w(?:[\w -]{0,14}[\w-])?")  # Archipelago allows 16 characters
 PATCH_RE = re.compile(r"[_-]P\d+[_-](.+)\.[A-Za-z0-9]+$")
 MAX_UPLOAD = 64 * 1024 * 1024
-MAX_UNPACKED = 256 * 1024 * 1024
+MAX_UNPACKED = 128 * 1024 * 1024
 MAX_OPTIONS = 256 * 1024  # a few games come with a list of every place in them
 INSIDE = 1000  # Archipelago listens this much above the port friends connect to
 
@@ -62,19 +65,26 @@ class Config:
         self.keep_days = env_int("FRAPELAGO_KEEP_DAYS", 60)  # unused lobbies and their saves are deleted after this
         self.max_lobbies = env_int("FRAPELAGO_MAX_LOBBIES", 1000)
         self.max_players = env_int("FRAPELAGO_MAX_PLAYERS", 30)
+        self.min_free_mb = env_int("FRAPELAGO_MIN_FREE_MB", 1024)  # no new games when the disk is fuller than this
+        self.games_each = env_int("FRAPELAGO_GAMES_EACH", 8)  # running at once for one household
+        self.min_version = os.environ.get("FRAPELAGO_MIN_VERSION", "")  # older launchers are asked to update
         self.game_memory_mb = env_int("FRAPELAGO_GAME_MEMORY_MB", 1024)
         self.creates_per_hour = env_int("FRAPELAGO_CREATES_PER_HOUR", 20)
+        self.starts_per_hour = env_int("FRAPELAGO_STARTS_PER_HOUR", 30)
+        self.connects_per_hour = env_int("FRAPELAGO_CONNECTS_PER_HOUR", 2000)
         self.joins_per_hour = env_int("FRAPELAGO_JOINS_PER_HOUR", 200)
         self.__dict__.update(over)
 
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS lobby (
-    code TEXT PRIMARY KEY, state TEXT NOT NULL DEFAULT 'open', port INTEGER, used REAL NOT NULL);
+    code TEXT PRIMARY KEY, state TEXT NOT NULL DEFAULT 'open', port INTEGER, used REAL NOT NULL,
+    awake INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS player (
     id INTEGER PRIMARY KEY, code TEXT NOT NULL REFERENCES lobby(code) ON DELETE CASCADE,
     name TEXT NOT NULL, slug TEXT NOT NULL, token TEXT NOT NULL UNIQUE, host INTEGER NOT NULL,
-    game TEXT, options TEXT NOT NULL DEFAULT '{}', ready INTEGER NOT NULL DEFAULT 0, UNIQUE (code, slug));
+    game TEXT, options TEXT NOT NULL DEFAULT '{}', ready INTEGER NOT NULL DEFAULT 0,
+    won INTEGER NOT NULL DEFAULT 0, UNIQUE (code, slug));
 """
 
 
@@ -98,6 +108,62 @@ def is_free(port: int) -> bool:
     return True
 
 
+def version(text: str) -> tuple[int, ...]:
+    return tuple(int(n) for n in re.findall(r"\d{1,6}", text)[:3])
+
+
+def household(caller: str) -> str:
+    """One home has a single older address, but countless new ones that start the same."""
+    try:
+        address = ipaddress.ip_address(caller)
+    except ValueError:
+        return caller
+    return str(ipaddress.ip_network((address, 64), strict=False)) if address.version == 6 else caller
+
+
+def asked_for(hello: bytes) -> str | None:
+    """The name a secure connection asks for in its first message."""
+    names: list[str | None] = []
+    came = ssl.MemoryBIO()
+    came.write(hello)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.sni_callback = lambda _, name, __: names.append(name)
+    try:
+        context.wrap_bio(came, ssl.MemoryBIO(), server_side=True).do_handshake()
+    except ssl.SSLError:
+        pass
+    return names[0] if names else None
+
+
+def whole(file: IO[bytes], most: int) -> bool:
+    """Whether packed data is all there, and doesn't unpack to more than `most`."""
+    inflate, size = zlib.decompressobj(), 0
+    try:
+        while not inflate.eof and (part := inflate.unconsumed_tail or file.read(1 << 16)):
+            size += len(inflate.decompress(part, 1 << 20))
+            if size > most:
+                return False
+    except zlib.error:
+        return False
+    return inflate.eof
+
+
+def look_after(save: Path) -> None:
+    """Before a game wakes up: keep a copy of a good save, and put that back over a damaged one."""
+    spare, half = save.with_suffix(".good"), save.with_suffix(".half")
+    try:
+        with open(save, "rb") as file:
+            good = whole(file, 1 << 30)
+    except FileNotFoundError:
+        good = False
+    if good:
+        shutil.copyfile(save, half)
+        os.replace(half, spare)
+    elif spare.exists():
+        log.warning("%s was damaged or gone, using the copy", save)
+        shutil.copyfile(spare, save)
+
+
 def digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -105,6 +171,7 @@ def digest(token: str) -> str:
 class Log:
     """What goes on in a running game, from what Archipelago writes down about it."""
     NEWS = 5  # finds we remember
+    MOST = 256 * 1024  # to read at a time
 
     def __init__(self, path: Path, players: dict[str, str]):
         self.path, self.at = path, 0
@@ -117,19 +184,21 @@ class Log:
         who = "(?:.{0,40} \\()?(" + "|".join(sorted((re.escape(p).replace("_", "[ _]") for p in players), key=len, reverse=True)) + ")\\)?"
         self.told = re.compile(rf"Notice \(all\): {who} \(Team #1\) (playing .* has joined\. |has left the game\. |has completed their goal)", re.I)
         self.sent = re.compile(rf"\(Team #1\) {who} sent (.+) to {who} \((.+)\)$", re.I)
-        self.no = re.compile(r"A client connection was refused due to: (.{1,200}?), the sent connect information was (\{.*\})\.$")
+        self.no = re.compile(r"A client connection was refused due to: (.{1,200}?), the sent connect information was (\{.*)$")
 
     def read(self) -> Log:
         try:
             with open(self.path, "rb") as file:
+                if file.seek(0, 2) < self.at:  # it got big and started over
+                    self.at = 0
                 file.seek(self.at)
-                new = file.read(4 << 20)
+                new = file.read(self.MOST)
         except OSError:
             return self
         lines = new[:new.rfind(b"\n") + 1]
-        self.at += len(lines) or (len(new) if len(new) == 4 << 20 else 0)
+        self.at += len(lines) or (len(new) if len(new) == self.MOST else 0)
         for line in lines.decode("utf-8", "replace").splitlines():
-            text = re.sub(r"^\[\d[\d :,-]*\] ", "", line[:4000])  # some versions put the time in front
+            text = re.sub(r"^\[\d[\d :,-]*\] ", "", line[:1000])  # some versions put the time in front
             if found := self.told.match(text):
                 who, what = slug(found[1]), found[2].lower()
                 if what.startswith("playing"):
@@ -139,7 +208,7 @@ class Log:
                     self.playing[who] = max(0, self.playing[who] - 1)
                 else:
                     self.won.add(who)
-            elif found := self.sent.match(text):
+            elif " sent " in text and (found := self.sent.match(text)):
                 self.finds += 1
                 self.found.append({"who": slug(found[1]), "item": found[2][:80], "to": slug(found[3])})
             elif found := self.no.match(text):
@@ -176,12 +245,21 @@ class Server:
         self.logs: dict[str, Log] = {}
         self.locks: dict[str, asyncio.Lock] = collections.defaultdict(asyncio.Lock)
         self.hits: dict[tuple[str, str], collections.deque] = {}
+        self.starting: set[int] = set()  # ports of games on their way up
+        self.woken: dict[str, str] = {}  # which household each running game was started from
+        self.unpacking = asyncio.Lock()  # one at a time, they take memory
+        self.secured: set[web.WebSocketResponse] = set()
+        self.closing = False
 
     # ---- helpers
 
-    def limit(self, request: web.Request, what: str, per_hour: int) -> None:
+    @staticmethod
+    def caller(request: web.Request) -> str:
         # Only Caddy can reach this server, and it appends the real caller as the last entry.
-        caller = request.headers.get("X-Forwarded-For", request.remote or "").split(",")[-1].strip()
+        return household(request.headers.get("X-Forwarded-For", request.remote or "").split(",")[-1].strip())
+
+    def limit(self, request: web.Request, what: str, per_hour: int) -> None:
+        caller = self.caller(request)
         now = time.monotonic()
         hits = self.hits.setdefault((what, caller), collections.deque())
         while hits and hits[0] < now - 3600:
@@ -205,14 +283,18 @@ class Server:
             raise fail(web.HTTPUnauthorized, "You are not in this lobby.")
         if host and not row["host"]:
             raise fail(web.HTTPForbidden, "Only the host can do that.")
-        self.db.execute("UPDATE lobby SET used = ? WHERE code = ?", (time.time(), lobby["code"]))
+        now = time.time()
+        if lobby["used"] < now - 3600:  # people's apps ask every other second
+            self.db.execute("UPDATE lobby SET used = ? WHERE code = ?", (now, lobby["code"]))
         return row
 
     @staticmethod
     async def body(request: web.Request) -> dict:
-        raw = await request.content.read(MAX_OPTIONS * 2 + 1)
-        if len(raw) > MAX_OPTIONS * 2:
-            raise fail(web.HTTPBadRequest, "That is too much data.")
+        raw = bytearray()
+        async for part in request.content.iter_any():
+            raw += part
+            if len(raw) > MAX_OPTIONS * 2:
+                raise fail(web.HTTPBadRequest, "That is too much data.")
         try:
             data = json.loads(raw)
         except ValueError:
@@ -243,8 +325,11 @@ class Server:
         news = self.logs[code].read() if code in self.logs else None
         names = {p["slug"]: p["name"] for p in everyone}
         for p in everyone:
+            won = bool(p["won"] or news and p["slug"] in news.won)
+            if won and not p["won"]:  # the game forgets once it slept
+                self.db.execute("UPDATE player SET won = 1 WHERE id = ?", (p["id"],))
             entry = {"name": p["name"], "game": p["game"], "ready": bool(p["ready"]), "host": bool(p["host"]),
-                     "here": bool(news and news.playing[p["slug"]]), "won": bool(news and p["slug"] in news.won)}
+                     "here": bool(news and news.playing[p["slug"]]), "won": won}
             if me["host"]:  # the host's app needs everyone's settings to create the game
                 entry["options"] = json.loads(p["options"])
             players.append(entry)
@@ -328,22 +413,27 @@ class Server:
     async def start(self, request: web.Request) -> web.Response:
         lobby = self.lobby(request)
         self.me(request, lobby, host=True)
+        self.limit(request, "start", self.config.starts_per_hour)
+        if shutil.disk_usage(self.config.data).free < self.config.min_free_mb << 20:
+            log.error("the disk is nearly full, not taking new games")
+            raise fail(web.HTTPServiceUnavailable, "The server is full right now. Please try again later.")
         code = lobby["code"]
         async with self.locks[code]:
             if self.lobby(request)["state"] != "open":
                 raise fail(web.HTTPConflict, "This game has already started.")
-            raw = bytearray()
-            async for chunk in request.content.iter_chunked(1 << 16):
-                raw += chunk
-                if len(raw) > MAX_UPLOAD:
-                    raise fail(web.HTTPRequestEntityTooLarge, "The created game is too large.")
             room = self.rooms / code
-            shutil.rmtree(room, ignore_errors=True)
             try:
-                await asyncio.to_thread(unpack, bytes(raw), room, {p["slug"] for p in self.players(code)})
+                with tempfile.TemporaryFile(dir=self.config.data) as raw:
+                    async for chunk in request.content.iter_chunked(1 << 16):
+                        raw.write(chunk)
+                        if raw.tell() > MAX_UPLOAD:
+                            raise fail(web.HTTPRequestEntityTooLarge, "The created game is too large.")
+                    async with self.unpacking:
+                        shutil.rmtree(room, ignore_errors=True)
+                        await asyncio.to_thread(unpack, raw, room, {p["slug"] for p in self.players(code)})
                 # Closed before the game runs, so nobody joins a game that was created without them.
                 self.db.execute("UPDATE lobby SET state = 'started' WHERE code = ?", (code,))
-                port = await self.run(code)
+                port = await self.run(code, self.caller(request))
             except Exception as error:
                 self.db.execute("UPDATE lobby SET state = 'open' WHERE code = ?", (code,))
                 shutil.rmtree(room, ignore_errors=True)
@@ -359,8 +449,9 @@ class Server:
         me = self.me(request, lobby)
         if lobby["state"] != "started":
             raise fail(web.HTTPConflict, "The host hasn't started the game yet.")
+        self.limit(request, "connect", self.config.connects_per_hour)
         async with self.locks[lobby["code"]]:
-            port = await self.run(lobby["code"])
+            port = await self.run(lobby["code"], self.caller(request))
         return web.json_response({"address": f"{self.config.game_host}:{port}", "name": me["name"], "game": me["game"]})
 
     async def get_patch(self, request: web.Request) -> web.StreamResponse:
@@ -371,32 +462,50 @@ class Server:
         return web.FileResponse(path, headers={"Content-Type": "application/octet-stream",
                                                "X-Patch-Suffix": path.suffix})
 
-    async def run(self, code: str) -> int:
+    async def run(self, code: str, caller: str = "") -> int:
         """Start the lobby's game server unless it is already up. Call with the lobby's lock held."""
         running = self.games.get(code)
         if running and running[0].returncode is None:
             return running[1]
         if running:
             await running[2]
-        taken = {port for _, port, _ in self.games.values()}
+        if caller and sum(self.woken.get(other) == caller for other in self.games) >= self.config.games_each:
+            raise fail(web.HTTPTooManyRequests, "Too many of your games are running. One that nobody plays stops by itself after a while.")
+        taken = self.starting | {port for _, port, _ in self.games.values()}
         ports = [p for p in range(self.config.port_first, self.config.port_last + 1) if p not in taken and is_free(p)]
         if not ports:
             raise fail(web.HTTPServiceUnavailable, "Too many games are running right now. Please try again later.")
-        last = self.db.execute("SELECT port FROM lobby WHERE code = ?", (code,)).fetchone()["port"]
-        port = last if last in ports else ports[0]
+        lobby = self.db.execute("SELECT port FROM lobby WHERE code = ?", (code,)).fetchone()
+        # Someone may still have the address of a sleeping game, so take the port that was left alone the longest.
+        used = dict(self.db.execute("SELECT port, max(used) FROM lobby WHERE port IS NOT NULL GROUP BY port").fetchall())
+        port = lobby["port"] if lobby["port"] in ports else min(ports, key=lambda p: used.get(p, 0))
+        self.starting.add(port)
+        try:
+            return await self.launch(code, port, caller)
+        finally:
+            self.starting.discard(port)
+
+    async def launch(self, code: str, port: int, caller: str) -> int:
         room = (self.rooms / code).resolve()
+        await asyncio.to_thread(look_after, room / "game.apsave")
         memory = self.config.game_memory_mb * 1024 * 1024
+
+        def limits() -> None:
+            resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
+            resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_UNPACKED, MAX_UNPACKED))
+
         self.logs.pop(code, None)
-        with open(room / "server.log", "wb") as out:
+        (room / "server.log").unlink(missing_ok=True)
+        with open(room / "server.log", "ab") as out:  # adding only, so the game can empty it when it gets big
             process = await asyncio.create_subprocess_exec(
-                sys.executable, "MultiServer.py", str(room / "game.archipelago"), "--host", "127.0.0.1",
+                sys.executable, str(GAME), str(room / "game.archipelago"), "--host", "127.0.0.1",
                 "--port", str(port + INSIDE), "--savefile", str(room / "game.apsave"), "--use_embedded_options",
                 "--auto_shutdown", str(self.config.idle_seconds),
                 cwd=self.config.archipelago, stdin=asyncio.subprocess.DEVNULL, stdout=out, stderr=out,
-                env={**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1"},
-                preexec_fn=resource and (lambda: resource.setrlimit(resource.RLIMIT_AS, (memory, memory))))
+                env={**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1"}, preexec_fn=resource and limits)
         door = await asyncio.start_server(lambda *caller: self.answer(port, *caller), "0.0.0.0", port, start_serving=False)
         self.games[code] = (process, port, asyncio.create_task(self.watch(code, process, door)))
+        self.woken[code] = caller
         for _ in range(300):
             if process.returncode is not None:
                 break
@@ -406,7 +515,7 @@ class Server:
                 writer.close()
                 await door.start_serving()
                 self.logs[code] = Log(room / "server.log", {p["slug"]: p["game"] for p in self.players(code)})
-                self.db.execute("UPDATE lobby SET port = ? WHERE code = ?", (port, code))
+                self.db.execute("UPDATE lobby SET port = ?, awake = 1 WHERE code = ?", (port, code))
                 return port
             except OSError:
                 await asyncio.sleep(0.1)
@@ -432,6 +541,18 @@ class Server:
         door.close()
         self.games.pop(code, None)
         self.logs.pop(code, None)
+        self.woken.pop(code, None)
+        if not self.closing:
+            self.db.execute("UPDATE lobby SET awake = 0 WHERE code = ?", (code,))
+
+    async def resume(self) -> None:
+        """After we were restarted: bring back the games that were running, their players are trying to get back in."""
+        for (code,) in self.db.execute("SELECT code FROM lobby WHERE awake AND state = 'started'").fetchall():
+            try:
+                async with self.locks[code]:
+                    await self.run(code)
+            except Exception:
+                log.exception("couldn't bring back %s", code)
 
     async def answer(self, port: int, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         """Friends reach a game with plain and with secure connections on the same port: games on a secure web page can
@@ -442,6 +563,11 @@ class Server:
             secure = first == b"\x16"  # how every TLS connection starts
             if not first or secure and not self.config.tls:
                 return
+            if secure:  # only our own name, not whatever else that web server has
+                head = await asyncio.wait_for(reader.readexactly(4), 20)
+                first += head + await asyncio.wait_for(reader.readexactly(int.from_bytes(head[2:], "big")), 20)
+                if asked_for(first) != self.config.game_host:
+                    return
             host, _, at = self.config.tls.rpartition(":") if secure else ("127.0.0.1", "", port + INSIDE)
             back, other = await asyncio.open_connection(host, int(at))
             other.write(first)
@@ -449,7 +575,7 @@ class Server:
             await asyncio.wait(both, return_when=asyncio.FIRST_COMPLETED)
             for task in both:
                 task.cancel()
-        except (OSError, asyncio.TimeoutError):
+        except (OSError, asyncio.TimeoutError, asyncio.IncompleteReadError):
             pass
         finally:
             for end in filter(None, (writer, other)):
@@ -460,23 +586,31 @@ class Server:
         port = request.url.port
         if port not in {port for _, port, _ in self.games.values()}:
             raise fail(web.HTTPNotFound, "This game isn't running.")
-        player = web.WebSocketResponse(max_msg_size=0)
+        player = web.WebSocketResponse(max_msg_size=4 << 20, compress=False)  # small packed messages can unpack to gigabytes
         try:
             async with ClientSession() as session, session.ws_connect(f"ws://127.0.0.1:{port + INSIDE}", max_msg_size=0) as game:
                 await player.prepare(request)
+                self.secured.add(player)
                 both = [asyncio.create_task(tell(player, game)), asyncio.create_task(tell(game, player))]
                 await asyncio.wait(both, return_when=asyncio.FIRST_COMPLETED)
                 for task in both:
                     task.cancel()
         except (ClientError, OSError) as error:
             raise fail(web.HTTPBadGateway, "This game isn't running.") from error
+        finally:
+            self.secured.discard(player)
         await player.close()
         return player
 
+    async def close(self) -> None:
+        """Let go of everyone's connections, so the games get their time to save."""
+        self.closing = True
+        await asyncio.gather(*(player.close(code=1012) for player in list(self.secured)))
+
     async def clean(self) -> None:
         now = time.time()
-        for (row,) in self.db.execute("SELECT code FROM lobby WHERE used < ?",
-                                      (now - self.config.keep_days * 86400,)).fetchall():
+        for (row,) in self.db.execute("SELECT code FROM lobby WHERE used < ? OR state = 'open' AND used < ?",
+                                      (now - self.config.keep_days * 86400, now - 7 * 86400)).fetchall():
             async with self.locks[row]:
                 game = self.games.get(row)
                 if game and game[0].returncode is None:  # people play without asking us for anything
@@ -509,6 +643,7 @@ class Server:
         return web.json_response({"ok": True, "games": sum(p.returncode is None for p, _, _ in self.games.values())})
 
 
+GAME = Path(__file__).resolve().parent / "game.py"
 SITE = Path(__file__).parent / "site"
 
 FRONT = """<h1 class="logo">Frapelago</h1>
@@ -560,7 +695,7 @@ def whose(name: str, archive: zipfile.ZipFile, slugs: set[str]) -> str | None:
         return slug(found[1])
     if name.endswith(".zip"):
         try:
-            with zipfile.ZipFile(io.BytesIO(archive.read(name))) as mod:
+            with zipfile.ZipFile(archive.open(name)) as mod:
                 about = mod.getinfo("archipelago.json")
                 told = json.loads(mod.read(about)).get("player_name") if about.file_size < 100_000 else None
             if isinstance(told, str) and slug(told) in slugs:
@@ -571,25 +706,21 @@ def whose(name: str, archive: zipfile.ZipFile, slugs: set[str]) -> str | None:
     return max((s for s in slugs if re.match(re.escape(s) + r"[_.-]", start)), key=len, default=None)
 
 
-def unpack(raw: bytes, room: Path, slugs: set[str]) -> None:
+def unpack(raw: IO[bytes], room: Path, slugs: set[str]) -> None:
     """Keep the game file and each player's patch from an Archipelago output zip. The spoiler log is dropped."""
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+    with zipfile.ZipFile(raw) as archive:
         files = [i for i in archive.infolist() if not i.is_dir()]
         if len(files) > 200 or sum(i.file_size for i in files) > MAX_UNPACKED:
             raise ValueError("archive too large")
         games = [i for i in files if i.filename.endswith(".archipelago")]
         if len(games) != 1:
             raise ValueError(f"expected one game file, found {len(games)}")
-        data = archive.read(games[0])
-        try:
-            inflate = zlib.decompressobj()
-            inflate.decompress(data[1:], MAX_UNPACKED)
-        except zlib.error as error:
-            raise ValueError("game file is not readable") from error
-        if not inflate.eof:
-            raise ValueError("game file is cut short or too large")
+        with archive.open(games[0]) as file:
+            file.read(1)  # which kind it is
+            if not whole(file, 4 * MAX_UNPACKED):
+                raise ValueError("game file is damaged or too large")
         room.mkdir(parents=True)
-        (room / "game.archipelago").write_bytes(data)
+        (room / "game.archipelago").write_bytes(archive.read(games[0]))
         for info in files:
             if info is games[0] or not re.search(r"\.[A-Za-z0-9]+$", info.filename) or info.filename.endswith("_Spoiler.txt"):
                 continue
@@ -604,7 +735,15 @@ SERVER = web.AppKey("server", Server)
 
 def make_app(config: Config) -> web.Application:
     server = Server(config)
-    app = web.Application()
+    needed = version(config.min_version)
+
+    @web.middleware
+    async def new_enough(request: web.Request, handler) -> web.StreamResponse:
+        if needed and request.path.startswith("/api/") and version(request.headers.get("X-Frapelago-Version", "")) < needed:
+            raise fail(web.HTTPUpgradeRequired, "Your Frapelago is too old to play with your friends. Get the new one, it keeps your games.")
+        return await handler(request)
+
+    app = web.Application(middlewares=[new_enough])
     app[SERVER] = server
     app.add_routes([
         web.get("/health", server.health),
@@ -629,16 +768,22 @@ def make_app(config: Config) -> web.Application:
                 except Exception:
                     log.exception("cleaning failed")
                 await asyncio.sleep(3600)
-        task = asyncio.create_task(loop())
+        tasks = [asyncio.create_task(loop()), asyncio.create_task(server.resume())]
         yield
-        task.cancel()
+        server.closing = True
+        for task in tasks:
+            task.cancel()
         await asyncio.gather(*(server.stop(code) for code in list(server.games)))
         server.db.close()
 
+    async def closing(_: web.Application):
+        await server.close()
+
     app.cleanup_ctx.append(background)
+    app.on_shutdown.append(closing)
     return app
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    web.run_app(make_app(Config()), port=env_int("PORT", 8788))
+    web.run_app(make_app(Config()), port=env_int("PORT", 8788), shutdown_timeout=3, access_log=None)  # that log would hold invites
