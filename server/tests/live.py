@@ -6,6 +6,7 @@ from pathlib import Path
 
 from aiohttp import ClientSession
 from test_server import PLAYERS, api, lobby, play
+from websockets import WebSocketException
 
 NOTE = Path("live.json")
 
@@ -24,7 +25,7 @@ async def main(what: str, game: str = "") -> None:
                 try:
                     missing, _ = await play(address, "PcFriend")
                     break
-                except (OSError, EOFError):
+                except (OSError, EOFError, WebSocketException):  # Docker answers before the game does
                     await asyncio.sleep(1)
             assert missing == [], "what was found before the restart is still found"
         view = await api(session, "GET", base, tokens["PcFriend"])
