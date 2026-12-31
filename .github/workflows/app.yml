@@ -1,0 +1,113 @@
+name: App
+on:
+  pull_request:
+    paths: [app/**, server/**, .github/workflows/app.yml]
+  push:
+    branches: [main]
+    tags: ["v*"]  # publishes that version, see the release job
+    paths: [app/**, server/**, .github/workflows/app.yml]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]  # an AppImage only runs on systems at least as new as its builder
+        part: [games, installer]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            app/target
+          key: ${{ matrix.os }}-${{ matrix.part }}-${{ hashFiles('app/Cargo.lock') }}
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev librsvg2-dev xvfb xdg-utils x11-utils imagemagick
+      - name: Bundle Python and Archipelago
+        run: app/tools/bundle.sh
+      - name: Start a lobby server
+        run: |
+          temp=$(cygpath -m "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")
+          uv venv -q "$temp/server" --python 3.12
+          git clone -q --depth 1 --branch "$(sed -n 's/^ARG ARCHIPELAGO=//p' server/Dockerfile)" https://github.com/ArchipelagoMW/Archipelago "$temp/ap"
+          find "$temp/ap/worlds" -mindepth 1 -maxdepth 1 -type d ! -name generic -exec rm -rf {} +
+          grep -viE '^(kivy|kivymd|pymem|pyshortcuts)' "$temp/ap/requirements.txt" > "$temp/req.txt"
+          VIRTUAL_ENV="$temp/server" uv pip install -q -r "$temp/req.txt" -r server/requirements.txt
+          python=$(ls "$temp"/server/bin/python "$temp"/server/Scripts/python.exe 2>/dev/null | head -1 || true)
+          ARCHIPELAGO_DIR="$temp/ap" FRAPELAGO_DATA="$temp/data" nohup "$python" server/app.py > "$temp/server.log" 2>&1 &
+          curl -sf --retry 30 --retry-all-errors --retry-delay 1 http://localhost:8788/health || { cat "$RUNNER_TEMP/server.log"; exit 1; }
+      - name: Test, with the real games
+        if: matrix.part == 'games'
+        working-directory: app
+        env: { GH_TOKEN: "${{ github.token }}", FRAPELAGO_GITHUB: "http://127.0.0.1:8789", FRAPELAGO_SERVER: "http://localhost:8788", FRAPELAGO_TEST_PLAY: "1", SDL_AUDIODRIVER: dummy, ALSOFT_DRIVERS: "null", LIBGL_ALWAYS_SOFTWARE: "1" }
+        run: |
+          python tools/github.py &
+          if [ "$RUNNER_OS" = Windows ]; then
+            FRAPELAGO_RUNTIME="$(cygpath -m "$PWD/runtime")" cargo test -p frapelago-core -- --nocapture --test-threads 1
+          else
+            FRAPELAGO_RUNTIME="$PWD/runtime" xvfb-run -a -s "-screen 0 1280x800x24" cargo test -p frapelago-core -- --nocapture --test-threads 1
+          fi
+      - name: Build the installer
+        if: matrix.part == 'installer'
+        working-directory: app/src-tauri
+        env:
+          FRAPELAGO_SERVER: https://ap.fractalstella.com
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "1"
+        run: npx --yes @tauri-apps/cli@2 build
+      - name: Install it and click through it
+        if: matrix.part == 'installer' && runner.os == 'Windows'
+        env: { FRAPELAGO_SERVER: "http://localhost:8788" }
+        run: |
+          installer=$(cygpath -w "$(ls app/target/release/bundle/nsis/*.exe | head -1)")
+          powershell -Command "Start-Process -Wait '$installer' -ArgumentList '/S'"
+          # The test account is an administrator, and for those Windows only takes this setting from here.
+          powershell -Command "\$k='HKLM:\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'; New-Item -Force \$k | Out-Null; New-ItemProperty -Force \$k -Name frapelago.exe -Value '--remote-debugging-port=9222' | Out-Null"
+          "$(cygpath "$LOCALAPPDATA")/Frapelago/frapelago.exe" > app.log 2>&1 &
+          mkdir -p "$RUNNER_TEMP/click/pictures" && cp app/tools/clickthrough.mjs "$RUNNER_TEMP/click/" && cd "$RUNNER_TEMP/click"
+          npm install --silent --no-save playwright-core
+          if ! curl -sf --retry 60 --retry-all-errors --retry-delay 1 http://127.0.0.1:9222/json/version; then
+            cat "$GITHUB_WORKSPACE/app.log"; ls "$(cygpath "$LOCALAPPDATA")/Frapelago" || true
+            powershell -Command "Get-Process | Where-Object { \$_.MainWindowTitle -or \$_.Name -match 'webview|frapelago' } | Format-Table Name,Id,MainWindowTitle; Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\" | Select-Object -First 1 -ExpandProperty CommandLine"
+            powershell -ExecutionPolicy Bypass -File "$(cygpath -w "$GITHUB_WORKSPACE/app/tools/screen.ps1")"
+            exit 1
+          fi
+          good=0; node clickthrough.mjs || good=1
+          powershell -ExecutionPolicy Bypass -File "$(cygpath -w "$GITHUB_WORKSPACE/app/tools/screen.ps1")"
+          for p in pictures/*.png; do echo "PICTURE $p"; base64 -w0 "$p"; echo; done
+          log=$(cygpath "$APPDATA")/io.github.fractalstella.frapelago/play.log
+          tail -15 "$log"; grep -q "has joined" "$log" || good=1
+          exit $good
+      - uses: actions/upload-artifact@v4
+        if: matrix.part == 'installer'
+        with:
+          name: frapelago-${{ runner.os }}
+          path: |
+            app/target/release/bundle/nsis/*.exe
+            app/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: built }
+      - name: Publish, under the names the download page links to
+        run: |
+          mv "$(find built -name '*.exe')" Frapelago-Windows.exe
+          mv "$(find built -name '*.AppImage')" Frapelago-Linux.AppImage
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Frapelago $GITHUB_REF_NAME" --generate-notes Frapelago-*
+        env: { GH_TOKEN: "${{ github.token }}" }

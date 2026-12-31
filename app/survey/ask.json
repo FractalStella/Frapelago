@@ -1,0 +1,7 @@
+[
+ "Minish-Link/HeroCore-Archipelago#(?i).*\\.ini",
+ "Minish-Link/Iji-Archipelago#(?i).*\\.(ini|txt)",
+ "ThatOneGuy27/Archipelago-aus#(?i).*\\.(ini|txt)",
+ "QPL22/MHW_Archipelago#(?i).*(README\\.txt|runtimeconfig\\.json)",
+ "Aragas/Bannerlord.MBOptionScreen"
+]

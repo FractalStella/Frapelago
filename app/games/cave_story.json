@@ -1,0 +1,10 @@
+{
+  "id": "cave_story",
+  "game": "Cave Story",
+  "title": "Cave Story",
+  "about": "Run, jump and shoot through a classic adventure. Free, and set up for you.",
+  "stable": true,
+  "addon": { "repo": "kl3cks7r/CaveStoryArchipelago", "file": "cave_story\\.apworld" },
+  "files": { "repo": "cave-story-randomizer/cave-story-randomizer", "keep": "pre_edited_cs" },
+  "play": { "hook": "cave_story" }
+}

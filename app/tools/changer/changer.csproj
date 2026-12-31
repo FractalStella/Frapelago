@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Built by bundle.sh, which gets the sources of the two programs that this uses. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>annotations</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseAppHost>false</UseAppHost>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <NoWarn>$(NoWarn);CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625;CS0169;CS0649;CS0168;CS0219</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="Connect.cs" />
+    <Compile Include="$(Sources)/etrian/src/**/*.cs" Exclude="$(Sources)/etrian/src/Program.cs;$(Sources)/etrian/src/obj/**;$(Sources)/etrian/src/bin/**" />
+    <EmbeddedResource Include="$(Sources)/etrian/src/Resource.resx" LogicalName="etrian_odyssey_ap_patcher.Resource.resources" />
+    <PackageReference Include="SharpZipLib" Version="1.4.2" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    <ProjectReference Include="$(Sources)/openkh/OpenKh.Patcher/OpenKh.Patcher.csproj" />
+    <ProjectReference Include="$(Sources)/openkh/OpenKh.Egs/OpenKh.Egs.csproj" />
+  </ItemGroup>
+</Project>

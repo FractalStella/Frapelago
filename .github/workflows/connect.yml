@@ -1,0 +1,49 @@
+name: Connect
+# Tells which games connect to the right place by themselves, with their real mods. Only runs when that part changes.
+on:
+  push:
+    paths: [app/tools/changer/Connect.cs, app/core/src/connect.rs, app/hooks/web.py, app/hooks/connect.js, app/survey/pages.py, .github/workflows/connect.yml]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04]
+        part: [0/8, 1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            app/target
+          key: ${{ matrix.os }}-recipes-${{ hashFiles('app/Cargo.lock') }}
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq libwebkit2gtk-4.1-dev xvfb
+      - name: Bundle Python and Archipelago
+        run: app/tools/bundle.sh
+      - name: Get a browser, for the games that are web pages
+        run: |
+          uv venv -q "$RUNNER_TEMP/pages" && uv pip install -q --python "$RUNNER_TEMP/pages/bin/python" playwright websockets
+          "$RUNNER_TEMP/pages/bin/playwright" install --with-deps chromium >/dev/null
+          echo "FRAPELAGO_CHECK_PAGES=$RUNNER_TEMP/pages/bin/python" >> "$GITHUB_ENV"
+      - name: Set up every game that asks where to connect
+        working-directory: app
+        env: { FRAPELAGO_TEST_CONNECT: "${{ matrix.part }}", GH_TOKEN: "${{ github.token }}", FRAPELAGO_GITHUB: "http://127.0.0.1:8789" }
+        run: |
+          python tools/github.py &
+          export FRAPELAGO_RUNTIME="$(cygpath -m "$PWD/runtime" 2>/dev/null || echo "$PWD/runtime")"
+          run=(cargo test -p frapelago-core --lib games_connect -- --nocapture)
+          [ "$RUNNER_OS" = Linux ] && run=(xvfb-run -a "${run[@]}")
+          "${run[@]}"

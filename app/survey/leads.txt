@@ -1,0 +1,208 @@
+# Games that get to the right place whatever is typed in. The Connect workflow tries every mod and prints which (CONNECTS with always).
+8Doors
+A Dance of Fire and Ice
+A Difficult Game About Climbing
+A Short Hike
+Against the Storm
+Anodyne
+Astalon
+Atlyss
+Axiom Verge
+Beat Saber
+Bendy and the Ink Machine
+Bits & Bops
+Blasphemous
+Blasphemous 2
+Bloons TD6
+Blue Prince
+Bomb Rush Cyberfunk
+CartogrAP
+Casualties: Unknown
+Cat Quest
+Cavern of Dreams
+Caves of Qud
+Celeste 64
+Chained Echoes
+Chants of Sennaar
+ChecksMate
+Children of Morta
+CloverPit
+ClusterTruck
+Cobalt Core
+Conbunn Cardboard
+Content Warning
+Corn Kidz 64
+Crash Bandicoot 3: Warped
+Crystal Project
+Cult of the Lamb
+Cuphead
+Cursed Words
+Cut the Rope
+Cyber Hook
+Death's Door
+Deathbulge
+Delivering Hope
+Donut County
+DREDGE
+Dressmaker
+Duck Life 4
+DuckGame
+DUSK
+Dyson Sphere Program
+Easy Delivery Co.
+Everhood 2
+Fantastic Fist
+Fez
+FF1 Pixel Remaster
+Final Fantasy X
+Flipwitch Forbidden Sex Hex
+Freedom Planet 2
+Garfield Kart - Furious Racing
+Getting Over It
+Gnosia
+Grunn
+GTFO (Vanilla)
+Hacknet
+Hammerwatch
+Here Comes Niko!
+Hexcells Infinite
+Hollow Knight
+Hollow Knight: Silksong
+holo8
+Hololive Treasure Mountain
+Homura-Hime
+Hot Lava
+Hunie Cam Studio
+Hunie Pop
+Hunie Pop 2
+Hylics 2
+Hyperdimension Neptunia Re;Birth3 V GENERATION
+I Was a Teenage Exocolonist
+IAmYourBeast
+ICEwall
+Inscryption
+Ittle Dew 2
+Jet Island
+JUMP KING QUEST
+Kerbal Space Program 1
+KeyWe
+Kindergarten 2
+Kingdom Two Crowns
+La-Mulana 2
+Laika: Aged Through Blood
+Lego Batman The Video Game
+Lego Harry Potter 5-7
+Lethal Company
+Library of Babel
+Lil Gator Game
+Little Witch Nobeta
+Loddlenaut
+LostButFound
+Lunacid
+Marble It Up! Ultra
+Megabonk
+Melatonin
+Memories in Orbit
+Metal: Hellsinger
+Mini Metro
+Minishoot Adventures
+Momodora Moonlit Farewell
+Monster Hunter World
+Monster Sanctuary
+Moonlighter
+Muse Dash
+NEO: The World Ends with You
+Neon White
+Nine Sols
+Nova Lands
+Once Upon a Katamari
+One Step From Eden
+Operation Octo
+Ori and the Blind Forest
+Our Ascent
+Outer Wilds
+Outward: Definitive Edition
+Overcooked! 2
+Pac-Man World 2 Re-Pac
+Paquerette Down The Bunburrows
+PEAK
+Peaks of Yore
+Phoenotopia: Awakening
+Pikuniku
+Pipistrello and the Cursed Yoyo
+Placid Plastic Duck Simulator
+Plants vs. Zombies
+Poco
+Powerwash Simulator
+Prodigal
+Q-UP
+R.E.P.O
+Rabbit and Steel
+raccoin
+RE:RUN
+Reventure
+Rhythm Doctor
+Rift of the Necrodancer
+Rimworld
+Risk of Rain 2
+Rogue Legacy 2
+RWBY Grimm Eclipse
+Santa
+Sayonara Wild Hearts
+Schedule I
+Scritchy Scratchy
+Sekiro: Shadows Die Twice
+SEUM Speedrunners from Hell
+shapez 2
+Signalis
+Slime Rancher
+Slime Rancher 2
+Smushi Come Home
+Sonic Dreams Collection
+Sonic Heroes
+Space Warlord Baby Trading Simulator
+Spark the Electric Jester 3
+Spirit Island
+Spirit Valley
+Splasher
+Stacklands
+Stardew Valley
+Starship Titanic
+Streets of Rogue
+Subnautica
+Super Chipflake Ü
+SUPERHOT
+SUPERHOT: MIND CONTROL DELETE
+Supermarket Simulator
+TCG Card Shop Simulator
+TerraNil
+Tevi
+The Escapists 2
+The Farmer Was Replaced
+The Forest's End
+The Planet Crafter
+The WereCleaner
+Timespinner
+TOEM: A Photo Adventure
+Totally Accurate Battle Simulator
+TUNIC
+TurnipBoy
+ULTRAKILL
+UNBEATABLE Arcade
+Unfair Flips
+V Rising
+Valheim
+Vampire Survivors
+Very Very Valet
+Vision Soft Reset
+Voidloop
+White Knuckle
+Widget Inc
+Wizard of Legend
+YARG
+YARGGuitarHero1
+YAYARG
+Yellow Taxi Goes Vroom
+Yooka-Laylee
+Yooka-Replaylee
+Zoominoes
