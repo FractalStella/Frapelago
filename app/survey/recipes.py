@@ -1055,7 +1055,7 @@ mod("Into the Breach", get("itb-community/ITB-ModLoader", ALL_ZIPS, "{game}"), g
     once="In the game, open Mod Content, then Configure Mods, and turn on the randomizer, modApiExt and memedit. Make a new profile, open the console with the key left of the 1, type makeitso, and start the game again.", **ONLY_WINDOWS)
 mod("Rogue Legacy", get("", "{game}/Content", "{own}/app=Content"), get("ThePhar/RogueLegacyRandomizer", r"(?i)Rogue[\w. -]*Legacy[\w. -]*Randomizer[\w. -]*\.exe", "{own}=Setup.exe"), steam=241600,
     first=[["unless", "{own}/app/Rogue Legacy Randomizer.exe", "{own}/Setup.exe", "/SILENT", "/NOICONS", "/SUPPRESSMSGBOXES", "/DIR={own}/app"]], open=[["{own}/app/Rogue Legacy Randomizer.exe"]], once="The first time, Windows asks whether its installer may make changes. Say yes.", **ONLY_WINDOWS)
-unity("A Robot Named Fight!", 603530, "bepinex5", ("BetaSprite/Archipelago.ARobotNamedFight", ALL_ZIPS))
+unity("Tevi", 2230650, "bepinex5", ("BlackSoulKnight/Tevi_Randomizer", r"(?i)tevi[ ._-]?randomizer[\w.-]*\.(?:rar|zip)"))
 mod("Made in Abyss BSFD", get("UE4SS-RE/RE-UE4SS", UE4SS, "{game}/MadeInAbyss-BSFD/Binaries/Win64"), get("=https://github.com/OctoberWolf/MadeInAbyssBSFD-AP/raw/HEAD/MadeInAbyssMod.7z", ".*", "{game}/MadeInAbyss-BSFD/Binaries/Win64", only=r"(?:MadeInAbyssMod[^/]*/)?"), steam=1324340,
     open=[["{game}/MadeInAbyss-BSFD/Binaries/Win64/Mods/BSFDArchiMod/AP_BSFDLauncher.exe"]], once="Play the game once without this first. In the window that opens, fill in the address and your name, then start the game from there. The mod is for Deep in Abyss.")
 VOTV = "{game}/VotV/Binaries/Win64"

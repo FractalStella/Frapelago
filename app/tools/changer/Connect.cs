@@ -25,7 +25,13 @@ static class Connect
 
     static bool Change(string from, string file)
     {
-        using var library = AssemblyDefinition.ReadAssembly(new MemoryStream(File.ReadAllBytes(file)));
+        // A mod that has the library inside its own file also needs the game's files to be read.
+        using var others = new DefaultAssemblyResolver();
+        others.AddSearchDirectory(Path.GetDirectoryName(file));
+        if (Path.GetDirectoryName(from) is { } game && Directory.Exists(game))
+            foreach (var folder in Directory.GetDirectories(game, "*_Data").Select(d => Path.Combine(d, "Managed")).Concat([Path.Combine(game, "BepInEx", "core"), Path.Combine(game, "BepInEx", "interop"), Path.Combine(game, "MelonLoader", "Il2CppAssemblies")]))
+                others.AddSearchDirectory(folder);
+        using var library = AssemblyDefinition.ReadAssembly(new MemoryStream(File.ReadAllBytes(file)), new ReaderParameters { AssemblyResolver = others });
         var module = library.MainModule;
         // Some mods have the library inside their own file.
         var types = module.GetTypes().Where(t => t.Name is "ArchipelagoSessionFactory" or "ArchipelagoSession" && !t.IsInterface).ToList();

@@ -74,7 +74,6 @@ for title in ("Muse Dash", "Everhood 2"):
     box(title, "{game}/UserData/ArchSaves/LastLogin.txt", "{address}\n{name}\n")
 for title in ("Pikuniku", "Unfair Flips"):
     box(title, "{unity}/last_connection.txt", "{host}\n{port}\n{name}\n\n")
-box("A Robot Named Fight!", "{game}/apconfig.xml", '<?xml version="1.0" encoding="utf-8"?>\n<ArchipelagoConfiguration>\n  <url>{address}</url>\n  <slot>{name}</slot>\n</ArchipelagoConfiguration>\n')
 box("CloverPit", "{game}/BepInEx/config/AP_LOGIN/login.txt", "{address}\n{name}\n\n")
 box("Fantastic Fist", "{roaming}/FantasticFistArchipelagoClient/Connection Info.txt", "{address}\n{name}\n")
 box("PAC-MAN WORLD 2 Re-PAC", "{game}/UserData/ap_connection.ini", "domain={host}\nport={port}\nslot={name}\npassword=\n")

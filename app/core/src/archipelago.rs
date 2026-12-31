@@ -777,7 +777,17 @@ impl Archipelago {
         let mut mods = vec![];
         for (i, release) in self.with_needed(game, &about.mods).await?.iter().enumerate() {
             let file = self.newest_file(release, &self.data.join("files").join(&game.id).join(i.to_string()), &format!("mods/{}-{i}", game.id), as_it_is).await?;
-            mods.push((file.file_name().unwrap_or_default().to_string_lossy().into_owned(), std::fs::read(file).or_say(BROKEN)?));
+            let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let mut bytes = std::fs::read(file).or_say(BROKEN)?;
+            if [".rar", ".7z"].iter().any(|kind| name.to_lowercase().ends_with(kind)) {
+                let mut zipped = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+                for (path, data) in crate::recipe::unpacked(&name, &bytes).or_say(BROKEN)?? {
+                    zipped.start_file(path.to_string_lossy().replace('\\', "/"), zip::write::SimpleFileOptions::default()).or_say(DISK)?;
+                    std::io::Write::write_all(&mut zipped, &data).or_say(DISK)?;
+                }
+                bytes = zipped.finish().or_say(DISK)?.into_inner();
+            }
+            mods.push((name, bytes));
         }
         Ok(mods)
     }
@@ -791,8 +801,16 @@ impl Archipelago {
         loader.start_file("doorstop_config.ini", zip::write::SimpleFileOptions::default()).or_say(DISK)?;
         self.prepare().await?; // our own program for changing mods is in there
         let mods = self.mods_for_steam(game, about).await?;
+        for (name, bytes) in &mods {
+            if let Ok(zip) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) {
+                println!("STEAM HAS {} {name}: {:?}", game.title, zip.file_names().take(25).collect::<Vec<_>>());
+            }
+        }
         steam::install(folder, &self.data.join("store"), about.loader, &loader.finish().or_say(DISK)?.into_inner(), &mods)?;
         let placed = steam::placed(folder);
+        if !placed.iter().any(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll"))) {
+            return Err(Error("no mod in what was downloaded".into()));
+        }
         std::fs::create_dir_all(folder.join("Game_Data")).or_say(DISK)?;
         std::fs::write(folder.join("Game_Data/app.info"), "Company\nGame").or_say(DISK)?;
         let found = steam::Installed { folder: folder.into(), prefix: folder.join("prefix") };

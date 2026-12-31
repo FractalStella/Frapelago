@@ -196,6 +196,16 @@ fn place(kind: Loader, name: &str, all: &[String], path: &Path) -> Option<PathBu
     // Some bring a folder of their own that goes next to the loader's, in the game's folder.
     let beside = |depth: usize, loader: &[&str]| parts.len() > depth + 1 && !is(parts[depth], loader);
     if kind.is_bepinex() {
+        // Some bring the whole loader with their own files next to it, for an installer that we don't need.
+        let loaders: Vec<Vec<&str>> = all.iter().map(|n| n.split(['/', '\\']).collect::<Vec<_>>()).filter(|p| p.iter().any(|p| is(p, &["BepInEx"]))).collect();
+        let at = loaders.iter().filter_map(|p| p.iter().position(|p| is(p, &["BepInEx"]))).min().filter(|at| {
+            *at > 0 && loaders.iter().all(|p| p.get(at + 1).is_none_or(|p| p.is_empty() || is(p, &["core"])))
+        });
+        if let Some(at) = at {
+            let theirs = &loaders[0][..at];
+            let tools = path.extension().is_some_and(|e| ["bat", "sh", "ini", "exe", "cmd", "ps1"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+            return (!tools && !parts.starts_with(theirs) && parts.starts_with(&theirs[..at - 1])).then(|| Path::new("BepInEx/plugins").join(parts[at - 1..].iter().collect::<PathBuf>()));
+        }
         if let Some(depth) = depth(&["BepInEx"]) {
             if beside(depth, &["BepInEx", "dotnet"]) {
                 return Some(parts[depth..].iter().collect());
@@ -435,6 +445,8 @@ mod tests {
         assert_eq!(to(BepInEx5, &["A/BepInEx/plugins/x/M.dll", "A/winhttp.dll"], "A/BepInEx/plugins/x/M.dll").unwrap(), "BepInEx/plugins/x/M.dll");
         assert_eq!(to(BepInEx5, &["A/BepInEx/plugins/x/M.dll", "A/winhttp.dll"], "A/winhttp.dll"), None, "it would always be on");
         assert_eq!(to(BepInEx5, &["BepInEx/core/BepInEx.dll", "BepInEx/plugins/M.dll"], "BepInEx/core/BepInEx.dll"), None, "we bring the loader");
+        let whole = ["M/M.dll", "M/assets/a.png", "M/install.bat", "M/BepInEx_win/BepInEx/core/BepInEx.dll", "M/BepInEx_win/winhttp.dll"];
+        assert_eq!(whole.map(|path| to(BepInEx5, &whole, path)), [Some("BepInEx/plugins/M.dll".into()), Some("BepInEx/plugins/assets/a.png".into()), None, None, None]);
         assert_eq!(to(BepInEx5, &["plugins/M.dll", "manifest.json"], "plugins/M.dll").unwrap(), "BepInEx/plugins/M.dll");
         assert_eq!(to(BepInEx5, &["plugins/M.dll", "manifest.json"], "manifest.json"), None);
         assert_eq!(to(BepInEx5, &["M/M.dll", "M/assets"], "M/assets").unwrap(), "BepInEx/plugins/Mod/M/assets");

@@ -51,9 +51,12 @@ async def main():
             for turn in range(8):
                 if NAME in came:
                     break
-                for button in await page.query_selector_all("button, input[type=submit], input[type=button], [role=button], a, summary"):
+                buttons = await page.query_selector_all("button, input[type=submit], input[type=button], [role=button], a, summary")
+                for first, button in [(first, button) for first in (True, False) for button in buttons]:
                     try:
                         text = ((await button.inner_text()) or await button.get_attribute("value") or await button.get_attribute("aria-label") or "").strip()[:40]
+                        if re.search(r"solo|free ?play|standalone|single|restart|practice", text, re.I) or first and not re.search(r"connect|join|log ?in", text, re.I):
+                            continue
                         if text not in pressed and re.search(r"connect|join|log ?in|start|play|submit|enter|^go\b|^ok\b|archipelago|multiworld|settings|options", text, re.I) and "disconnect" not in text.lower() and await button.is_visible() and not (await button.get_attribute("href") or "#").startswith("http"):
                             pressed.append(text)
                             await button.click(timeout=2000)

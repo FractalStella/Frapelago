@@ -171,7 +171,6 @@ Unfair Flips :: A window shows up in the middle. F1 opens and closes it.
 Yooka-Replaylee :: A window shows up in the middle of the screen.
 Everhood 2 :: A window called Connect to an Archipelago Server opens from the main menu.
 Muse Dash :: A window called Connect to an Archipelago Server opens from the main menu.
-A Robot Named Fight! :: It connects by itself when you pick a save slot.
 DORONKO WANKO :: It connects by itself when you press New Game.
 Dressmaker :: It connects by itself when you open a save.
 Getting Over It with Bennett Foddy :: It connects by itself when it starts.
