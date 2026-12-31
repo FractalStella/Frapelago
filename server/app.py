@@ -58,8 +58,9 @@ class Config:
         self.archipelago = Path(os.environ.get("ARCHIPELAGO_DIR", "archipelago"))
         self.game_host = os.environ.get("FRAPELAGO_GAME_HOST", "localhost")
         self.download_url = os.environ.get("FRAPELAGO_DOWNLOAD_URL", "")  # empty until there is something to download
-        self.port_first = env_int("FRAPELAGO_PORT_FIRST", 38300)
-        self.port_last = env_int("FRAPELAGO_PORT_LAST", 38349)
+        # Below 32768, because Linux hands out the ones from there to any program that calls somewhere.
+        self.port_first = env_int("FRAPELAGO_PORT_FIRST", 28300)
+        self.port_last = env_int("FRAPELAGO_PORT_LAST", 28349)
         self.tls = os.environ.get("FRAPELAGO_TLS", "")  # the web server that holds our certificate, as host:port
         self.idle_seconds = env_int("FRAPELAGO_IDLE_SECONDS", 2 * 3600)  # a quiet game sleeps, its save stays
         self.keep_days = env_int("FRAPELAGO_KEEP_DAYS", 60)  # unused lobbies and their saves are deleted after this

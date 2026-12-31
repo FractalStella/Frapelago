@@ -31,7 +31,7 @@ Errors are `{"error": "message a player can read"}`.
 ## Putting it live
 
 Copy `deploy.env.example` to `deploy.env`, fill it in, and run `./deploy.sh`. On the server, copy `.env.example` to `.env`
-once, open TCP ports 38300-38349, and give the lobby a site in Caddy: `reverse_proxy 127.0.0.1:8788`.
+once, open TCP ports 28300-28349, and give the lobby a site in Caddy: `reverse_proxy 127.0.0.1:8788`.
 
 A game's port takes plain `ws://` and secure `wss://` connections, because games on an HTTPS page can only make secure
 ones. The secure ones are passed to Caddy (`FRAPELAGO_TLS`), which has the certificate and hands them back to the lobby,
