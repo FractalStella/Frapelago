@@ -9,7 +9,8 @@ const kept = {
 
 /** What a listening star tells: small rings going out, and what we hear. `mood` is "", "near" or "wrong". */
 function signal(text, mood = "") {
-  return el("p", { className: `signal ${mood}`, role: "status" }, el("i", { "aria-hidden": "true" }), el("span", {}, text));
+  if (mood) tell(text);
+  return el("p", { className: `signal ${mood}` }, el("i", { "aria-hidden": "true" }), el("span", {}, text));
 }
 
 /** Draws the steps. Only the one to do now is open; the others open with a press.
@@ -18,7 +19,7 @@ function path(steps, view, redraw, color = "#e8c93c") {
   const now = steps.findIndex(s => !s.done);
   view.lit ??= new Set(steps.filter(s => s.done).map(s => s.key));
   if (view.now !== steps[now]?.key) {
-    if (view.now !== undefined) setTimeout(() => document.querySelector(".path .now")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+    if (view.now !== undefined) setTimeout(() => document.querySelector(".path .now")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60);
     view.now = steps[now]?.key; view.open = view.now;
   }
   return el("ol", { className: "path" }, ...steps.map((step, i) => {
@@ -27,7 +28,8 @@ function path(steps, view, redraw, color = "#e8c93c") {
     if (step.done) view.lit.add(step.key); else view.lit.delete(step.key);
     const shape = step.done ? { core: color, depth: 2 } : { core: i === now ? "#c8d4ff" : "#56628e", depth: 0, wire: true };
     const head = el("button", { type: "button", className: "step", "aria-expanded": String(open), onclick: () => { view.open = open ? null : step.key; redraw(); } },
-      step.title, el("small", {}, step.done ? step.before ? "Done before" : "Done" : i === now ? "Now" : ""));
+      step.title, " ", el("small", {}, step.done ? step.before ? "Done before" : "Done" : i === now ? "Now" : ""));
+    head.dataset.key = `step ${step.key}`;
     return el("li", { className: `${state}${fresh ? " fresh" : ""}`, ...(i === now ? { "aria-current": "step" } : {}) },
       star({ ...shape, id: `${view.id} ${step.key}`, turn: i * .7 }),
       el("div", { className: "told" }, head, open && el("div", { className: "body" }, ...step.body.filter(Boolean),
@@ -36,6 +38,8 @@ function path(steps, view, redraw, color = "#e8c93c") {
 }
 
 const TOGETHER = /^(It|That |The address is|If|The mod|They|That|You need|By |With |Next time|A black|What you|Its |Under |Say |Press Yes|Wait|When|Fill it in|Sign in there|After|There|Each|Both|The two|The helper|The game (opens|is)|Then the game|Then press Play again|Play in|Large|This map|Allow|F\d+ )/;
+/** Not something to do, but good to know before the game opens. */
+const NOTE = /^(This (needs|one runs|one is|is a|uses)|You (need|play)|It (needs|takes)|Taking everything|YARG needs|Your saved|(The first time, )?((the|this) (game (takes|asks)|map has|mod was)|it (asks|takes)|(Steam|Windows|RPCS3) asks)|The arrow keys|Options and then|Leave the two|The window next to the game downloads)/i;
 const FIRST = /^(In Steam,|Before|First |Install |This (needs|uses|one|is)|You (need|play)|It needs|Get version|Show Frapelago|Start the (game once|ones)|Your saved|Remove the save|Play the (25th|game once)|Play a level|Make a new (free )?character|On osu|YARG|If you never|The Steam version)/;
 
 /** A window opening is no step by itself, but what to do in it is. */
@@ -48,7 +52,8 @@ function tasks(once) {
     if (/^(Then )?press Play( here)?\.$/i.test(said)) continue; // there's a star for that already
     const last = found.at(-1);
     if (last && (TOGETHER.test(said) || OPENS.test(last.text))) { last.text += ` ${said}`; continue; }
-    found.push({ text: said, first: (!last || last.first) && FIRST.test(said) });
+    const before = found.findLast(t => !t.note);
+    found.push({ text: said, note: NOTE.test(said), first: (!before || before.first) && FIRST.test(said) });
   }
   return found;
 }
@@ -60,13 +65,14 @@ function named(text) {
   const [first, second] = text.split(/\.\s+(?=[A-Z])/);
   const start = (second && OPENS.test(`${first}.`) ? second : first).replace(/^Then,? /, "")
     .replace(/^(In|On|At|Under|Before|Without|With|If|The first time|The very first time|When)\b[^,]{0,70}, (then )?/, "").split(/, |; /)[0].replace(/\.$/, "");
-  const words = start.split(" "), short = words.length > 9 ? words.slice(0, 8).join(" ") + "…" : start;
+  const where = text.match(/^(?:In|On|Under) [^,]{0,40}(?=, )/)?.[0]; // "Press Play" says little without it
+  const words = start.split(" ").length < 3 && where && !/that opens/.test(where) ? [...start.split(" "), ...`${where[0].toLowerCase()}${where.slice(1)}`.split(" ")] : start.split(" "), short = words.length > 9 ? words.slice(0, 8).join(" ") + "…" : words.join(" ");
   return /^If /.test(text) ? `If needed: ${short[0].toLowerCase()}${short.slice(1)}` : short[0].toUpperCase() + short.slice(1);
 }
 
 /** The words of a step. Web addresses in them can be pressed, and what's changed in Steam opens there. */
 function told(text, game) {
-  const site = /\b(?:[a-z0-9-]+\.)+(?:com|dev|sh|io|gg|net|org)(?:\/[\w./-]*[\w/])?/g, nodes = [];
+  const site = /\b(?:[a-z0-9-]+\.)+(?:com|dev|sh|io|gg|net|org|ms)(?:\/[\w./-]*[\w/])?/g, nodes = [];
   let at = 0;
   for (const found of text.matchAll(site)) {
     nodes.push(text.slice(at, found.index), el("button", { type: "button", className: "site", onclick: () => invoke("open_link", { game, link: found[0] }).catch(say) }, found[0]));
@@ -80,13 +86,13 @@ function toCopy(rows, view, redraw) {
   view.copied ??= {};
   const next = rows.find(([label]) => !view.copied[label])?.[0];
   return el("div", { className: "where" }, ...rows.map(([label, value]) => {
-    const box = el("input", { value, readOnly: true, "aria-label": label, onfocus: e => e.target.select() });
+    const box = el(value.length > 34 ? "textarea" : "input", { value, readOnly: true, "aria-label": label, onfocus: e => e.target.select(), ...(value.length > 34 ? { rows: 2 } : {}) });
     return el("div", { className: `row${label === next ? " next" : ""}` }, el("span", {}, label), box,
-      el("button", { type: "button", onclick: async () => {
+      el("button", { type: "button", "aria-label": `Copy ${label === "Type" ? "the line" : label.toLowerCase()}`, onclick: async () => {
         try { await navigator.clipboard.writeText(value); } catch { box.select(); document.execCommand("copy"); }
-        view.copied[label] = true; view.last = label; redraw();
+        view.copied[label] = true; view.last = label; tell(`${label} copied.`); redraw();
       } }, view.copied[label] ? "Copied" : "Copy"));
-  }), el("p", { className: "soft", role: "status" }, view.last ? `${view.last} copied. Click its box in the game, empty it, and press Ctrl and V together.` : "Copy one, then paste it in the game with Ctrl and V. If it asks for a password, leave that empty."));
+  }), el("p", { className: "soft" }, view.last ? `${view.last} copied. Click its box in the game, empty it, and press Ctrl and V together.` : (rows.length > 1 ? "Copy one, then paste" : "Copy it, then paste") + " it in the game with Ctrl and V. If it asks for a password, leave that empty."));
 }
 
 /** What the player still has to get or show us before their game can open. */
@@ -95,7 +101,7 @@ function getting(needs, game, view) {
   view.wanted ??= {};
   const steps = [], missing = new Set();
   const want = (key, title, ...body) => { missing.add(key); view.wanted[key] = title; steps.push({ key, title, body }); };
-  if (needs.windows) return [{ key: "windows", title: "This one needs Windows", body: [el("p", {}, `${called} can only connect on Windows for now. You can pick another game, or play this one on a Windows computer.`)] }];
+  if (needs.windows) return [{ key: "windows", title: "This one needs Windows", body: [el("p", {}, `${called} can only connect on Windows for now. Open Frapelago on a Windows computer to play it.`)] }];
   const find = (label, className) => action(label, "Pick the game's folder…", () => invoke("find_myself", { game }), className);
   if (needs.folder) want("folder", "Show us your game", el("p", {}, needs.place || `You need your own copy of ${called}. Show us the folder it's in, and you won't be asked again.`), find("Find my game", "main"));
   if (needs.steam) want("steam", `Get ${called}`, el("p", {}, `You need ${called} from Steam.`),
@@ -106,7 +112,7 @@ function getting(needs, game, view) {
     signal("Watching Steam. This star lights up when the add-on is there.")));
   for (const file of needs.files) {
     const pick = (label, className) => action(label, "Pick the file…", () => invoke("pick_file", { game, setting: file.setting }), className);
-    if (!file.page) { want(file.setting, `Show us ${file.title}`, el("p", {}, `This game needs your own copy of ${file.title}, as a file on this computer. You only have to show it once.`), pick("Pick the file", "main")); continue; }
+    if (!file.page) { want(file.setting, `Show us ${file.title}`, el("p", {}, /^your /.test(file.title) ? `This is a file copied from ${file.title.replace(/'s? .*/, "").replace(/^your/, "your own")}, and ${called} can't run without it. We can't give it to you. If you don't know what it is, ask someone who has played its games on a computer, or pick another game.` : `This game needs your own copy of ${file.title}, as a file on this computer. You only have to show it once.`), pick("Pick the file", "main")); continue; }
     const heard = needs.heard?.[file.setting], name = heard?.name;
     want(file.setting, `Get ${file.title}`,
       el("p", {}, `Only its own site can give it to you, for free. Open the page, sign in if it asks, and press its download button.`),

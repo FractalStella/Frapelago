@@ -8,6 +8,7 @@ pub mod games;
 pub mod lobby;
 pub mod recipe;
 pub mod steam;
+pub mod playing;
 pub mod store;
 
 /// An error whose text can be shown to a player as it is. Details go to the log.

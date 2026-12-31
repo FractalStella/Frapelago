@@ -31,6 +31,9 @@ pub struct Game {
     /// Its add-on is missing or doesn't work with the newest Archipelago, so nobody can play it right now.
     #[serde(default)]
     pub broken: bool,
+    /// What the player needs to have for it, where that isn't Steam's or a file, like "Minecraft: Java Edition".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own: Option<String>,
     /// The community add-on, for games that don't come with Archipelago.
     #[serde(default)]
     pub addon: Option<Release>,

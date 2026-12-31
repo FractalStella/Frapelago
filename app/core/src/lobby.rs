@@ -87,8 +87,15 @@ pub struct Server {
 
 impl Server {
     pub fn new(base: &str) -> Self {
-        let http = Client::builder().timeout(Duration::from_secs(60)).build().expect("TLS is built in");
+        let mut about = reqwest::header::HeaderMap::new();
+        about.insert("X-Frapelago-Version", reqwest::header::HeaderValue::from_static(env!("CARGO_PKG_VERSION"))); // so it can tell us when we're too old
+        let http = Client::builder().default_headers(about).connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(60)).build().expect("TLS is built in");
         Self { base: base.trim_end_matches('/').into(), http }
+    }
+
+    /// Where to get the newest version of this app.
+    pub fn home(&self) -> String {
+        format!("{}/", self.base)
     }
 
     pub fn invite(&self, code: &str) -> String {
@@ -120,6 +127,11 @@ impl Server {
         read::<Value>(self.call(Method::DELETE, seat, "/me")).await.map(drop)
     }
 
+    /// The host can take out someone who isn't coming back.
+    pub async fn remove(&self, seat: &Seat, name: &str) -> Result<()> {
+        read::<Value>(self.call(Method::DELETE, seat, "/me").query(&[("name", name)])).await.map(drop)
+    }
+
     pub async fn start(&self, seat: &Seat, game: Vec<u8>) -> Result<()> {
         read::<Value>(self.call(Method::POST, seat, "/start").timeout(Duration::from_secs(600)).body(game)).await.map(drop)
     }
@@ -137,6 +149,19 @@ impl Server {
         }
         Ok(Patch { suffix, bytes: response.bytes().await.or_say(OFFLINE)?.to_vec() })
     }
+}
+
+/// Whether there's a newer version of this app than the one that's running.
+pub async fn newer(page: &str) -> bool {
+    let Ok(http) = Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(10)).build() else { return false };
+    let Ok(answer) = http.get(page).send().await else { return false };
+    // GitHub sends us on to the newest one: .../releases/tag/v1.2.3
+    let newest = answer.headers().get("Location").and_then(|l| l.to_str().ok()).and_then(|l| l.rsplit_once("/tag/v")).map(|(_, v)| v.to_string());
+    newest.is_some_and(|v| version(&v) > version(env!("CARGO_PKG_VERSION")))
+}
+
+fn version(text: &str) -> Vec<u32> {
+    text.split('.').map_while(|n| n.parse().ok()).collect()
 }
 
 /// Accepts a code, an invite link or a frapelago:// link, however it was pasted.
@@ -160,7 +185,12 @@ async fn read<T: DeserializeOwned>(request: RequestBuilder) -> Result<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::clean_code;
+    use super::{clean_code, version};
+
+    #[test]
+    fn newer_versions_are_larger() {
+        assert!(version("0.10.0") > version("0.9.3") && version("1.0.0") > version("0.99.9") && version("nonsense") < version("0.1.0"));
+    }
 
     #[test]
     fn invites_are_read_however_they_are_pasted() {

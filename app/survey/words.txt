@@ -1,0 +1,101 @@
+# What players read about a game when they pick it. The notes on the community's sheet are for people who know Archipelago.
+# Title :: about, for what a player should know before choosing. Title == what they need, for games that aren't free.
+Age of Mythology: Retold :: Three campaigns, with your gods and god powers mixed up.
+Another Crab's Treasure :: Works well, with a few small bugs.
+Archipela-Go! :: Walk around outside, in the real world, to find things.
+Archipelacode :: Solve programming puzzles. Needs a free LeetCode account.
+Archipeladoku (Sudoku) :: Sudoku puzzles, solved piece by piece.
+Autopelago :: Plays by itself, so your game feels less lonely.
+Bendy and the Ink Machine :: Needs an older version of the game.
+Blockupelago :: A falling blocks puzzle.
+C&C Reloaded :: Tiberian Sun, Red Alert 2 and Yuri's Revenge in one.
+Cash Cleaner Simulator :: Needs the version from before the Pound update.
+Castlevania: Symphony of the Night :: Leave Death Link off. It can damage your save.
+Celeste Classic :: The tiny first version of Celeste.
+Clique :: One button. That's the whole game.
+Codeforces :: Solve programming contest problems.
+Cooking Mama 3 :: Plays best with a drawing tablet or a touch screen.
+Crash Bandicoot 2: Cortex Strikes Back :: The European version.
+Create :: Always play on save slot 3.
+Dark Souls II :: Works with both the first version and Scholar of the First Sin.
+Deathbulge Battle of the Bands :: Needs an older version of the game.
+Digimon World 1 :: Early days: expect bugs and crashes.
+Dungeon Clawler :: Needs an older version of the game.
+Elementipelago :: Mix elements to discover new ones.
+Empire Earth :: Includes The Art of Conquest.
+Factorio Platformer :: Start on a tiny island in space.
+Final Fantasy Tactics A2: Grimoire of the Rift :: Save often, it freezes now and then.
+Final Fantasy XII: Trial Mode :: Save often, it freezes now and then.
+FNAF World :: Some bosses take a lot of fighting to get strong enough.
+Halo The Master Chief Collection :: Halo: Combat Evolved Anniversary only.
+Heroes of the Storm :: Play normal matches. A helper watches and counts them.
+Jet Island :: Best in VR. Early days, but playable.
+Johnny Upgrade :: A small web game about getting stronger.
+League of Legends :: Play normal matches. A helper watches and counts them.
+Library of Babel :: A big fan-made change to Library of Ruina.
+Lil Gator Game :: Needs an older version of the game.
+Marbles! Balance Challenge :: Always play on save slot 3.
+Minecraft :: Go for advancements in a new world.
+Minecraft Dig :: Dig down, layer by layer.
+Monster Hunter World :: Needs the Iceborne expansion.
+Moonlighter :: The Steam version of the game.
+Mount & Blade II: Bannerlord :: Needs the War Sails expansion.
+Mega Man Battle Network 6 :: Works with both Gregar and Falzar.
+No Rest for the Wicked :: Needs an older version of the game, Together Hotfix 7.
+Old School Runescape :: With a new character of its own. Free players can join.
+Paint :: Draw a picture while your friends unlock your colours.
+Persona 5 Royal :: Up to the first big boss.
+Phoenotopia: Awakening :: Only the first few areas are mixed up so far.
+Pikuniku :: Everything but the levels for two.
+Pokémon Trozei / Link :: The European version.
+Poképelago :: Guess Pokémon.
+Portal 2 :: The part for one player.
+PowerWash Simulator :: Only levels you already unlocked.
+Rhythm Tengoku :: The Japanese version.
+Resident Evil 4 Remake :: Needs the Separate Ways and Treasure Map expansions.
+Risk of Rain :: Works with the 2013 version and with Returns.
+Santa Needs YOU! :: Send gifts to everyone else in your game.
+Scorpion Swamp :: Played next to the paper book.
+Slay the Spire 2 :: Still changes a lot, so it can break for a while after an update.
+Super Hexagon :: The Steam version of the game.
+Super Junkoid :: A dream-like fan-made change of Super Metroid.
+Supraland :: Early days: you may not be able to finish.
+Teamfight Tactics :: Play normal matches. A helper watches and locks some buttons.
+The Legend of Dragoon :: You need all four discs.
+Vampire Survivors :: Needs an older version of the game.
+Word Search :: Find words in a grid.
+Wordipelago :: Guess five-letter words. It starts slowly.
+Wynncraft (Minecraft Server) :: Quests on a big Minecraft server.
+Xenoblade Chronicles X :: Very long, and not finished yet.
+Yacht Dice :: Roll five dice for the best score.
+Yacht Dice Bliss :: Yacht Dice with more to it.
+Yoku's Island Express :: Save often, it crashes now and then.
+YARG (Guitar Hero/Rockband) :: Play along to your own songs.
+Yet Another Rhythm Game (YARG) :: Play along to your own songs.
+YAYARG (YARG Custom Songs) :: Play along to your own songs.
+Armored Core VI: Fires of Rubicon == Armored Core VI on this computer
+Castlevania: Symphony of the Night (SymphonyRecomp) == your own copy of the disc, as a file
+Cobalt Core == Cobalt Core on this computer
+Dark Souls III == Dark Souls III on this computer
+Donkey Kong 64 == your own copy of the game, as a file
+Drehmal APOTHEOSIS (Minecraft Map) == Minecraft: Java Edition
+Duck Game == Duck Game on this computer
+Elden Ring == Elden Ring on this computer
+Geoguessr == a paid GeoGuessr account
+Jet Set Radio Future == your own copy of the game, as a file
+Minecraft == Minecraft: Java Edition
+Minecraft [AEM] == Minecraft: Java Edition
+Minecraft Dig == Minecraft: Java Edition
+Minecraft Fabric == Minecraft: Java Edition
+Minecraft Modded == Minecraft: Java Edition
+One Must Fall: 2097 == your own copy of the game
+Prisma Road == Prisma Road on this computer
+Scorpion Swamp == the book Scorpion Swamp
+Sentinels of the Multiverse == the card game itself
+Arkham Horror The Card Game == the card game itself
+Shivers == your own copy of the game
+Super Mario 64 == your own copy of the game, as a file
+Super Mario 64 - Spicy Mycena 64 == your own copy of the game, as a file
+Viva Piñata: Trouble in Paradise == your own copy of the game, as a file
+Warcraft 3 == Warcraft III on this computer
+Wynncraft (Minecraft Server) == Minecraft: Java Edition

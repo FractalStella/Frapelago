@@ -651,11 +651,11 @@ FRONT = """<h1 class="logo">Frapelago</h1>
 """
 
 INVITE = """<h1>{title}</h1>
-<h2>1. Get Frapelago</h2>
+<h2 data-step>1. Get Frapelago</h2>
 {download}
-<h2>2. Come back here</h2>
-<a class="button main join" href="frapelago://join/{code}">Join the game</a>
-<p class="soft">Or type this invite code into Frapelago: <b>{code}</b></p>"""
+<h2 data-step>2. Come back here</h2>
+<a class="button main join" data-step href="frapelago://join/{code}">Join the game</a>
+<p class="soft" data-step>Or type this invite code into Frapelago: <b>{code}</b></p>"""
 
 DOWNLOAD = """<div class="words">
 <a class="button" data-os="windows" href="{url}/Frapelago-Windows.exe">Get it for Windows</a>
@@ -663,7 +663,7 @@ DOWNLOAD = """<div class="words">
 </div>
 <p class="soft" data-os="windows">Open the file you downloaded. If Windows says it protected your PC, press More info, then Run anyway.</p>
 <p class="soft" data-os="linux">Right-click the file you downloaded, open its properties and allow it to run as a program. Then open it.</p>
-<p class="soft" data-os="other">Frapelago runs on Windows and Linux computers. Open this page there to get it.</p>"""
+<p class="soft" data-os="other">Frapelago runs on Windows and Linux computers. Open this page there to play.</p>"""
 
 SOON = "<p>The first version is almost ready. Come back soon to download it.</p>"
 

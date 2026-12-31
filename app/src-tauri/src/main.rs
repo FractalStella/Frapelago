@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Mutex};
 
-use frapelago_core::{archipelago::{Archipelago, Heard, Waiting}, games::{self, Game, GameFile, Play}, lobby::{clean_code, Connection, Lobby, Server}, steam, store::{Saved, Store}, Error, Result};
+use frapelago_core::{archipelago::{Archipelago, Heard, Waiting}, games::{self, Game, GameFile, Play}, playing, lobby::{self, clean_code, Connection, Lobby, Server}, steam, store::{Saved, Store}, Error, Result};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -96,6 +96,23 @@ async fn leave(app: State<'_, App>, code: String) -> Result<()> {
     }
     app.archipelago.forget(&code);
     app.store.remove(&code)
+}
+
+/// As the host, take someone out who isn't coming back.
+#[tauri::command]
+async fn remove(app: State<'_, App>, code: String, name: String) -> Result<()> {
+    app.server.remove(&app.store.seat(&code)?, &name).await
+}
+
+/// Whether there's a newer version of this app to get.
+#[tauri::command]
+async fn newer() -> bool {
+    lobby::newer("https://github.com/FractalStella/Frapelago/releases/latest").await
+}
+
+#[tauri::command]
+fn get_newest(app: State<App>) -> Result<()> {
+    steam::open(&app.server.home())
 }
 
 #[tauri::command]
@@ -342,7 +359,7 @@ async fn play(app: State<'_, App>, code: String) -> Result<()> {
 fn open_invite(handle: &AppHandle, link: String) {
     *handle.state::<App>().invite.lock().unwrap() = Some(link);
     if let Some(window) = handle.get_webview_window("main") {
-        let _ = window.unminimize();
+        let _ = window.show().and_then(|_| window.unminimize());
         let _ = window.set_focus();
     }
     let _ = handle.emit("invite", ());
@@ -388,7 +405,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|handle, _, _| {
             if let Some(window) = handle.get_webview_window("main") {
-                let _ = window.unminimize();
+                let _ = window.show().and_then(|_| window.unminimize());
                 let _ = window.set_focus();
             }
         }))
@@ -413,7 +430,19 @@ fn main() {
                 before: Default::default(),
                 invite: Default::default(),
             });
-            app.state::<App>().archipelago.tidy();
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                // A game may still be open from before, so try again until everything is back as it was.
+                loop {
+                    let app = handle.state::<App>();
+                    let turn = app.busy.lock().await;
+                    if app.archipelago.tidy() {
+                        break;
+                    }
+                    drop(turn);
+                    tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+                }
+            });
             #[cfg(target_os = "linux")]
             let _ = app.deep_link().register_all(); // an AppImage isn't installed, so it registers itself
             if let Ok(Some(links)) = app.deep_link().get_current() {
@@ -429,8 +458,24 @@ fn main() {
             });
             Ok(())
         })
+        .on_window_event(|window, event| {
+            // While a game is open its mod is on. Stay out of sight until it closes, and then put everything back.
+            if let (tauri::WindowEvent::CloseRequested { api, .. }, true) = (event, playing::any()) {
+                api.prevent_close();
+                let _ = window.hide();
+                let window = window.clone();
+                tauri::async_runtime::spawn(async move {
+                    while playing::any() {
+                        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                    }
+                    if !window.is_visible().unwrap_or(false) {
+                        window.app_handle().exit(0);
+                    }
+                });
+            }
+        })
         .invoke_handler(tauri::generate_handler![
-            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, start, needs, needs_to_create, pick_file, pick_settings, pick_made, open_page, open_workshop, open_link, steam_properties, float, open_file_page, connection, save_patch, get_in_steam, find_myself, play
+            saved, all_games, opened_with, invite_link, new_game, join, lobby, choose, settings, checks, close_settings, leave, remove, newer, get_newest, start, needs, needs_to_create, pick_file, pick_settings, pick_made, open_page, open_workshop, open_link, steam_properties, float, open_file_page, connection, save_patch, get_in_steam, find_myself, play
         ])
         .run(tauri::generate_context!())
         .expect("the window could not be opened");

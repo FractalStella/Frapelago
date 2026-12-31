@@ -246,6 +246,22 @@ MADE_ON = {
 }
 
 
+SHORT = {"CV64": "Castlevania 64", "CVLoD": "Castlevania: Legacy of Darkness", "Castlevania AoS": "Castlevania: Aria of Sorrow", "Castlevania CotM": "Castlevania: Circle of the Moon",
+         "Castlevania HoD": "Castlevania: Harmony of Dissonance", "FE8": "Fire Emblem: The Sacred Stones", "FFII SNES": "Final Fantasy II for the Super Nintendo", "MLSS": "Mario & Luigi: Superstar Saga",
+         "MMBN3": "Mega Man Battle Network 3", "MMBN6": "Mega Man Battle Network 6", "ALTTP": "The Legend of Zelda: A Link to the Past", "LADX": "The Legend of Zelda: Link's Awakening DX",
+         "OoS": "The Legend of Zelda: Oracle of Seasons", "OoA": "The Legend of Zelda: Oracle of Ages", "EARTH BOUND": "EarthBound Beginnings", "Sonic 1": "Sonic the Hedgehog"}
+
+
+def called(title, game):
+    """A file as its owner would call it, not as authors do: "Super Metroid (JU) ROM" is Super Metroid (Japan or USA)."""
+    title = next((title.replace(short, whole, 1) for short, whole in SHORT.items() if re.match(re.escape(short) + r"\b", title)), title)
+    for bad, good in ((r"\s*(ROM path|ROM|BIN|PS1 disc image|\(\.z64\)|\(En,Ja\)\.sfc)$", ""), (r"\.(sfc|smc|gba|nes)$", ""), (r" \.cue$", " (as a .cue)"), (r" USA$| US$| \(US\)| \(U\)", " (USA)"), (r" US \(", " (USA, "),
+                      (r"\(US ", "(USA, version "), (r"\(US, ", "(USA, version "), (r"\(EU\)", "(Europe)"), (r"\(EU/USA\)|\(UE\)", "(USA or Europe)"), (r"\(JU\)", "(Japan or USA)"), (r"\(USA, Europe\)", "(USA or Europe)"),
+                      (r" v?1\.0 J$| Japanese 1\.0$", " (Japan)"), (r" 1\.([01])$", r" (version 1.\1)"), (r"\((SLU067|SCUS-94608)\)", "(USA)"), (r" REV02$", " (version 1.2)"), (r" Version$", ""), (r"\bPokemon\b", "Pokémon"), (r"\) GBC$", ")")):
+        title = re.sub(bad, good, title.strip())
+    return title or game
+
+
 def describe(game, addon, report, world):
     name = world["game"]
     files = [f for f in world.get("files") or [] if f["kind"].endswith(("FilePath", "RomPath")) and not f["kind"].startswith("Optional") and not f["exe"]
@@ -253,9 +269,8 @@ def describe(game, addon, report, world):
     emulated = [b for b in report.get("bizhawk") or [] if b["game"] == name]
     snes = not emulated and files and any(s["game"] == name for s in report.get("sni") or [])
     patched = any(not f.endswith((".archipelago", "Spoiler.txt")) for f in world.get("output", []))
-    about = (game.get("notes") or "").split("\n")[0].strip()
     told = {"id": re.sub(r"[^a-z0-9]+", "_", unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()).strip("_"),
-            "game": name, "title": game["game"], "about": about if len(about) <= 130 else "", "stable": game["stability"] == "Stable"}
+            "game": name, "title": game["game"], "about": "", "stable": game["stability"] == "Stable"}
     if game.get("adult"):
         told["adult"] = True
     if addon:
@@ -269,6 +284,7 @@ def describe(game, addon, report, world):
     wanted = [{"setting": f"{world['settings_key']}.{f['name']}", "title": f["about"] or game["game"], "md5s": f["md5s"]} for f in files]
     for file in wanted:
         file["title"] = re.sub(r"(?i)\s*\b(rom|iso)?\s*file\b\.?", "", file["title"]).strip() or game["game"]
+        file["title"] = called(file["title"], game["game"])
         file["md5s"] = [m for m in file["md5s"] if re.fullmatch(r"(?i)[0-9a-f]{32}", m)]
         if not file["md5s"]:
             del file["md5s"]
@@ -359,8 +375,6 @@ def describe(game, addon, report, world):
         told["play"] = {"console": {"files": [file], "dolphin": dolphin}}
         if name in SAVE_SLOT_3:
             told["about"] = "Always play on save slot 3."
-        elif re.search("setup guide|opening the client", told["about"]):  # we do those steps
-            told["about"] = ""
         return told
     if modded := steam(game, addon, client):
         told["play"] = {"steam": modded}
@@ -414,6 +428,16 @@ for line in open(f"{HERE}/where.txt"):
             titles[title]["ask"] = {"at": at, **({"line": whole[0]} if whole else {}), **({"itself": True} if "onnects by itself" in at else {})}
         else:
             notes.append(("NO SUCH GAME", title, "in where.txt"))
+for told in listed.values():
+    for file in [*told.get("create", []), *told["play"].get("console", {}).get("files", [])]:
+        file["title"] = called(file["title"], told["title"])
+for line in open(f"{HERE}/words.txt"):
+    if line.strip() and not line.startswith("#"):
+        title, kind, text = re.split(r" (::|==) ", line.strip(), maxsplit=1)
+        if title in titles:
+            titles[title].update({"own": text} if kind == "==" else {"about": f"{text} {titles[title]['about']}".strip()})
+        else:
+            notes.append(("NO SUCH GAME", title, "in words.txt"))
 for title, boxes in BOXES.items():
     if "steam" in titles.get(title, {"play": {}})["play"]:
         titles[title]["play"]["steam"]["boxes"] = boxes

@@ -355,7 +355,7 @@ pub fn open(what: &str) -> Result<()> {
 }
 
 /// Wait for the game to open and close again, then switch the mod off.
-pub async fn switch_off_after(folder: PathBuf, program: String) {
+pub async fn switch_off_after(folder: PathBuf, program: String, turn: u64) {
     let running = || { let p = program.clone(); async move { tokio::task::spawn_blocking(move || is_running(&p)).await.unwrap_or(false) } };
     let mut waited = 0;
     while !running().await && waited < 300 { // Steam may want to update it first
@@ -365,7 +365,7 @@ pub async fn switch_off_after(folder: PathBuf, program: String) {
     while running().await {
         tokio::time::sleep(Duration::from_secs(3)).await;
     }
-    let _ = off(&folder);
+    crate::playing::finish(&folder.to_string_lossy(), turn, || drop(off(&folder)));
 }
 
 #[cfg(test)]

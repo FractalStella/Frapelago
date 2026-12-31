@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use crate::archipelago::{as_it_is, login, Archipelago, BROKEN, DISK};
 use crate::games::{Emulator, Game, Get, Recipe, Release};
 use crate::lobby::{Connection, Patch};
-use crate::{connect, emulators, steam, Error, OrSay, Result};
+use crate::{connect, emulators, playing, steam, Error, OrSay, Result};
 
 /// Windows libraries that mods stand in for, so that the game opens them too.
 const STAND_INS: &[&str] = &["dwmapi", "winmm", "dinput8", "dinput", "version", "winhttp", "xinput1_3", "xinput1_4", "xinput9_1_0", "d3d8", "d3d9", "d3d11", "d3d12", "d3dx9_43", "dxgi", "dsound", "dwrite", "xapofx1_5", "hid", "opengl32", "ddraw", "wsock32", "ws2_32", "bink2w64", "binkw32", "lua51", "steam_api", "steam_api64"];
@@ -35,7 +35,14 @@ impl Journal {
     fn open(data: &Path, id: &str) -> Self {
         let store = data.join("placed").join(id);
         let list = store.join("list.json");
-        let placed = std::fs::read(&list).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
+        let placed = match std::fs::read(&list) {
+            Ok(text) => serde_json::from_slice(&text).unwrap_or_else(|_| {
+                // Never lose the player's own files over a list we can't read.
+                let _ = std::fs::rename(&store, data.join("placed").join(format!("{id} kept {}", std::process::id())));
+                vec![]
+            }),
+            Err(_) => vec![],
+        };
         Self { list, store, placed }
     }
 
@@ -48,9 +55,13 @@ impl Journal {
         let before = path.is_file().then(|| self.store.join(self.placed.len().to_string()));
         if let Some(copy) = &before {
             std::fs::copy(path, copy).or_say(DISK)?;
+            std::fs::File::options().write(true).open(copy).and_then(|f| f.sync_all()).or_say(DISK)?;
         }
         self.placed.push(Placed { path: path.into(), before });
-        std::fs::write(&self.list, json!(self.placed).to_string()).or_say(DISK)
+        // Whole or not at all, also when the power goes.
+        let new = self.list.with_extension("new");
+        std::fs::File::create(&new).and_then(|mut f| { std::io::Write::write_all(&mut f, json!(self.placed).to_string().as_bytes())?; f.sync_all() }).or_say(DISK)?;
+        std::fs::rename(&new, &self.list).or_say(DISK)
     }
 
     /// Something of the player's is about to be changed by another program.
@@ -534,6 +545,16 @@ impl Archipelago {
         if recipe.windows_only && !cfg!(windows) {
             return Err(Error("This game's add-on only works on Windows for now.".into()));
         }
+        let turn = playing::begin(&game.id);
+        let opened = self.open_recipe(game, recipe, connection, patch, code).await;
+        // Also when that didn't work out: then what's already in the game has to come out again.
+        let mut folders = vec!["frapelago_recipe.py".to_string()];
+        folders.extend(self.recipe_folder(game, recipe).map(|g| signs(&g.folder)));
+        tokio::spawn(undo_after(self.data.clone(), game.id.clone(), folders, turn));
+        opened
+    }
+
+    async fn open_recipe(&self, game: &Game, recipe: &Recipe, connection: &Connection, patch: Option<Patch>, code: &str) -> Result<tokio::process::Child> {
         let plan = self.prepare_recipe(game, recipe, connection, patch, code).await?;
         if recipe.type_in {
             self.relay(&self.connect_file(game))?;
@@ -543,11 +564,7 @@ impl Archipelago {
         let mut command = self.hook("recipe")?;
         command.arg(&file);
         let log = std::fs::File::create(self.data.join("play.log")).or_say(DISK)?;
-        let child = command.stdout(log.try_clone().or_say(DISK)?).stderr(log).spawn().or_say(BROKEN)?;
-        let mut folders = vec!["frapelago_recipe.py".to_string()];
-        folders.extend(self.recipe_folder(game, recipe).map(|g| signs(&g.folder)));
-        tokio::spawn(undo_after(self.data.clone(), game.id.clone(), folders));
-        Ok(child)
+        command.stdout(log.try_clone().or_say(DISK)?).stderr(log).spawn().or_say(BROKEN)
     }
 
     /// The file that says who a game should connect as, for as long as it's open.
@@ -841,10 +858,17 @@ impl Archipelago {
     }
 
     /// Take out of the player's games what was left in, in case Frapelago closed before it could.
-    pub(crate) fn tidy_recipe(&self, game: &Game, recipe: &Recipe) {
-        if self.data.join("placed").join(&game.id).exists() && !self.recipe_folder(game, recipe).is_some_and(|g| is_open(&[signs(&g.folder)])) {
-            let _ = Journal::open(&self.data, &game.id).undo();
+    /// False if that has to wait until the game closes.
+    pub(crate) fn tidy_recipe(&self, game: &Game, recipe: &Recipe) -> bool {
+        let connecting = self.connect_file(game);
+        if playing::is(&game.id) || !self.data.join("placed").join(&game.id).exists() && !connecting.exists() {
+            return true;
         }
+        if self.recipe_folder(game, recipe).is_some_and(|g| is_open(&[signs(&g.folder)])) {
+            return false;
+        }
+        let _ = std::fs::remove_file(connecting);
+        Journal::open(&self.data, &game.id).undo().is_ok()
     }
 
     /// Install or update a program that comes as an archive, in `folder`. Answers with where it is.
@@ -896,7 +920,7 @@ fn opener(what: &str) -> Vec<String> {
     vec![if cfg!(windows) { "explorer".into() } else { "xdg-open".into() }, what.into()]
 }
 
-async fn undo_after(data: PathBuf, id: String, folders: Vec<String>) {
+async fn undo_after(data: PathBuf, id: String, folders: Vec<String>, turn: u64) {
     let open = || { let f = folders.clone(); async move { tokio::task::spawn_blocking(move || is_open(&f)).await.unwrap_or(false) } };
     // The game takes a moment to appear, and our own script is there until then or until it's done.
     let mut quiet = 0;
@@ -904,8 +928,10 @@ async fn undo_after(data: PathBuf, id: String, folders: Vec<String>) {
         tokio::time::sleep(Duration::from_secs(3)).await;
         quiet = if open().await { 0 } else { quiet + 1 };
     }
-    let _ = Journal::open(&data, &id).undo();
-    let _ = std::fs::remove_file(data.join("connect").join(format!("{id}.txt")));
+    let _ = tokio::task::spawn_blocking(move || playing::finish(&id, turn, || {
+        let _ = Journal::open(&data, &id).undo();
+        let _ = std::fs::remove_file(data.join("connect").join(format!("{id}.txt")));
+    })).await;
 }
 
 #[cfg(test)]
@@ -934,6 +960,18 @@ mod tests {
         Journal::open(&data, "x").undo().unwrap();
         assert_eq!(std::fs::read_to_string(game.join("data.win")).unwrap(), "before");
         assert!(!game.join("Mods/inner").exists() && !data.join("placed/x").exists());
+    }
+
+    #[test]
+    fn originals_outlive_a_damaged_list() {
+        let place = tempfile::tempdir().unwrap();
+        let (data, file) = (place.path().join("data"), place.path().join("data.win"));
+        std::fs::write(&file, "before").unwrap();
+        Journal::open(&data, "x").about_to_write(&file).unwrap();
+        std::fs::write(data.join("placed/x/list.json"), "").unwrap();
+        Journal::open(&data, "x").undo().unwrap();
+        let kept = std::fs::read_dir(data.join("placed")).unwrap().flatten().next().unwrap().path();
+        assert_eq!(std::fs::read_to_string(kept.join("0")).unwrap(), "before");
     }
 
     #[test]

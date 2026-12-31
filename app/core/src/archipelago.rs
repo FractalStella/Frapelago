@@ -730,7 +730,8 @@ impl Archipelago {
             steam::off(&found.folder)?;
             return Err(error);
         }
-        tokio::spawn(steam::switch_off_after(found.folder, program));
+        let turn = crate::playing::begin(&found.folder.to_string_lossy());
+        tokio::spawn(steam::switch_off_after(found.folder, program, turn));
         Ok(())
     }
 
@@ -857,18 +858,23 @@ impl Archipelago {
         Ok(all)
     }
 
-    /// Switch off mods that were left on, in case Frapelago closed before it could.
-    pub fn tidy(&self) {
+    /// Switch off mods that were left on, in case Frapelago closed before it could. False if a game is still open with one.
+    pub fn tidy(&self) -> bool {
+        let mut done = true;
         for game in games::all() {
             if let Play::Recipe(recipe) = &game.play {
-                self.tidy_recipe(&game, recipe);
+                done &= self.tidy_recipe(&game, recipe);
             }
             let Play::Steam(about) = &game.play else { continue };
             let Some(found) = self.installed(about) else { continue };
+            if crate::playing::is(&found.folder.to_string_lossy()) {
+                continue;
+            }
             if steam::program(&found.folder).is_some_and(|(program, _)| !steam::is_running(&program)) {
                 let _ = steam::off(&found.folder);
             }
         }
+        done
     }
 
     /// Forget the files of a shared game the player left.
