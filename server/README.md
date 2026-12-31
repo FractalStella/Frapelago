@@ -37,6 +37,25 @@ A game's port takes plain `ws://` and secure `wss://` connections, because games
 ones. The secure ones are passed to Caddy (`FRAPELAGO_TLS`), which has the certificate and hands them back to the lobby,
 so they need no setting up. `FRAPELAGO_GAME_HOST` has to be the lobby's own address for that.
 
+The first time, in this order:
+
+1. Look at what the machine has to spare: `free -m`, `df -h`, `nproc`. A game takes 80 to 300 MB. Set `FRAPELAGO_MEMORY` and
+   `FRAPELAGO_CPUS` in `.env` so that whatever else runs there keeps enough.
+2. Point the domain at the machine, add the site to Caddy, and open the ports.
+3. If another site of that Caddy only lets certain addresses in, set `strict_sni_host on` there: secure game connections
+   reach Caddy from this machine.
+4. Run `./deploy.sh`. `https://DOMAIN/health` should say `"ok": true`.
+5. Play APQuest through it from two computers.
+6. Merge, then push a tag like `v0.1.0`. The App workflow tests that version and publishes its installers.
+7. Set `FRAPELAGO_DOWNLOAD_URL` in `.env` and run `./deploy.sh` again. The page offers the download from then on.
+
+Running `./deploy.sh` later restarts the games that are running. They save, come back by themselves, and players' games
+connect again. Each game keeps a spare of its save. For a copy elsewhere, keep `data/`, with the database copied by
+`sqlite3 data/frapelago.db ".backup copy.db"`.
+
+An update that old launchers can't work with needs `FRAPELAGO_MIN_VERSION`. Those then ask their player to get the new one.
+Launchers also look for a newer release by themselves and offer it on their first screen.
+
 ## Tests
 
 ```
