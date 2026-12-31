@@ -78,6 +78,9 @@ class Theirs(Quiet):
             return self.answer(502, [("Content-Type", "text/plain")], b"This game's site can't be reached. Check your internet connection and try again.")
         with reply:
             body = reply.read()
+        # The page has to know that it moved, or it looks for its own files in the wrong place.
+        if self.command == "GET" and reply.geturl() != request.full_url and reply.geturl().startswith(self.site + "/"):
+            return self.answer(302, [("Location", reply.geturl()[len(self.site):])], b"")
         headers = [(name, value) for name, value in reply.headers.items() if name.lower() not in DROP]
         if reply.headers.get_content_type() == "text/html":
             body = with_script(body, self.script)
